@@ -142,17 +142,23 @@
   function renderAuth() {
     me = null;
     showChrome(false);
+    document.body.classList.add('night');
     const signup = authMode === 'signup';
     $('#app').innerHTML = `
+      <div class="night-deco" aria-hidden="true">
+        <div class="candle c1"><i></i></div><div class="candle c2"><i></i></div><div class="candle c3"><i></i></div>
+        <div class="moon"><span class="zzz">z z z</span>
+          <svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="46" fill="#fde9a8"/>
+            <circle cx="28" cy="62" r="6" fill="#f7b6c8" opacity=".7"/><circle cx="72" cy="62" r="6" fill="#f7b6c8" opacity=".7"/>
+            <path d="M28 46 q8 7 16 0" stroke="#7a5a3a" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M56 46 q8 7 16 0" stroke="#7a5a3a" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M42 64 q8 7 16 0" stroke="#7a5a3a" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>
+      </div>
       <div class="auth-wrap">
         <div class="paper narrow auth-card">
           <p class="eyebrow">Hogwarts School of Witchcraft and Wizardry</p>
           <h1>The Staff Room</h1>
           <p class="muted">A private notebook for friends. ${signup ? 'Make your login below.' : 'Please say the password.'}</p>
-          <div class="tabs" role="tablist">
-            <button class="tab ${signup ? '' : 'on'}" data-action="auth-mode" data-mode="signin" role="tab">Sign in</button>
-            <button class="tab ${signup ? 'on' : ''}" data-action="auth-mode" data-mode="signup" role="tab">Make a login</button>
-          </div>
           <form id="authForm" autocomplete="on">
             <label class="field"><span>Login name</span><input id="au_user" name="username" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="letters, numbers, _"></label>
             <label class="field"><span>Password</span><input id="au_pass" name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="8"></label>
@@ -162,7 +168,9 @@
             <p id="authMsg" class="form-msg" role="alert"></p>
             <button class="btn wide" type="submit">${signup ? 'Make my login' : 'Sign in'}</button>
           </form>
-          <p class="muted small">${signup ? 'Already have a login? Use the Sign in tab.' : 'No login yet? Ask the owner for an invite code, then use "Make a login".'}</p>
+          <p class="muted small">${signup
+            ? 'Already have a login? <button class="linkbtn" data-action="auth-mode" data-mode="signin">Sign in</button>'
+            : 'No login yet? Ask the owner for an invitation. <button class="linkbtn" data-action="auth-mode" data-mode="signup">I have an invite code</button>'}</p>
         </div>
       </div>`;
     $('#authForm').addEventListener('submit', onAuthSubmit);
@@ -889,6 +897,7 @@
       $('#app').innerHTML = '<div class="paper narrow"><h1>Almost…</h1><p>You are signed in, but your profile could not be found. Ask the owner for help.</p><p class="muted small">' + esc(errMsg(err)) + '</p><button class="btn" data-action="sign-out">Sign out</button></div>';
       return;
     }
+    document.body.classList.remove('night');
     renderHeader();
     if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/' + firstPage();
     else route();

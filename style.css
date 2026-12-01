@@ -211,3 +211,35 @@ dialog::backdrop { background: rgba(91,58,82,.45); }
   .spoiler { background: none; color: var(--ink); border-bottom: 1px dotted; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* ===== Night-sky sign-in screen ===== */
+body.night {
+  --ink: #f1ebff; --muted: #b3acdf; --line: #3b4090; --card: #1b1e52;
+  background: linear-gradient(180deg, #0a0c28 0%, #1a1d52 55%, #2a2f78 100%) fixed;
+  color: var(--ink);
+}
+body.night .stars i { color: #fff3c4; opacity: .5; }
+body.night .foot { color: #8f89c4; }
+body.night .paper {
+  background: rgba(24, 27, 76, .82); background-image: none; border-color: #3b4090;
+  box-shadow: 0 10px 40px rgba(0, 0, 20, .45), 0 0 0 1px rgba(205, 184, 255, .08) inset; backdrop-filter: blur(4px);
+}
+body.night h1 { color: #fff; }
+body.night .eyebrow { color: #c9c2f3; }
+body.night input { background: #11143c; color: #f1ebff; border-color: #3b4090; }
+body.night input::placeholder { color: #7f79b8; }
+body.night input:focus-visible { outline-color: #cdb8ff; }
+body.night .btn { background: linear-gradient(135deg, #f79ac4, #b99cff); border-color: transparent; color: #fff; }
+body.night .form-msg { color: #ffb3cf; }
+body.night a, body.night .linkbtn { color: #ffc2dc; }
+.linkbtn { font: inherit; background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; font-weight: 700; }
+
+.night-deco { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.moon { position: absolute; right: 4vw; bottom: 6vh; width: clamp(70px, 11vw, 120px); height: clamp(70px, 11vw, 120px); filter: drop-shadow(0 0 22px rgba(253, 233, 168, .5)); animation: bob 6s ease-in-out infinite; }
+.zzz { position: absolute; top: -18px; right: -6px; color: #cdb8ff; font-size: .8rem; letter-spacing: .25em; font-weight: 700; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.candle { position: absolute; width: 12px; height: 46px; background: linear-gradient(90deg, #d9d4e8, #fff 45%, #bdb6d6); border-radius: 4px; opacity: .9; animation: floaty 7s ease-in-out infinite; }
+.candle i { position: absolute; left: 50%; top: -17px; width: 10px; height: 16px; transform: translateX(-50%); background: radial-gradient(ellipse at 50% 70%, #fff6c8, #ffc45c 60%, transparent 72%); border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; filter: drop-shadow(0 0 8px #ffd27a); animation: flick 1.4s ease-in-out infinite alternate; }
+.candle.c1 { left: 12%; top: 10%; } .candle.c2 { left: 80%; top: 16%; animation-delay: 1.3s; } .candle.c3 { left: 90%; top: 52%; animation-delay: 2.6s; }
+@keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes flick { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.12, .94); } }
