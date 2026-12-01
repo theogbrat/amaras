@@ -403,7 +403,7 @@
 
   async function viewHistory(id) {
     const l = await q(sb.from('lessons').select('id,title,body,author_id,shared').eq('id', id).single());
-    const vs = await q(sb.from('lesson_versions').select('id,title,body,saved_at,editor:profiles(display_name)').eq('lesson_id', id).order('saved_at', { ascending: false }));
+    const vs = await q(sb.from('lesson_versions').select('id,title,body,saved_at,editor:profiles!edited_by(display_name)').eq('lesson_id', id).order('saved_at', { ascending: false }));
     const canEdit = l.author_id === me.id || l.shared || me.is_owner;
     return { html: `
       <p class="crumbs"><a href="#/lessons">Lessons</a> › <a href="#/lessons/${l.id}">${esc(l.title)}</a> › History</p>
@@ -455,17 +455,12 @@
       </article>`).join('');
   }
 
-  /* ---------- Quests & Library (owner edits) ---------- */
+  /* ---------- Quests (no longer shown) ---------- */
   const QUEST_FIELDS = [
     { k: 'title', l: 'Title', t: 'text', req: true },
     { k: 'body', l: 'Description', t: 'textarea', rows: 5 },
     { k: 'reward', l: 'Reward', t: 'text' },
     { k: 'status', l: 'Status', t: 'select', o: ['Open', 'In progress', 'Done'] }
-  ];
-  const LIB_FIELDS = [
-    { k: 'title', l: 'Title', t: 'text', req: true },
-    { k: 'category', l: 'Category', t: 'text' },
-    { k: 'body', l: 'Text', t: 'textarea', rows: 12 }
   ];
   const ownerBar = (a, id) => me.is_owner ? '<div class="editbar"><button class="btn tiny" data-action="edit-' + a + '" data-id="' + id + '">Edit</button><button class="btn tiny danger" data-action="del-' + a + '" data-id="' + id + '">Delete</button></div>' : '';
 
@@ -480,15 +475,137 @@
         : '<p class="empty">No quests yet.</p>'}</div>` };
   }
 
+  /* ---------- Library (every member can write pages) ---------- */
+  const MAX_PICS = 12;
+  const canEditEntry = (e) => e.author_id === me.id || e.shared || me.is_owner;
+  const canDeleteEntry = (e) => e.author_id === me.id || me.is_owner;
+
   async function viewLibrary() {
-    const ls = await q(sb.from('library').select('*').order('title'));
+    const es = await q(sb.from('library').select('id,title,category,shared,images,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('title'));
+    const shelves = {};
+    es.forEach((e) => { const k = (e.category || '').trim() || 'General'; (shelves[k] = shelves[k] || []).push(e); });
+    const names = Object.keys(shelves).sort((x, y) => x.localeCompare(y));
     return { html: `
-      <header class="page-head row"><div><h1>📚 Library</h1><p class="muted">Reference notes and house rules.</p></div>
-        ${me.is_owner ? '<button class="btn pinkgrad" data-action="add-lib">＋ Add an entry</button>' : ''}</header>
-      <div class="grid one">${ls.length ? ls.map((x) => `
-        <article class="card"><details><summary><span class="sum-title">${esc(x.title)}</span>${x.category ? '<span class="pill">' + esc(x.category) + '</span>' : ''}</summary>
-          <div class="body">${md(x.body)}</div></details>${ownerBar('lib', x.id)}</article>`).join('')
-        : '<p class="empty">The shelves are empty.</p>'}</div>` };
+      <header class="page-head row"><div><h1>📚 Library</h1><p class="muted">Reference pages, house rules, maps and recipe cards.</p></div>
+        <a class="btn pinkgrad" href="#/library/new">✦ Write a Library page</a></header>
+      ${names.length ? names.map((n) => `
+        <section><h2 class="section-title">${esc(n)}</h2>
+          <div class="lesson-cards">${shelves[n].map((e) => `
+            <a class="lcard" href="#/library/${e.id}">
+              <span class="kicker">${esc(n)}</span><h3>${esc(e.title)}</h3>
+              <span class="byline">${avatar(e.author, 'xs')} ${esc(e.author ? e.author.display_name : 'Someone')}</span>
+              <span class="badges">${e.shared ? '<span class="pill">Shared</span>' : ''}${(e.images || []).length ? '<span class="pill gold">' + plural(e.images.length, 'picture') + '</span>' : ''}</span>
+            </a>`).join('')}</div></section>`).join('')
+        : '<p class="empty">The shelves are empty. Be the first to write a page!</p>'}` };
+  }
+
+  async function viewEntry(id) {
+    const e = await q(sb.from('library').select('*, author:profiles!author_id(display_name,avatar_url,house)').eq('id', id).single());
+    const pics = e.images || [];
+    return { html: `
+      <p class="crumbs"><a href="#/library">Library</a> › ${esc(e.category || 'General')}</p>
+      <article class="paper">
+        <p class="kicker">${esc(e.category || 'General')}</p>
+        <h1>${esc(e.title)}</h1>
+        <p class="byline big">${avatar(e.author, 'sm')} <span>By ${esc(e.author ? e.author.display_name : 'someone')}, ${fmtDate(e.created_at)}
+          ${e.shared ? ' · <span class="pill">Shared paper</span> <span class="muted small">Every member may edit it.</span>' : ''}</span></p>
+        <div class="body">${md(e.body)}</div>
+        ${pics.length ? '<div class="gallery">' + pics.map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : ''}
+        <div class="lesson-actions">
+          ${canEditEntry(e) ? '<a class="btn ghost" href="#/library/' + e.id + '/edit">Edit</a>' : ''}
+          <a class="btn ghost" href="#/library/${e.id}/history">History</a>
+          <button class="btn ghost" onclick="window.print()">🖨 Print</button>
+          ${canDeleteEntry(e) ? '<button class="btn danger" data-action="delete-entry" data-id="' + e.id + '">Delete</button>' : ''}
+        </div>
+      </article>
+      <p><a href="#/library">← Back to the Library</a></p>` };
+  }
+
+  async function viewEntryForm(id) {
+    let e = { category: '', title: '', body: '', images: [], shared: false };
+    if (id) {
+      e = await q(sb.from('library').select('*').eq('id', id).single());
+      if (!canEditEntry(e)) return { html: '<div class="paper narrow"><h1>Not your page</h1><p>Only the author can edit this one, unless it is marked as shared.</p><p><a href="#/library/' + id + '">Back</a></p></div>' };
+    }
+    const shelves = (await q(sb.from('library').select('category'))).map((r) => (r.category || '').trim()).filter(Boolean)
+      .filter((v, i, a) => a.indexOf(v) === i).sort();
+    return {
+      html: `
+        <p class="crumbs"><a href="#/library">Library</a> › ${id ? 'Edit' : 'Write a Library page'}</p>
+        <form class="paper" id="entryForm">
+          <h1>${id ? 'Edit Library page' : 'Write a Library page'}</h1>
+          <div class="form-row">
+            <label class="field"><span>Shelf</span><input name="category" list="shelfList" maxlength="40" placeholder="Server rules" value="${esc(e.category)}">
+              <datalist id="shelfList">${shelves.map((n) => '<option value="' + esc(n) + '">').join('')}</datalist></label>
+            <label class="field"><span>Title</span><input name="title" required maxlength="120" value="${esc(e.title)}"></label>
+          </div>
+          <label class="field"><span>The page</span><textarea name="body" rows="16">${esc(e.body)}</textarea>
+            <small>Use ## for a heading, - for a list, **two stars** for bold, &gt; for dialogue, ||text|| for a hidden answer.</small></label>
+          <fieldset class="pics"><legend>Pictures (up to ${MAX_PICS}: diagrams, recipe cards, maps, screenshots)</legend>
+            <label class="btn ghost small filebtn">🖼 Add pictures<input type="file" id="entryPics" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></label>
+            <small class="muted">You can pick several at once. PNG, JPG, WebP or GIF, up to 5 MB each.</small>
+            <div class="thumbs" id="thumbs"></div>
+          </fieldset>
+          <label class="check box"><input type="checkbox" name="shared" ${e.shared ? 'checked' : ''}> Shared paper: every member may edit it, like a Google Doc. Every change is kept in its history.</label>
+          <p id="entryMsg" class="form-msg" role="alert"></p>
+          <div class="dialog-actions"><a class="btn ghost" href="#/library${id ? '/' + id : ''}">Cancel</a><button class="btn" type="submit">✦ ${id ? 'Save changes' : 'Put it on the shelf'}</button></div>
+        </form>`,
+      after() {
+        let pics = (e.images || []).slice();
+        const thumbs = $('#thumbs');
+        const drawThumbs = () => {
+          thumbs.innerHTML = pics.map((u, i) => '<div class="thumb"><img src="' + esc(u) + '" alt="" loading="lazy"><button type="button" class="btn tiny danger" data-thumb="' + i + '" aria-label="Remove picture ' + (i + 1) + '">✕</button></div>').join('');
+        };
+        drawThumbs();
+        thumbs.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-thumb]');
+          if (b) { pics.splice(Number(b.getAttribute('data-thumb')), 1); drawThumbs(); }
+        });
+        $('#entryPics').addEventListener('change', async (ev) => {
+          const files = Array.from(ev.target.files); ev.target.value = '';
+          const room = MAX_PICS - pics.length;
+          if (files.length > room) toast('Only ' + MAX_PICS + ' pictures fit on a page.');
+          for (const f of files.slice(0, Math.max(room, 0))) {
+            if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) { toast('"' + f.name + '" skipped: pictures only, under 5 MB.'); continue; }
+            try {
+              const path = me.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-' + f.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-');
+              const up = await sb.storage.from('library-images').upload(path, f, { contentType: f.type });
+              if (up.error) throw up.error;
+              pics.push(sb.storage.from('library-images').getPublicUrl(path).data.publicUrl);
+              drawThumbs();
+            } catch (err) { toast(errMsg(err)); }
+          }
+        });
+        $('#entryForm').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const fd = new FormData(ev.target), msg = $('#entryMsg');
+          const payload = { category: String(fd.get('category') || '').trim(), title: String(fd.get('title')).trim(), body: fd.get('body') || '', images: pics, shared: fd.get('shared') === 'on' };
+          try {
+            let newId = id;
+            if (id) await q(sb.from('library').update(payload).eq('id', id));
+            else newId = (await q(sb.from('library').insert(payload).select('id').single())).id;
+            toast('Saved ✓'); location.hash = '#/library/' + newId;
+          } catch (err) { msg.textContent = errMsg(err); }
+        });
+      }
+    };
+  }
+
+  async function viewEntryHistory(id) {
+    const e = await q(sb.from('library').select('id,title,author_id,shared').eq('id', id).single());
+    const vs = await q(sb.from('library_versions').select('id,title,category,body,saved_at,editor:profiles!edited_by(display_name)').eq('entry_id', id).order('saved_at', { ascending: false }));
+    return { html: `
+      <p class="crumbs"><a href="#/library">Library</a> › <a href="#/library/${e.id}">${esc(e.title)}</a> › History</p>
+      <div class="paper">
+        <h1>History of "${esc(e.title)}"</h1>
+        <p class="muted">Older versions are kept every time the title, shelf or text changes.</p>
+        ${vs.length ? vs.map((v) => `
+          <details class="card version"><summary><span class="sum-title">${fmtDate(v.saved_at)} · ${esc(v.title)}</span><span class="muted small">replaced by ${esc(v.editor ? v.editor.display_name : 'someone')}</span></summary>
+            <div class="body">${md(v.body)}</div>
+            ${canEditEntry(e) ? '<button class="btn small ghost" data-action="restore-entry" data-entry="' + e.id + '" data-version="' + v.id + '">Restore this version</button>' : ''}
+          </details>`).join('') : '<p class="empty">No earlier versions yet.</p>'}
+      </div>
+      <p><a href="#/library/${e.id}">← Back to the page</a></p>` };
   }
 
   /* ---------- Members ---------- */
@@ -695,8 +812,7 @@
             <li><code>${esc(i.code)}</code> ${i.note ? '<span>' + esc(i.note) + '</span>' : ''}
               <span class="muted small">${(i.pages || []).join(', ')}</span>
               ${i.used_by ? '<span class="pill">used</span>' : '<span class="pill st-open">unused</span> <button class="btn tiny" data-action="copy-code" data-code="' + esc(i.code) + '">Copy</button> <button class="btn tiny danger" data-action="del-invite" data-code="' + esc(i.code) + '">Delete</button>'}</li>`).join('') + '</ul>' : '<p class="muted">No codes yet.</p>'}
-        </section>
-        <section class="card pad"><h2>Quest Board and Library</h2><p class="muted">As the owner, you will find "Add" and "Edit" buttons on those pages.</p></section>`
+        </section>`
     };
   }
 
@@ -719,7 +835,13 @@
       else if (r === 'common') view = await viewCommon();
       else if (r === 'register') view = await viewRegister();
       else if (r === 'quests') view = await viewQuests();
-      else if (r === 'library') view = await viewLibrary();
+      else if (r === 'library') {
+        if (!parts[1]) view = await viewLibrary();
+        else if (parts[1] === 'new') view = await viewEntryForm(null);
+        else if (parts[2] === 'edit') view = await viewEntryForm(parts[1]);
+        else if (parts[2] === 'history') view = await viewEntryHistory(parts[1]);
+        else view = await viewEntry(parts[1]);
+      }
       else if (r === 'members') view = await viewMembers();
       else if (r === 'lessons') {
         if (!parts[1]) view = await viewLessons();
@@ -761,6 +883,17 @@
         case 'delete-lesson':
           if (confirm('Delete this lesson plan for good?')) { await q(sb.from('lessons').delete().eq('id', d.id)); toast('Lesson deleted'); location.hash = '#/lessons'; }
           break;
+        case 'delete-entry':
+          if (confirm('Delete this Library page for good?')) { await q(sb.from('library').delete().eq('id', d.id)); toast('Page deleted'); location.hash = '#/library'; }
+          break;
+        case 'restore-entry': {
+          const v = await q(sb.from('library_versions').select('title,category,body').eq('id', d.version).single());
+          if (confirm('Put this older version back? The current text is kept in the history.')) {
+            await q(sb.from('library').update({ title: v.title, category: v.category, body: v.body }).eq('id', d.entry));
+            toast('Restored ✓'); location.hash = '#/library/' + d.entry;
+          }
+          break;
+        }
         case 'restore-version': {
           const v = await q(sb.from('lesson_versions').select('title,body').eq('id', d.version).single());
           if (confirm('Put this older version back? The current text is kept in the history.')) {
@@ -788,23 +921,23 @@
           if (confirm('Delete this character?')) { await q(sb.from('characters').delete().eq('id', d.id)); route(); }
           break;
 
-        case 'add-quest': case 'add-lib': {
-          const lib = d.action === 'add-lib', table = lib ? 'library' : 'quests';
-          openEditor({ title: lib ? 'Add a library entry' : 'Add a quest', fields: lib ? LIB_FIELDS : QUEST_FIELDS, values: lib ? {} : { status: 'Open' }, onSave: async (v) => {
+        case 'add-quest': {
+          const lib = false, table = 'quests';
+          openEditor({ title: lib ? 'Add a library entry' : 'Add a quest', fields: QUEST_FIELDS, values: lib ? {} : { status: 'Open' }, onSave: async (v) => {
             await q(sb.from(table).insert(v)); toast('Added ✓'); route();
           } });
           break;
         }
-        case 'edit-quest': case 'edit-lib': {
-          const lib = d.action === 'edit-lib', table = lib ? 'library' : 'quests';
+        case 'edit-quest': {
+          const lib = false, table = 'quests';
           const row = await q(sb.from(table).select('*').eq('id', d.id).single());
-          openEditor({ title: 'Edit', fields: lib ? LIB_FIELDS : QUEST_FIELDS, values: row, onSave: async (v) => {
+          openEditor({ title: 'Edit', fields: QUEST_FIELDS, values: row, onSave: async (v) => {
             await q(sb.from(table).update(v).eq('id', d.id)); toast('Saved ✓'); route();
           } });
           break;
         }
-        case 'del-quest': case 'del-lib':
-          if (confirm('Delete this for good?')) { await q(sb.from(d.action === 'del-lib' ? 'library' : 'quests').delete().eq('id', d.id)); route(); }
+        case 'del-quest':
+          if (confirm('Delete this for good?')) { await q(sb.from('quests').delete().eq('id', d.id)); route(); }
           break;
 
         case 'remove-pic':
