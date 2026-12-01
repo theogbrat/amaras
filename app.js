@@ -23,6 +23,24 @@
   const HOUSES = ['Unsorted', 'Gryffindor', 'Hufflepuff', 'Ravenclaw', 'Slytherin'];
   const ROLES = ['Not saying', 'Student', 'Graduate', 'Staff', 'Professor'];
   const CHAR_ROLES = ['Student', 'Graduate', 'Staff', 'Professor'];
+  const HOUSE_STYLE = {
+    Gryffindor: { a: '#740001', b: '#d3a625', emoji: '🦁' },
+    Hufflepuff: { a: '#ecb939', b: '#372e29', emoji: '🦡' },
+    Ravenclaw:  { a: '#0e1a40', b: '#946b2d', emoji: '🦅' },
+    Slytherin:  { a: '#1a472a', b: '#aaaaaa', emoji: '🐍' },
+    Unsorted:   { a: '#e0679d', b: '#f6d58a', emoji: '✦' }
+  };
+  function houseBanner(house, w) {
+    const s = HOUSE_STYLE[house] || HOUSE_STYLE.Unsorted;
+    return '<svg class="house-banner" viewBox="0 0 100 155" width="' + w + '" height="' + Math.round(w * 1.55) + '" role="img" aria-label="' + esc(house) + ' banner">' +
+      '<rect x="2" y="2" width="96" height="9" rx="4.5" fill="#7a5a3a"/><circle cx="3" cy="6.5" r="5" fill="#d9b25a"/><circle cx="97" cy="6.5" r="5" fill="#d9b25a"/>' +
+      '<path d="M10 11h80v118l-40 24-40-24z" fill="' + s.a + '"/>' +
+      '<rect x="10" y="22" width="80" height="6" fill="' + s.b + '"/><polygon points="10,110 90,110 90,129 50,153 10,129" fill="' + s.b + '"/>' +
+      '<polygon points="10,116 90,116 90,127 50,148 10,127" fill="' + s.a + '"/>' +
+      '<circle cx="50" cy="70" r="27" fill="' + s.b + '"/><circle cx="50" cy="70" r="22" fill="' + s.a + '"/>' +
+      '<text x="50" y="80" text-anchor="middle" font-size="27">' + s.emoji + '</text></svg>';
+  }
+
   const PAGES = [
     { k: 'common', label: 'The Landing', icon: '🛋️', blurb: 'The front door of the notebook.' },
     { k: 'lessons', label: 'Lessons', icon: '🎓', blurb: 'Lesson plans for the professors.' },
@@ -145,18 +163,13 @@
     $('#app').innerHTML = `
       <div class="night-deco" aria-hidden="true">
         <div class="candle c1"><i></i></div><div class="candle c2"><i></i></div><div class="candle c3"><i></i></div>
-        <div class="moon"><span class="zzz">z z z</span>
-          <svg viewBox="0 0 100 100" width="100%" height="100%"><circle cx="50" cy="50" r="46" fill="#fde9a8"/>
-            <circle cx="28" cy="62" r="6" fill="#f7b6c8" opacity=".7"/><circle cx="72" cy="62" r="6" fill="#f7b6c8" opacity=".7"/>
-            <path d="M28 46 q8 7 16 0" stroke="#7a5a3a" stroke-width="3" fill="none" stroke-linecap="round"/>
-            <path d="M56 46 q8 7 16 0" stroke="#7a5a3a" stroke-width="3" fill="none" stroke-linecap="round"/>
-            <path d="M42 64 q8 7 16 0" stroke="#7a5a3a" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>
+        <div class="moon"><svg viewBox="0 0 100 100" width="100%" height="100%"><path d="M62 6a44 44 0 1 0 32 72A36 36 0 1 1 62 6z" fill="#fde9a8"/></svg></div>
       </div>
       <div class="auth-wrap">
         <div class="paper narrow auth-card">
           <p class="eyebrow">Hogwarts School of Witchcraft and Wizardry</p>
           <h1>The Hogwarts Athenaeum</h1>
-          <p class="muted">A private notebook for friends. ${signup ? 'Make your login below.' : 'Please say the password.'}</p>
+          <p class="muted">A cosy corner for lessons and friends. ${signup ? 'Make your login below.' : 'Whisper the password to come in.'}</p>
           <form id="authForm" autocomplete="on">
             <label class="field"><span>Login name</span><input id="au_user" name="username" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="letters, numbers, _"></label>
             <label class="field"><span>Password</span><input id="au_pass" name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="8"></label>
@@ -168,7 +181,7 @@
           </form>
           <p class="muted small">${signup
             ? 'Already have a login? <button class="linkbtn" data-action="auth-mode" data-mode="signin">Sign in</button>'
-            : 'No login yet? Ask the owner for an invitation. <button class="linkbtn" data-action="auth-mode" data-mode="signup">I have an invite code</button>'}</p>
+            : 'No login yet? Ask the owner to make one for you. <button class="linkbtn" data-action="auth-mode" data-mode="signup">I have an invite code</button>'}</p>
         </div>
       </div>`;
     $('#authForm').addEventListener('submit', onAuthSubmit);
@@ -235,76 +248,42 @@
   const SUBJECT_ICON = { 'Astronomy': '🔭', 'Care of Magical Creatures': '🦉', 'Charms': '✨', 'Defence Against the Dark Arts': '🛡️',
     'Divination': '🔮', 'Flying': '🧹', 'Herbology': '🌿', 'History of Magic': '📜', 'Potions': '🧪', 'Transfiguration': '🪄' };
 
-  const LANDING_DECO = `
-    <div class="landing-deco" aria-hidden="true">
-      <svg class="fireplace" viewBox="0 0 220 230" width="220" height="230">
-        <rect x="6" y="40" width="208" height="190" rx="6" fill="#c98aa8"/>
-        <g stroke="#b3708f" stroke-width="3" fill="none"><path d="M6 90h208M6 140h208M6 190h208M60 40v50M130 40v50M90 90v50M160 90v50M60 140v50M130 140v50"/></g>
-        <rect x="0" y="22" width="220" height="22" rx="8" fill="#9a5a7c"/>
-        <rect x="26" y="0" width="12" height="26" rx="3" fill="#fff"/><path d="M32 -2c-5 7-5 12 0 14 5-2 5-7 0-14z" fill="#ffc45c"/>
-        <rect x="182" y="0" width="12" height="26" rx="3" fill="#fff"/><path d="M188 -2c-5 7-5 12 0 14 5-2 5-7 0-14z" fill="#ffc45c"/>
-        <path d="M40 230V130q0-50 70-50t70 50v100z" fill="#3b1f35"/>
-        <path d="M110 220c-38 0-50-26-34-52 6 14 14 16 18 6-8-24 8-44 18-58 2 16 14 22 18 38 6-6 8-14 6-22 20 24 14 88-26 88z" fill="#ff9a6b"/>
-        <path d="M110 220c-20 0-28-16-18-32 6 8 12 6 14-2 12 8 24 10 28 24-2 6-12 10-24 10z" fill="#ffd27a"/>
-        <rect x="46" y="218" width="128" height="12" rx="6" fill="#7a4666"/>
-      </svg>
-      <svg class="armchair" viewBox="0 0 230 190" width="230" height="190">
-        <ellipse cx="115" cy="180" rx="105" ry="9" fill="#c8a8e8" opacity=".6"/>
-        <rect x="18" y="50" width="194" height="110" rx="46" fill="#b894e0"/>
-        <rect x="6" y="84" width="46" height="84" rx="22" fill="#a07fd0"/><rect x="178" y="84" width="46" height="84" rx="22" fill="#a07fd0"/>
-        <rect x="46" y="112" width="138" height="52" rx="16" fill="#cdb2ef"/>
-        <ellipse cx="116" cy="108" rx="44" ry="19" fill="#4a3a78"/><circle cx="82" cy="98" r="15" fill="#4a3a78"/>
-        <path d="M72 88l3-14 8 8zM92 88l-1-14-8 8z" fill="#4a3a78"/><path d="M158 106c22 2 24-20 8-24" stroke="#4a3a78" stroke-width="9" fill="none" stroke-linecap="round"/>
-        <path d="M76 99q3 3 6 0M86 99q3 3 6 0" stroke="#e9d9ff" stroke-width="2" fill="none" stroke-linecap="round"/>
-      </svg>
-    </div>`;
-
   async function viewCommon() {
     const [ls, lib, ms] = await Promise.all([
       can('lessons') ? q(sb.from('lessons').select('id,title,subject,year,created_at').order('created_at', { ascending: false })) : [],
       can('library') ? q(sb.from('library').select('id')) : [],
       can('members') ? q(sb.from('profiles').select('id')) : []
     ]);
+    const hour = new Date().getHours();
+    const hello = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const first = String(me.display_name || '').trim().split(/\s+/)[0] || '';
     const fresh = ls.filter((l) => Date.now() - new Date(l.created_at).getTime() < 7 * 864e5).length;
-    const parts = String(me.display_name || '').trim().split(/\s+/);
-    const first = parts.shift() || '', rest = parts.join(' ');
-    const initial = (me.house && me.house !== 'Unsorted' ? me.house : 'Hogwarts').charAt(0);
+    const houseName = me.house && me.house !== 'Unsorted' ? me.house : '';
 
-    const gold = ls.slice(0, 3).map((l) => `
-      <a class="gold-card" href="#/lessons/${l.id}"><span class="gc-ico">${SUBJECT_ICON[l.subject] || '📖'}</span>
-        <b>${esc(l.title)}</b><small>${esc(l.subject)} · Year ${l.year}</small></a>`).join('')
-      || (can('lessons') ? '<a class="gold-card" href="#/lessons/new"><span class="gc-ico">✒️</span><b>Write the first lesson plan</b><small>It will appear here</small></a>' : '');
+    const notes = [
+      can('lessons') && { href: '#/lessons', ico: '📖', title: 'Lessons', text: 'Every plan, ready to teach. Star the ones you love.', count: plural(ls.length, 'plan') },
+      can('library') && { href: '#/library', ico: '📚', title: 'Library', text: 'Rules, maps, recipes and traditions, all in one place.', count: plural(lib.length, 'page') },
+      can('members') && { href: '#/members', ico: '🎩', title: 'Members', text: 'See who plays here and which house they belong to.', count: plural(ms.length, 'member') }
+    ].filter(Boolean).map((t, i) => `
+      <a class="sticky sticky-${i % 3}" href="${t.href}"><span class="tape" aria-hidden="true"></span>
+        <span class="sticky-ico">${t.ico}</span><h3>${t.title}</h3><p>${t.text}</p><span class="sticky-count">${t.count}</span></a>`).join('');
 
-    const arches = [
-      can('lessons') && { href: '#/lessons', ico: '📖', title: 'Lessons', text: 'Lesson plans for the professors, with pictures. Give the good ones a gold star.', count: plural(ls.length, 'plan') },
-      can('library') && { href: '#/library', ico: '📚', title: 'Library', text: 'Handy pages for everyone: server rules, maps, recipe cards and traditions.', count: plural(lib.length, 'page') },
-      can('members') && { href: '#/members', ico: '🎩', title: 'Members', text: 'The friends who can sign in to this website.', count: plural(ms.length, 'member') }
-    ].filter(Boolean).map((t) => `
-      <a class="arch" href="${t.href}"><span class="arch-ico">${t.ico}</span><h3>${t.title}</h3><p>${t.text}</p><span class="count">${t.count}</span></a>`).join('');
+    const recent = ls.slice(0, 4).map((l) => `
+      <a class="ribbon-row" href="#/lessons/${l.id}"><span class="rr-ico">${SUBJECT_ICON[l.subject] || '📖'}</span>
+        <span class="rr-text"><b>${esc(l.title)}</b><small>${esc(l.subject)} · Year ${l.year}</small></span><span class="rr-go">→</span></a>`).join('');
 
     return { html: `
-      ${LANDING_DECO}
-      <section class="landing-hero">
-        <div class="bunting" aria-hidden="true"></div>
-        <div class="crest" aria-hidden="true">
-          <svg viewBox="0 0 120 190" width="120" height="190">
-            <rect x="0" y="0" width="120" height="14" rx="7" fill="#9a5a7c"/>
-            <path d="M10 14h100v132l-50 34-50-34z" fill="#f79ac4"/><path d="M10 120h100v26l-50 34-50-34z" fill="#fbc3dc"/>
-            <path d="M60 36c26 0 38 8 38 8v40c0 24-20 38-38 46-18-8-38-22-38-46V44s12-8 38-8z" fill="#fff4f9" stroke="#e8a0c0" stroke-width="3"/>
-            <text x="60" y="88" text-anchor="middle" font-family="Lora, serif" font-weight="700" font-size="40" fill="#d9679b">${esc(initial)}</text>
-            <path d="M60 46l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#f6d58a"/>
-          </svg>
-        </div>
-        <div class="hero-text">
-          <p class="eyebrow">✦ ${me.house && me.house !== 'Unsorted' ? esc(me.house) + ' · ' : ''}The Landing</p>
-          <h1>Welcome back, <span class="accent">${esc(first)}</span>${rest ? ' ' + esc(rest) : ''}</h1>
+      <section class="greeting">
+        <div class="greet-text">
+          <p class="eyebrow">✦ ${houseName ? esc(houseName) + ' · ' : ''}The Landing</p>
+          <h1>${hello}, <span class="accent">${esc(first)}</span></h1>
           <p class="flavour">Pink light drifts through the windows. The cushions are velvet, the tea is warm, and every lesson plan is waiting for you.</p>
           <span class="news-pill">🦉 ${fresh ? plural(fresh, 'new lesson plan') + ' this week' : 'No new lesson plans this week'}</span>
         </div>
-        <div class="gold-cards">${gold}</div>
+        <div class="banner-hang" title="${esc(me.house)}">${houseBanner(me.house, 118)}<span class="banner-label">${esc(me.house)}</span></div>
       </section>
-      <h2 class="business"><span>✦</span> School business <span>✦</span></h2>
-      <div class="arches">${arches || '<p class="empty">The owner has not opened any pages for your login yet.</p>'}</div>` };
+      ${notes ? '<div class="sticky-board">' + notes + '</div>' : '<p class="empty">The owner has not opened any pages for your login yet.</p>'}
+      ${recent ? '<section class="recent"><h2>Newest lesson plans</h2><div class="ribbon-list">' + recent + '</div></section>' : ''}` };
   }
 
   /* ---------- Lessons ---------- */
@@ -336,10 +315,10 @@
 
     return {
       html: `
-        <header class="page-head row"><h1>Lessons</h1><a class="btn pinkgrad" href="#/lessons/new">✦ Write a lesson plan</a></header>
+        <header class="page-head row"><h1>Lessons</h1><a class="btn pinkgrad" href="#/lessons/new">＋ New lesson plan</a></header>
         <div class="note"><span class="note-ico">🧪</span><div>
-          <b>What this page is for:</b> lesson plans for the professors: what each class is about, step by step, with pictures. Everyone can read them.
-          <br><span class="muted">Press "Write a lesson plan" to add one. Use subject, year and teacher below to find a lesson. Like a plan? Give it a gold star.</span></div></div>
+          <b>Lesson plans.</b> Step-by-step plans for each class, with pictures, that any professor can pick up and teach.
+          <br><span class="muted">Filter by subject, year or teacher. Tap the star on a plan you like.</span></div></div>
         <form class="filters" id="lessonFilters">
           <label class="field"><span>Subject</span><select name="subject"><option value="">All subjects</option>${SUBJECTS.map((s) => opt(s, s, lf.subject)).join('')}</select></label>
           <label class="field"><span>Year</span><select name="year"><option value="">Any year</option>${YEARS.map((y) => opt(y, 'Year ' + y, lf.year)).join('')}</select></label>
@@ -372,10 +351,10 @@
         <p class="kicker"><a href="#/lessons">${esc(l.subject)}</a> · Year ${l.year}</p>
         <h1>${esc(l.title)}</h1>
         <p class="byline big">${avatar(l.author, 'sm')} <span>By ${esc(l.author ? l.author.display_name : 'someone')}, ${fmtDate(l.created_at)}
-          ${l.shared ? ' · <span class="pill">Shared paper</span> <span class="muted small">Every member may edit it.</span>' : ''}</span></p>
+          ${l.shared ? ' · <span class="pill">Shared</span> <span class="muted small">Any member can edit it.</span>' : ''}</span></p>
         <div class="body">${md(l.body)}</div>
         <div class="lesson-actions">
-          <button class="btn ${starred ? 'on' : 'ghost'}" data-action="star" data-id="${l.id}">${starred ? '★ Gold star given' : '☆ Give a gold star'} (${stars.length})</button>
+          <button class="btn ${starred ? 'on' : 'ghost'}" data-action="star" data-id="${l.id}">${starred ? '★ Starred' : '☆ Star this plan'} (${stars.length})</button>
           ${canEdit ? '<a class="btn ghost" href="#/lessons/' + l.id + '/edit">Edit</a>' : ''}
           <a class="btn ghost" href="#/lessons/${l.id}/history">History</a>
           <button class="btn ghost" onclick="window.print()">🖨 Print</button>
@@ -409,9 +388,9 @@
     }
     return {
       html: `
-        <p class="crumbs"><a href="#/lessons">Lessons</a> › ${id ? 'Edit' : 'Write a lesson plan'}</p>
+        <p class="crumbs"><a href="#/lessons">Lessons</a> › ${id ? 'Edit' : 'New lesson plan'}</p>
         <form class="paper" id="lessonForm">
-          <h1>${id ? 'Edit lesson plan' : 'Write a lesson plan'}</h1>
+          <h1>${id ? 'Edit lesson plan' : 'New lesson plan'}</h1>
           <div class="form-row">
             <label class="field"><span>Subject</span><select name="subject">${SUBJECTS.map((s) => '<option' + (s === l.subject ? ' selected' : '') + '>' + esc(s) + '</option>').join('')}</select></label>
             <label class="field"><span>Year</span><select name="year">${YEARS.map((y) => '<option value="' + y + '"' + (y === l.year ? ' selected' : '') + '>Year ' + y + '</option>').join('')}</select></label>
@@ -422,7 +401,7 @@
             <small>## heading · - bullet · &gt; professor dialogue · ||hidden answer|| · **bold** · *italic* · --- line</small></label>
           <div class="form-row">
             <label class="btn ghost small filebtn">🖼 Add a picture<input type="file" id="lessonPic" accept="image/*" hidden></label>
-            <label class="check"><input type="checkbox" name="shared" ${l.shared ? 'checked' : ''}> Shared paper: every member may edit it</label>
+            <label class="check"><input type="checkbox" name="shared" ${l.shared ? 'checked' : ''}> Shared: any member can edit this plan</label>
           </div>
           <p id="lessonMsg" class="form-msg" role="alert"></p>
           <div class="dialog-actions"><a class="btn ghost" href="#/lessons${id ? '/' + id : ''}">Cancel</a><button class="btn" type="submit">${id ? 'Save changes' : 'Publish lesson plan'}</button></div>
@@ -544,8 +523,8 @@
     es.forEach((e) => { const k = (e.category || '').trim() || 'General'; (shelves[k] = shelves[k] || []).push(e); });
     const names = Object.keys(shelves).sort((x, y) => x.localeCompare(y));
     return { html: `
-      <header class="page-head row"><div><h1>📚 Library</h1><p class="muted">Reference pages, house rules, maps and recipe cards.</p></div>
-        <a class="btn pinkgrad" href="#/library/new">✦ Write a Library page</a></header>
+      <header class="page-head row"><div><h1>📚 Library</h1><p class="muted">Rules, maps, recipes and traditions.</p></div>
+        <a class="btn pinkgrad" href="#/library/new">＋ New library page</a></header>
       ${names.length ? names.map((n) => `
         <section><h2 class="section-title">${esc(n)}</h2>
           <div class="lesson-cards">${shelves[n].map((e) => `
@@ -554,7 +533,7 @@
               <span class="byline">${avatar(e.author, 'xs')} ${esc(e.author ? e.author.display_name : 'Someone')}</span>
               <span class="badges">${e.shared ? '<span class="pill">Shared</span>' : ''}${(e.images || []).length ? '<span class="pill gold">' + plural(e.images.length, 'picture') + '</span>' : ''}</span>
             </a>`).join('')}</div></section>`).join('')
-        : '<p class="empty">The shelves are empty. Be the first to write a page!</p>'}` };
+        : '<p class="empty">Nothing here yet. Start the first page!</p>'}` };
   }
 
   async function viewEntry(id) {
@@ -566,7 +545,7 @@
         <p class="kicker">${esc(e.category || 'General')}</p>
         <h1>${esc(e.title)}</h1>
         <p class="byline big">${avatar(e.author, 'sm')} <span>By ${esc(e.author ? e.author.display_name : 'someone')}, ${fmtDate(e.created_at)}
-          ${e.shared ? ' · <span class="pill">Shared paper</span> <span class="muted small">Every member may edit it.</span>' : ''}</span></p>
+          ${e.shared ? ' · <span class="pill">Shared</span> <span class="muted small">Any member can edit it.</span>' : ''}</span></p>
         <div class="body">${md(e.body)}</div>
         ${pics.length ? '<div class="gallery">' + pics.map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : ''}
         <div class="lesson-actions">
@@ -589,24 +568,24 @@
       .filter((v, i, a) => a.indexOf(v) === i).sort();
     return {
       html: `
-        <p class="crumbs"><a href="#/library">Library</a> › ${id ? 'Edit' : 'Write a Library page'}</p>
+        <p class="crumbs"><a href="#/library">Library</a> › ${id ? 'Edit' : 'New library page'}</p>
         <form class="paper" id="entryForm">
-          <h1>${id ? 'Edit Library page' : 'Write a Library page'}</h1>
+          <h1>${id ? 'Edit library page' : 'New library page'}</h1>
           <div class="form-row">
-            <label class="field"><span>Shelf</span><input name="category" list="shelfList" maxlength="40" placeholder="Server rules" value="${esc(e.category)}">
+            <label class="field"><span>Section</span><input name="category" list="shelfList" maxlength="40" placeholder="e.g. Rules, Maps, Recipes" value="${esc(e.category)}">
               <datalist id="shelfList">${shelves.map((n) => '<option value="' + esc(n) + '">').join('')}</datalist></label>
             <label class="field"><span>Title</span><input name="title" required maxlength="120" value="${esc(e.title)}"></label>
           </div>
-          <label class="field"><span>The page</span><textarea name="body" rows="16">${esc(e.body)}</textarea>
+          <label class="field"><span>Page text</span><textarea name="body" rows="16">${esc(e.body)}</textarea>
             <small>Use ## for a heading, - for a list, **two stars** for bold, &gt; for dialogue, ||text|| for a hidden answer.</small></label>
-          <fieldset class="pics"><legend>Pictures (up to ${MAX_PICS}: diagrams, recipe cards, maps, screenshots)</legend>
+          <fieldset class="pics"><legend>Pictures (up to ${MAX_PICS})</legend>
             <label class="btn ghost small filebtn">🖼 Add pictures<input type="file" id="entryPics" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></label>
-            <small class="muted">You can pick several at once. PNG, JPG, WebP or GIF, up to 5 MB each.</small>
+            <small class="muted">Choose several at once. PNG, JPG, WebP or GIF, up to 5 MB each.</small>
             <div class="thumbs" id="thumbs"></div>
           </fieldset>
-          <label class="check box"><input type="checkbox" name="shared" ${e.shared ? 'checked' : ''}> Shared paper: every member may edit it, like a Google Doc. Every change is kept in its history.</label>
+          <label class="check box"><input type="checkbox" name="shared" ${e.shared ? 'checked' : ''}> Shared: any member can edit this page. Every change is kept in History.</label>
           <p id="entryMsg" class="form-msg" role="alert"></p>
-          <div class="dialog-actions"><a class="btn ghost" href="#/library${id ? '/' + id : ''}">Cancel</a><button class="btn" type="submit">✦ ${id ? 'Save changes' : 'Put it on the shelf'}</button></div>
+          <div class="dialog-actions"><a class="btn ghost" href="#/library${id ? '/' + id : ''}">Cancel</a><button class="btn" type="submit">${id ? 'Save changes' : 'Save page'}</button></div>
         </form>`,
       after() {
         let pics = (e.images || []).slice();
@@ -670,11 +649,11 @@
   async function viewMembers() {
     const ps = await q(sb.from('profiles').select('id,display_name,pronouns,play_role,about,house,avatar_url').order('display_name'));
     return { html: `
-      <header class="page-head"><h1>👥 Members</h1><p class="muted">${plural(ps.length, 'person')} play here.</p></header>
+      <header class="page-head"><h1>👥 Members</h1><p class="muted">${ps.length === 1 ? '1 person plays' : ps.length + ' people play'} here.</p></header>
       <div class="grid">${ps.map((p) => `
-        <article class="card member">${avatar(p, 'lg')}<div><h3>${esc(p.display_name)}</h3>
+        <article class="card member">${avatar(p, 'lg')}<div class="member-info"><h3>${esc(p.display_name)}</h3>
           <p class="meta">${esc(p.play_role)}${p.pronouns ? ' · ' + esc(p.pronouns) : ''}</p>${housePill(p.house)}
-          ${p.about ? '<p>' + esc(p.about) + '</p>' : ''}</div></article>`).join('')}</div>` };
+          ${p.about ? '<p>' + esc(p.about) + '</p>' : ''}</div><div class="mini-banner">${houseBanner(p.house, 36)}</div></article>`).join('')}</div>` };
   }
 
   /* ---------- Profile ---------- */
@@ -683,7 +662,7 @@
     return {
       html: `
         <header class="profile-head">${avatar(me, 'xl')}<div><p class="eyebrow">Your profile</p><h1>${esc(me.display_name)}</h1>
-          <p class="muted">${esc(me.house)} · signs in as <code>${esc(me.username)}</code></p></div></header>
+          <p class="muted">${esc(me.house)} · signs in as <code>${esc(me.username)}</code></p></div><div class="mini-banner push">${houseBanner(me.house, 54)}</div></header>
         <div class="two-col">
           <div>
             <form class="card pad" id="profileForm">
