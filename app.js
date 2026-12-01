@@ -192,7 +192,8 @@
         if (error) {
           const m = String(error.message || '');
           if (/registered|exists/i.test(m)) throw new Error('That login name is already taken.');
-          throw new Error('Could not make that login. Check your invite code, and that the login name is free.');
+          if (/invite/i.test(m)) throw new Error('That invite code is not valid.');
+          throw new Error('Could not make that login. Supabase said: "' + m + '"' + (error.code ? ' (' + error.code + ')' : ''));
         }
         if (!data.session) throw new Error('Login made, but the owner needs to switch off "Confirm email" in Supabase. See SETUP.md.');
       } else {
