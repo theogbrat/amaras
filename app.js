@@ -24,7 +24,7 @@
   const ROLES = ['Not saying', 'Student', 'Graduate', 'Staff', 'Professor'];
   const CHAR_ROLES = ['Student', 'Graduate', 'Staff', 'Professor'];
   const PAGES = [
-    { k: 'common', label: 'THE LANDING', icon: '🛋️', blurb: 'The front door of the notebook.' },
+    { k: 'common', label: 'The Landing', icon: '🛋️', blurb: 'The front door of the notebook.' },
     { k: 'lessons', label: 'Lessons', icon: '🎓', blurb: 'Lesson plans for the professors.' },
     { k: 'library', label: 'Library', icon: '📚', blurb: 'Reference notes and house rules.' },
     { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' }
@@ -232,21 +232,79 @@
   /* =================================================================
      Views. Each returns { html, after? }
   ================================================================= */
+  const SUBJECT_ICON = { 'Astronomy': '🔭', 'Care of Magical Creatures': '🦉', 'Charms': '✨', 'Defence Against the Dark Arts': '🛡️',
+    'Divination': '🔮', 'Flying': '🧹', 'Herbology': '🌿', 'History of Magic': '📜', 'Potions': '🧪', 'Transfiguration': '🪄' };
+
+  const LANDING_DECO = `
+    <div class="landing-deco" aria-hidden="true">
+      <svg class="fireplace" viewBox="0 0 220 230" width="220" height="230">
+        <rect x="6" y="40" width="208" height="190" rx="6" fill="#c98aa8"/>
+        <g stroke="#b3708f" stroke-width="3" fill="none"><path d="M6 90h208M6 140h208M6 190h208M60 40v50M130 40v50M90 90v50M160 90v50M60 140v50M130 140v50"/></g>
+        <rect x="0" y="22" width="220" height="22" rx="8" fill="#9a5a7c"/>
+        <rect x="26" y="0" width="12" height="26" rx="3" fill="#fff"/><path d="M32 -2c-5 7-5 12 0 14 5-2 5-7 0-14z" fill="#ffc45c"/>
+        <rect x="182" y="0" width="12" height="26" rx="3" fill="#fff"/><path d="M188 -2c-5 7-5 12 0 14 5-2 5-7 0-14z" fill="#ffc45c"/>
+        <path d="M40 230V130q0-50 70-50t70 50v100z" fill="#3b1f35"/>
+        <path d="M110 220c-38 0-50-26-34-52 6 14 14 16 18 6-8-24 8-44 18-58 2 16 14 22 18 38 6-6 8-14 6-22 20 24 14 88-26 88z" fill="#ff9a6b"/>
+        <path d="M110 220c-20 0-28-16-18-32 6 8 12 6 14-2 12 8 24 10 28 24-2 6-12 10-24 10z" fill="#ffd27a"/>
+        <rect x="46" y="218" width="128" height="12" rx="6" fill="#7a4666"/>
+      </svg>
+      <svg class="armchair" viewBox="0 0 230 190" width="230" height="190">
+        <ellipse cx="115" cy="180" rx="105" ry="9" fill="#c8a8e8" opacity=".6"/>
+        <rect x="18" y="50" width="194" height="110" rx="46" fill="#b894e0"/>
+        <rect x="6" y="84" width="46" height="84" rx="22" fill="#a07fd0"/><rect x="178" y="84" width="46" height="84" rx="22" fill="#a07fd0"/>
+        <rect x="46" y="112" width="138" height="52" rx="16" fill="#cdb2ef"/>
+        <ellipse cx="116" cy="108" rx="44" ry="19" fill="#4a3a78"/><circle cx="82" cy="98" r="15" fill="#4a3a78"/>
+        <path d="M72 88l3-14 8 8zM92 88l-1-14-8 8z" fill="#4a3a78"/><path d="M158 106c22 2 24-20 8-24" stroke="#4a3a78" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <path d="M76 99q3 3 6 0M86 99q3 3 6 0" stroke="#e9d9ff" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>`;
+
   async function viewCommon() {
-    const tiles = PAGES.filter((p) => p.k !== 'common' && can(p.k)).map((p) =>
-      '<a class="tile" href="#/' + p.k + '"><span class="ico">' + p.icon + '</span><b>' + p.label + '</b><small>' + p.blurb + '</small></a>').join('');
-    let lessons = '';
-    if (can('lessons')) {
-      const ls = await q(sb.from('lessons').select('id,title,subject,year,author:profiles!author_id(display_name)').order('created_at', { ascending: false }).limit(5));
-      lessons = '<section><h2 class="section-title">Newest lesson plans</h2>' + (ls.length ? '<ul class="plain">' + ls.map((l) =>
-        '<li><a href="#/lessons/' + l.id + '">' + esc(l.title) + '</a> <span class="muted">· ' + esc(l.subject) + ' Year ' + l.year + (l.author ? ' · ' + esc(l.author.display_name) : '') + '</span></li>').join('') + '</ul>'
-        : '<p class="muted">No lesson plans yet.</p>') + '</section>';
-    }
+    const [ls, lib, ms] = await Promise.all([
+      can('lessons') ? q(sb.from('lessons').select('id,title,subject,year,created_at').order('created_at', { ascending: false })) : [],
+      can('library') ? q(sb.from('library').select('id')) : [],
+      can('members') ? q(sb.from('profiles').select('id')) : []
+    ]);
+    const fresh = ls.filter((l) => Date.now() - new Date(l.created_at).getTime() < 7 * 864e5).length;
+    const parts = String(me.display_name || '').trim().split(/\s+/);
+    const first = parts.shift() || '', rest = parts.join(' ');
+    const initial = (me.house && me.house !== 'Unsorted' ? me.house : 'Hogwarts').charAt(0);
+
+    const gold = ls.slice(0, 3).map((l) => `
+      <a class="gold-card" href="#/lessons/${l.id}"><span class="gc-ico">${SUBJECT_ICON[l.subject] || '📖'}</span>
+        <b>${esc(l.title)}</b><small>${esc(l.subject)} · Year ${l.year}</small></a>`).join('')
+      || (can('lessons') ? '<a class="gold-card" href="#/lessons/new"><span class="gc-ico">✒️</span><b>Write the first lesson plan</b><small>It will appear here</small></a>' : '');
+
+    const arches = [
+      can('lessons') && { href: '#/lessons', ico: '📖', title: 'Lessons', text: 'Lesson plans for the professors, with pictures. Give the good ones a gold star.', count: plural(ls.length, 'plan') },
+      can('library') && { href: '#/library', ico: '📚', title: 'Library', text: 'Handy pages for everyone: server rules, maps, recipe cards and traditions.', count: plural(lib.length, 'page') },
+      can('members') && { href: '#/members', ico: '🎩', title: 'Members', text: 'The friends who can sign in to this website.', count: plural(ms.length, 'member') }
+    ].filter(Boolean).map((t) => `
+      <a class="arch" href="${t.href}"><span class="arch-ico">${t.ico}</span><h3>${t.title}</h3><p>${t.text}</p><span class="count">${t.count}</span></a>`).join('');
+
     return { html: `
-      <section class="hero"><p class="eyebrow">THE LANDING</p>
-        <h1>Welcome back, ${esc(me.display_name)}</h1>
-        <p class="lead">Pour some tea and pick a page. ☕</p></section>
-      <div class="tiles">${tiles}</div>${lessons}` };
+      ${LANDING_DECO}
+      <section class="landing-hero">
+        <div class="bunting" aria-hidden="true"></div>
+        <div class="crest" aria-hidden="true">
+          <svg viewBox="0 0 120 190" width="120" height="190">
+            <rect x="0" y="0" width="120" height="14" rx="7" fill="#9a5a7c"/>
+            <path d="M10 14h100v132l-50 34-50-34z" fill="#f79ac4"/><path d="M10 120h100v26l-50 34-50-34z" fill="#fbc3dc"/>
+            <path d="M60 36c26 0 38 8 38 8v40c0 24-20 38-38 46-18-8-38-22-38-46V44s12-8 38-8z" fill="#fff4f9" stroke="#e8a0c0" stroke-width="3"/>
+            <text x="60" y="88" text-anchor="middle" font-family="Lora, serif" font-weight="700" font-size="40" fill="#d9679b">${esc(initial)}</text>
+            <path d="M60 46l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#f6d58a"/>
+          </svg>
+        </div>
+        <div class="hero-text">
+          <p class="eyebrow">✦ ${me.house && me.house !== 'Unsorted' ? esc(me.house) + ' · ' : ''}The Landing</p>
+          <h1>Welcome back, <span class="accent">${esc(first)}</span>${rest ? ' ' + esc(rest) : ''}</h1>
+          <p class="flavour">Pink light drifts through the windows. The cushions are velvet, the tea is warm, and every lesson plan is waiting for you.</p>
+          <span class="news-pill">🦉 ${fresh ? plural(fresh, 'new lesson plan') + ' this week' : 'No new lesson plans this week'}</span>
+        </div>
+        <div class="gold-cards">${gold}</div>
+      </section>
+      <h2 class="business"><span>✦</span> School business <span>✦</span></h2>
+      <div class="arches">${arches || '<p class="empty">The owner has not opened any pages for your login yet.</p>'}</div>` };
   }
 
   /* ---------- Lessons ---------- */
