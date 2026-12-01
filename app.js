@@ -24,7 +24,7 @@
   const ROLES = ['Not saying', 'Student', 'Graduate', 'Staff', 'Professor'];
   const CHAR_ROLES = ['Student', 'Graduate', 'Staff', 'Professor'];
   const PAGES = [
-    { k: 'common', label: 'Common room', icon: '🛋️', blurb: 'The front door of the notebook.' },
+    { k: 'common', label: 'THE LANDING', icon: '🛋️', blurb: 'The front door of the notebook.' },
     { k: 'lessons', label: 'Lessons', icon: '🎓', blurb: 'Lesson plans for the professors.' },
     { k: 'library', label: 'Library', icon: '📚', blurb: 'Reference notes and house rules.' },
     { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' }
@@ -74,7 +74,7 @@
   const configured = CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && !/YOUR-/.test(CFG.SUPABASE_URL + CFG.SUPABASE_ANON_KEY);
   if (!configured || !window.supabase) {
     $('#app').innerHTML = `<div class="paper narrow"><h1>Nearly there ✦</h1>
-      <p>The Staff Room needs to be connected to its database before anyone can sign in.</p>
+      <p>The Hogwarts Athenaeum needs to be connected to its database before anyone can sign in.</p>
       <p>Open <code>config.js</code> and paste in your Supabase project URL and anon key. The steps are in <code>SETUP.md</code>.</p>
       ${!window.supabase ? '<p class="muted">(The Supabase library did not load. Check your internet connection.)</p>' : ''}</div>`;
     return;
@@ -155,7 +155,7 @@
       <div class="auth-wrap">
         <div class="paper narrow auth-card">
           <p class="eyebrow">Hogwarts School of Witchcraft and Wizardry</p>
-          <h1>The Staff Room</h1>
+          <h1>The Hogwarts Athenaeum</h1>
           <p class="muted">A private notebook for friends. ${signup ? 'Make your login below.' : 'Please say the password.'}</p>
           <form id="authForm" autocomplete="on">
             <label class="field"><span>Login name</span><input id="au_user" name="username" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="letters, numbers, _"></label>
@@ -243,7 +243,7 @@
         : '<p class="muted">No lesson plans yet.</p>') + '</section>';
     }
     return { html: `
-      <section class="hero"><p class="eyebrow">Common room</p>
+      <section class="hero"><p class="eyebrow">THE LANDING</p>
         <h1>Welcome back, ${esc(me.display_name)}</h1>
         <p class="lead">Pour some tea and pick a page. ☕</p></section>
       <div class="tiles">${tiles}</div>${lessons}` };
