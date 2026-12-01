@@ -25,8 +25,6 @@
   const CHAR_ROLES = ['Student', 'Graduate', 'Staff', 'Professor'];
   const PAGES = [
     { k: 'common', label: 'Common room', icon: '🛋️', blurb: 'The front door of the notebook.' },
-    { k: 'register', label: 'Register', icon: '🪶', blurb: 'Every character at the school.' },
-    { k: 'quests', label: 'Quest Board', icon: '📜', blurb: 'Adventures and errands.' },
     { k: 'lessons', label: 'Lessons', icon: '🎓', blurb: 'Lesson plans for the professors.' },
     { k: 'library', label: 'Library', icon: '📚', blurb: 'Reference notes and house rules.' },
     { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' }
@@ -237,24 +235,18 @@
   async function viewCommon() {
     const tiles = PAGES.filter((p) => p.k !== 'common' && can(p.k)).map((p) =>
       '<a class="tile" href="#/' + p.k + '"><span class="ico">' + p.icon + '</span><b>' + p.label + '</b><small>' + p.blurb + '</small></a>').join('');
-    let lessons = '', quests = '';
+    let lessons = '';
     if (can('lessons')) {
-      const ls = await q(sb.from('lessons').select('id,title,subject,year,author:profiles(display_name)').order('created_at', { ascending: false }).limit(5));
+      const ls = await q(sb.from('lessons').select('id,title,subject,year,author:profiles!author_id(display_name)').order('created_at', { ascending: false }).limit(5));
       lessons = '<section><h2 class="section-title">Newest lesson plans</h2>' + (ls.length ? '<ul class="plain">' + ls.map((l) =>
         '<li><a href="#/lessons/' + l.id + '">' + esc(l.title) + '</a> <span class="muted">· ' + esc(l.subject) + ' Year ' + l.year + (l.author ? ' · ' + esc(l.author.display_name) : '') + '</span></li>').join('') + '</ul>'
         : '<p class="muted">No lesson plans yet.</p>') + '</section>';
-    }
-    if (can('quests')) {
-      const qs = await q(sb.from('quests').select('id,title,reward').eq('status', 'Open').order('created_at', { ascending: false }).limit(5));
-      quests = '<section><h2 class="section-title">Open quests</h2>' + (qs.length ? '<ul class="plain">' + qs.map((x) =>
-        '<li><a href="#/quests">' + esc(x.title) + '</a>' + (x.reward ? ' <span class="muted">· ' + esc(x.reward) + '</span>' : '') + '</li>').join('') + '</ul>'
-        : '<p class="muted">The board is quiet right now.</p>') + '</section>';
     }
     return { html: `
       <section class="hero"><p class="eyebrow">Common room</p>
         <h1>Welcome back, ${esc(me.display_name)}</h1>
         <p class="lead">Pour some tea and pick a page. ☕</p></section>
-      <div class="tiles">${tiles}</div>${lessons}${quests}` };
+      <div class="tiles">${tiles}</div>${lessons}` };
   }
 
   /* ---------- Lessons ---------- */
@@ -262,7 +254,7 @@
 
   async function viewLessons() {
     const [ls, stars] = await Promise.all([
-      q(sb.from('lessons').select('id,subject,year,title,shared,author_id,created_at,author:profiles(display_name,avatar_url,house)').order('created_at', { ascending: false })),
+      q(sb.from('lessons').select('id,subject,year,title,shared,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('created_at', { ascending: false })),
       q(sb.from('lesson_stars').select('lesson_id,user_id'))
     ]);
     const counts = {};
@@ -311,7 +303,7 @@
   }
 
   async function viewLesson(id) {
-    const l = await q(sb.from('lessons').select('*, author:profiles(display_name,avatar_url,house)').eq('id', id).single());
+    const l = await q(sb.from('lessons').select('*, author:profiles!author_id(display_name,avatar_url,house)').eq('id', id).single());
     const stars = await q(sb.from('lesson_stars').select('user_id').eq('lesson_id', id));
     const starred = stars.some((s) => s.user_id === me.id);
     const canEdit = l.author_id === me.id || l.shared || me.is_owner;
