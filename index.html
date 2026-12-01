@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f4a6c6">
+  <title>The Staff Room · Hogwarts</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,700;1,500&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+
+  <header class="top" id="top" hidden>
+    <a class="brand" href="#/">
+      <span class="brand-moon">☾</span>
+      <span><small>Hogwarts School of Witchcraft and Wizardry</small><strong>The Staff Room</strong></span>
+    </a>
+    <nav id="nav" aria-label="Main"></nav>
+    <div id="userMenu"></div>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="foot">✦ Mischief managed. A private notebook for friends who play together. ✦</footer>
+
+  <!-- generic edit dialog -->
+  <dialog id="editor">
+    <form id="editorForm">
+      <h2 id="editorTitle">Edit</h2>
+      <div id="editorFields"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" id="editorCancel">Cancel</button>
+        <button type="submit" class="btn" id="editorSave">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- picture cropper -->
+  <dialog id="cropper">
+    <h2>Centre your picture</h2>
+    <p class="muted">Drag to move it, use the slider to zoom, so your face sits in the circle.</p>
+    <div class="crop-wrap"><canvas id="cropCanvas" width="280" height="280"></canvas></div>
+    <label class="field"><span>Zoom</span><input id="cropZoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+    <div class="dialog-actions">
+      <button type="button" class="btn ghost" id="cropCancel">Cancel</button>
+      <button type="button" class="btn" id="cropSave">Use this picture</button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
