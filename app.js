@@ -41,6 +41,14 @@
         if (!isOn()) return; const c = ac(); if (!c) return; const t = c.currentTime + 0.02;
         for (let i = 0; i < 11; i++) rustle(c, t + i * 0.12 + Math.random() * 0.05, 0.08 + Math.random() * 0.1, 0.10 + Math.random() * 0.1, 2200 + Math.random() * 3800);
       },
+      ding() {
+        if (!isOn()) return; const c = ac(); if (!c) return; const t = c.currentTime + 0.01;
+        [[1318.5, 0.18], [1975.5, 0.09], [2637, 0.04]].forEach((p) => {
+          const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = p[0];
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(p[1], t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+          o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 1.15);
+        });
+      },
       flip() {
         const now = Date.now(); if (now - lastFlip < 180 || !isOn()) return; lastFlip = now;
         const c = ac(); if (!c) return; const t = c.currentTime + 0.01;
@@ -91,13 +99,13 @@
     { k: 'common', label: 'The Landing', icon: '🏰', blurb: 'The front door of the notebook.' },
     { k: 'lessons', label: 'Lessons', icon: '🎓', blurb: 'Lesson plans for the professors.' },
     { k: 'library', label: 'Library', icon: '📚', blurb: 'Reference notes and house rules.' },
-    { k: 'spellbook', label: 'Spell & Potion Books', icon: '📖', blurb: 'Every spell and potion, written up.' },
+    { k: 'spellbook', label: 'Grimoire & Apothecary', icon: '📖', blurb: 'The spell compendium and the potions section.' },
     { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' },
     { k: 'diaries', label: 'Diary Board', icon: '📌', blurb: 'Everyone\'s diary pages on one board.' },
     { k: 'commonroom', label: 'Common Room', icon: '🕯️', blurb: 'Your own house, just for you.' },
     { k: 'relations', label: 'Bonds', icon: '🕸️', blurb: 'Who is bound to whom.' },
     { k: 'map', label: "Marauder's Map", icon: '🗺️', blurb: 'See who is where.' },
-    { k: 'serpents', label: 'The Serpents Hour', icon: '🐍', blurb: 'Secret society. Members only.' }
+    { k: 'serpents', label: "The Serpent's Hour", icon: '🐍', blurb: 'Secret society. Members only.' }
   ];
 
   let toastTimer;
@@ -341,17 +349,39 @@
   /* =================================================================
      Header, menu, nav
   ================================================================= */
+  /* ---------- Sidebar: sections and sub-pages ---------- */
+  const navLink = (route, icon, label) => '<a href="#/' + route + '" data-route="' + route + '"><span class="nav-ico" aria-hidden="true">' + icon + '</span><span>' + label + '</span></a>';
+  const navOpen = () => { try { return JSON.parse(localStorage.getItem('navopen') || '{"faculty":true}'); } catch (e) { return { faculty: true }; } };
+  function navItems() {
+    const items = [];
+    if (can('common')) items.push({ r: 'common', i: '🏰', l: 'The Landing' });
+    const kids = [can('lessons') && { r: 'lessons', i: '🎓', l: 'Lessons' }, can('library') && { r: 'library', i: '📚', l: 'The Library' }].filter(Boolean);
+    if (kids.length) items.push({ r: 'faculty', i: '🏛️', l: 'The Faculty Wing', kids });
+    if (can('spellbook')) { items.push({ r: 'grimoire', i: '📖', l: 'The Grimoire' }); items.push({ r: 'apothecary', i: '🧪', l: 'The Apothecary' }); }
+    [['members', '👥', 'Members'], ['diaries', '📌', 'Diary Board'], ['commonroom', '🕯️', 'Common Room'], ['relations', '🕸️', 'Bonds'], ['map', '🗺️', "Marauder's Map"], ['serpents', '🐍', "The Serpent's Hour"]]
+      .forEach((x) => { if (can(x[0])) items.push({ r: x[0], i: x[1], l: x[2] }); });
+    items.push({ r: 'character', i: '🪪', l: 'My Character Dashboard' });
+    return items;
+  }
+  function navHtml() {
+    const open = navOpen();
+    return navItems().map((it, n) => {
+      if (!it.kids) return navLink(it.r, it.i, it.l).replace('<a ', '<a data-c="' + (n % 4) + '" ');
+      return '<div class="nav-group' + (open[it.r] ? ' open' : '') + '" data-group="' + it.r + '"><div class="ng-head">' + navLink(it.r, it.i, it.l).replace('<a ', '<a data-c="' + (n % 4) + '" ') +
+        '<button type="button" class="ng-toggle" data-action="nav-toggle" data-group="' + it.r + '" aria-label="Show or hide ' + esc(it.l) + ' pages" aria-expanded="' + (open[it.r] ? 'true' : 'false') + '">▾</button></div>' +
+        '<div class="ng-kids">' + it.kids.map((k) => navLink(k.r, k.i, k.l)).join('') + '</div></div>';
+    }).join('');
+  }
   function renderHeader() {
     showChrome(true);
-    $('#nav').innerHTML = PAGES.filter((p) => can(p.k)).map((p) =>
-      '<a href="#/' + p.k + '" data-route="' + p.k + '"><span class="nav-ico" aria-hidden="true">' + p.icon + '</span><span>' + p.label + '</span></a>').join('');
+    $('#nav').innerHTML = navHtml();
     setupOwl();
     $('#userMenu').innerHTML = `
       <details class="menu">
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
         <div class="menu-pop">
           <div class="menu-head">${esc(me.display_name)} ${housePill(me.house)} ${ownerTag(me)}</div>
-          <a href="#/profile">Edit profile and picture</a>
+          <a href="#/profile">Member Passport &amp; Settings</a>
           <a href="#/profile/password">Change password</a>
           ${me.is_owner ? '<a href="#/admin">Owner admin</a>' : ''}
           <button class="linklike" data-action="season-cycle">${seasonLabel()}</button>
@@ -363,7 +393,7 @@
   }
 
   /* ---------- Owl Post (notifications) ---------- */
-  let owlItems = [], owlTimer = null, owlMark = null, owlOff = false;
+  let owlItems = [], owlTimer = null, owlMark = null, owlOff = false, owlPrev = null;
   const OWL_ICON = { join: '👋', house: '🎩', lesson: '📜', whisper: '🐍', notice: '📌', announce: '📣', badge: '🏅' };
   const ago = (iso) => {
     const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -373,8 +403,8 @@
   };
   function setupOwl() {
     const box = $('#owl'); if (!box) return;
-    clearInterval(owlTimer); owlOff = false; owlItems = []; owlMark = null;
-    box.innerHTML = `<details class="owl"><summary><span aria-hidden="true">🦉</span><span class="owl-label">Owl Post</span><span class="owl-badge" hidden></span></summary>
+    clearInterval(owlTimer); owlOff = false; owlItems = []; owlMark = null; owlPrev = null;
+    box.innerHTML = `<details class="owl"><summary aria-label="Owl Post" title="Owl Post"><span class="owl-bird" aria-hidden="true">🦉</span><span class="owl-badge" hidden></span></summary>
       <div class="owl-pop"><div class="owl-head"><strong>Owl Post</strong><small>Only news from pages you can see</small></div><div class="owl-list"></div></div></details>`;
     const det = box.querySelector('details');
     det.addEventListener('toggle', async () => {
@@ -405,6 +435,8 @@
     const unread = owlItems.filter((x) => new Date(x.created_at).getTime() > new Date(me.owl_seen_at || 0).getTime()).length;
     const badge = box.querySelector('.owl-badge');
     if (badge) { badge.hidden = !unread; badge.textContent = unread > 9 ? '9+' : String(unread); }
+    if (owlPrev !== null && unread > owlPrev) { Sound.ding(); const b = box.querySelector('.owl-bird'); if (b) { b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); } }
+    owlPrev = unread;
     const list = box.querySelector('.owl-list');
     if (list) list.innerHTML = owlItems.length ? owlItems.map((x) =>
       '<a class="owl-item' + (isNew(x) ? ' new' : '') + '" href="' + esc(x.link || '#/') + '"><span class="owl-ico" aria-hidden="true">' + (OWL_ICON[x.kind] || '🦉') + '</span><span class="owl-text">' + esc(x.message) + '<small>' + ago(x.created_at) + '</small></span></a>').join('')
@@ -416,6 +448,9 @@
       const on = a.getAttribute('data-route') === route;
       a.classList.toggle('active', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('.nav-group').forEach((g) => {
+      if (g.querySelector('a.active')) { g.classList.add('open'); const t = g.querySelector('.ng-toggle'); if (t) t.setAttribute('aria-expanded', 'true'); }
     });
   }
 
@@ -441,15 +476,16 @@
 
     const wx = todayWeather(), sd = specialDay();
     const notes = [
-      can('lessons') && { href: '#/lessons', ico: '📖', title: 'Lessons', text: 'Every plan, ready to teach. Star the ones you love.', count: plural(ls.length, 'plan') },
-      can('library') && { href: '#/library', ico: '📚', title: 'Library', text: 'Rules, maps, recipes and traditions, all in one place.', count: plural(lib.length, 'page') },
+      (can('lessons') || can('library')) && { href: '#/faculty', ico: '🏛️', title: 'The Faculty Wing', text: 'Lesson plans, the Library and the school’s academic life.', count: (can('lessons') ? plural(ls.length, 'plan') : '') + (can('lessons') && can('library') ? ' · ' : '') + (can('library') ? plural(lib.length, 'page') : '') },
       can('members') && { href: '#/members', ico: '🎩', title: 'Members', text: 'See who plays here and which house they belong to.', count: plural(ms.length, 'member') },
       can('diaries') && { href: '#/diaries', ico: '📌', title: 'Diary Board', text: 'Every diary page, pinned side by side.', count: 'Read & heart' },
-      can('spellbook') && { href: '#/spellbook', ico: '📖', title: 'Spell & Potion Books', text: 'Incantations, brews and how to get them right.', count: 'Open the books' },
+      can('spellbook') && { href: '#/grimoire', ico: '📖', title: 'The Grimoire', text: 'Every spell, incantation and charm, written up.', count: 'Open the Grimoire' },
+      can('spellbook') && { href: '#/apothecary', ico: '🧪', title: 'The Apothecary', text: 'Potions, brews and how to get them right.', count: 'Enter the shop' },
       can('commonroom') && { href: '#/commonroom', ico: '🕯️', title: 'Common Room', text: 'The fire is lit. Your house is waiting.', count: 'House only' },
       can('relations') && { href: '#/relations', ico: '🕸️', title: 'Bonds', text: 'Friends, rivals and family, all drawn out.', count: 'The web' },
       can('map') && { href: '#/map', ico: '🗺️', title: "Marauder's Map", text: 'Solemnly swear, then see who is where.', count: 'Mischief' },
-      can('serpents') && { href: '#/serpents', ico: '🐍', title: 'The Serpents Hour', text: 'Speak softly. The society is waiting.', count: 'Members only', cls: 'sticky-serpent' }
+      { href: '#/character', ico: '🪪', title: 'My Character Dashboard', text: 'Your in-character dossier, diaries and archives.', count: 'Your dossier' },
+      can('serpents') && { href: '#/serpents', ico: '🐍', title: "The Serpent's Hour", text: 'Speak softly. The society is waiting.', count: 'Members only', cls: 'sticky-serpent' }
     ].filter(Boolean).map((t, i) => `
       <a class="sticky sticky-${i % 3} ${t.cls || ''}" href="${t.href}"><span class="tape" aria-hidden="true"></span>
         <span class="sticky-ico">${t.ico}</span><h3>${t.title}</h3><p>${t.text}</p><span class="sticky-count">${t.count}</span></a>`).join('');
@@ -480,6 +516,270 @@
         clearInterval(quoteTimer);
         quoteTimer = setInterval(() => { if (!document.body.contains(el)) { clearInterval(quoteTimer); return; } show(); }, 9000);
       } };
+  }
+
+  /* =================================================================
+     Character Dashboard: in-character dossier + separate editor
+  ================================================================= */
+  const CH_SECS = [['overview', 'Overview details', '📜'], ['magic', 'Magical identity', '🪄'], ['diaries', 'Personal diaries', '📌'], ['timeline', 'Character timeline', '⏳'],
+    ['family', 'Family history', '🌳'], ['academic', 'Academic transcripts', '🎓'], ['exams', 'O.W.L.s & N.E.W.T.s', '🏅'], ['achievements', 'Achievements & qualifications', '🏆'],
+    ['letters', 'Personal correspondence', '✉️'], ['research', 'Magical research', '🔬'], ['gallery', 'Character gallery', '🖼️'], ['bonds', 'Friendships, rivalries & romance', '🕸️']];
+  const VIS_LABEL = { members: 'Visible to members', selected: 'Selected members', private: 'Private' };
+  const OV_FIELDS = [['full_name', 'Full name'], ['nationality', 'Nationality'], ['grad_status', 'Academic year / graduation status'], ['occupation', 'Occupation'], ['titles', 'Positions and titles'],
+    ['ancestry', 'Magical ancestry'], ['residence', 'Residence'], ['relationship_status', 'Relationship status'], ['significant_other', 'Significant other'], ['family_name', 'Family name']];
+  const OV_LONG = [['personality', 'Personality and characteristics'], ['distinguishing', 'Distinguishing features'], ['likes', 'Likes'], ['dislikes', 'Dislikes']];
+  const MG_FIELDS = [['wand_wood', 'Wand wood'], ['wand_core', 'Wand core'], ['wand_length', 'Wand length'], ['wand_flex', 'Wand flexibility'], ['patronus', 'Patronus'], ['boggart', 'Boggart'],
+    ['fav_spell', 'Favourite spell'], ['fav_potion', 'Favourite potion']];
+  const MG_LONG = [['abilities', 'Magical abilities'], ['specialisations', 'Magical specialisations'], ['strengths', 'Academic strengths'], ['weaknesses', 'Academic weaknesses']];
+  const ARCH = {
+    timeline: { add: 'Add an event', fields: [{ k: 'when_text', l: 'When (e.g. 3 Sep 1890)', t: 'text' }, { k: 'title', l: 'What happened', t: 'text', req: true }, { k: 'body', l: 'Details', t: 'textarea', rows: 4 }] },
+    family: { add: 'Add a family member', fields: [{ k: 'title', l: 'Name', t: 'text', req: true }, { k: 'm_relation', l: 'Relation (mother, uncle…)', t: 'text' }, { k: 'when_text', l: 'Years / dates', t: 'text' }, { k: 'body', l: 'About them', t: 'textarea', rows: 4 }, { k: 'images', l: 'Portrait', t: 'images', bucket: 'profile-images', max: 1 }] },
+    academic: { add: 'Add a subject', fields: [{ k: 'title', l: 'Subject', t: 'text', req: true }, { k: 'when_text', l: 'Year', t: 'text' }, { k: 'm_professor', l: 'Professor', t: 'text' }, { k: 'm_grade', l: 'Grade', t: 'text' }, { k: 'body', l: 'Teacher’s notes', t: 'textarea', rows: 3 }] },
+    exams: { add: 'Add a result', fields: [{ k: 'm_exam', l: 'Exam', t: 'select', o: ['O.W.L.', 'N.E.W.T.', 'Other'] }, { k: 'title', l: 'Subject', t: 'text', req: true }, { k: 'm_grade', l: 'Grade', t: 'text' }, { k: 'when_text', l: 'Year', t: 'text' }, { k: 'body', l: 'Notes', t: 'textarea', rows: 3 }] },
+    achievements: { add: 'Add an achievement', fields: [{ k: 'title', l: 'Achievement', t: 'text', req: true }, { k: 'when_text', l: 'When', t: 'text' }, { k: 'body', l: 'Details', t: 'textarea', rows: 4 }, { k: 'images', l: 'Picture', t: 'images', bucket: 'profile-images', max: 1 }] },
+    letters: { add: 'Add a letter', fields: [{ k: 'title', l: 'Subject', t: 'text', req: true }, { k: 'm_direction', l: 'Sent or received', t: 'select', o: ['Received', 'Sent'] }, { k: 'm_with', l: 'From / to', t: 'text' }, { k: 'when_text', l: 'Date', t: 'text' }, { k: 'body', l: 'The letter', t: 'textarea', rows: 9, req: true }] },
+    research: { add: 'Add research', fields: [{ k: 'title', l: 'Topic', t: 'text', req: true }, { k: 'm_status', l: 'Status', t: 'select', o: ['Idea', 'In progress', 'Complete'] }, { k: 'when_text', l: 'Date', t: 'text' }, { k: 'body', l: 'Notes', t: 'textarea', rows: 8 }] },
+    gallery: { add: 'Add photographs', fields: [{ k: 'title', l: 'Caption', t: 'text' }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images', max: 12 }, { k: 'body', l: 'About these', t: 'textarea', rows: 3 }] }
+  };
+  const chVis = (c, sec) => (c.vis && c.vis[sec]) || 'members';
+  const chMine = (c) => c.owner_id === me.id || me.is_owner;
+  const chSees = (c, sec) => chMine(c) || chVis(c, sec) === 'members' || (chVis(c, sec) === 'selected' && (c.vis_allow || []).indexOf(me.id) >= 0);
+  const chHouse = (c) => HOUSE_STYLE[c.house] || HOUSE_STYLE.Unsorted;
+  const chOpts = (list, val) => list.map((o) => '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>').join('');
+  const metaOf = (recs, sec) => { const r = recs.find((x) => x.section === sec); return r ? (r.meta || {}) : {}; };
+  const kv = (rows) => { const r = rows.filter((x) => x[1]); return r.length ? '<dl class="ds-facts">' + r.map((x) => '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>').join('') + '</dl>' : ''; };
+  const longs = (rows) => rows.filter((x) => x[1]).map((x) => '<div class="ds-long"><h4>' + esc(x[0]) + '</h4><div class="body">' + md(x[1]) + '</div></div>').join('');
+  let chOpen = ['identity'], keepY = 0;
+
+  async function viewCharacter(parts) {
+    const id = parts[1];
+    if (!id) return viewMyCharacters();
+    if (parts[2] === 'edit') return viewCharEditor(id);
+    return viewDossier(id);
+  }
+
+  async function viewMyCharacters() {
+    const mine = await q(sb.from('characters').select('*').eq('owner_id', me.id).order('created_at'));
+    const cards = mine.map((c) => { const hs = chHouse(c); return `
+      <article class="ds-mini" style="--ha:${hs.a};--hb:${hs.b}">
+        <div class="ds-mini-pic">${c.image_url ? '<img src="' + esc(c.image_url) + '" alt="" loading="lazy">' : '<span>' + esc((c.name || '?').charAt(0).toUpperCase()) + '</span>'}</div>
+        <div class="ds-mini-main"><h2>${esc(c.name)}</h2><p class="meta">${esc(c.play_role)}${c.year ? ' · ' + esc(c.year) : ''}</p>${housePill(c.house)}
+          ${c.status_msg ? '<p class="mp-status">💭 ' + esc(c.status_msg) + '</p>' : ''}
+          <div class="editbar"><a class="btn small" href="#/character/${c.id}">Open dossier</a><a class="btn small ghost" href="#/character/${c.id}/edit">Edit</a></div></div></article>`; }).join('');
+    return { html: `
+      <section class="hub hub-char"><div class="hub-art" aria-hidden="true"><span>🪪</span><span>🪶</span><span>📜</span><span>🔮</span></div>
+        <p class="eyebrow">✦ In character · 1890</p><h1>My Character Dashboard</h1>
+        <p class="hub-sub">Your characters' dossiers, diaries and archives. Account settings and your picture live in your <a href="#/profile">Member Passport</a>.</p></section>
+      <div class="ds-hubrow">${cards || '<p class="empty">You have no characters yet. Create your first one to start your dossier.</p>'}</div>
+      <p class="ds-newrow"><button class="btn" data-action="new-char">＋ Create a character</button></p>` };
+  }
+
+  async function viewDossier(id) {
+    let c;
+    try { c = await q(sb.from('characters').select('*, owner:profiles!owner_id(id,display_name,avatar_url)').eq('id', id).single()); } catch (e) { return { html: '<div class="paper narrow"><h1>Dossier not found</h1><p>That character may have wandered off, or is not shared with you. <a href="#/members">Back to Members</a>.</p></div>' }; }
+    const [recs, ownerChars, diaries, bonds, prof] = await Promise.all([
+      q(sb.from('char_records').select('*').eq('character_id', c.id).order('created_at')).catch(() => []),
+      q(sb.from('characters').select('id').eq('owner_id', c.owner_id).order('created_at')).catch(() => []),
+      q(sb.from('diary_entries').select('*').eq('owner_id', c.owner_id).order('created_at', { ascending: false })).catch(() => []),
+      q(sb.from('relationships').select('*').or('a.eq.' + c.id + ',b.eq.' + c.id)).catch(() => []),
+      q(sb.from('profiles').select('*').eq('id', c.owner_id).single()).catch(() => null)
+    ]);
+    const firstOfOwner = ownerChars.length && ownerChars[0].id === c.id;
+    const myDiaries = diaries.filter((d) => d.character_id === c.id || (d.character_id == null && firstOfOwner));
+    const others = {}; const ids = [];
+    bonds.forEach((b) => { const o = b.a === c.id ? b.b : b.a; if (ids.indexOf(o) < 0) ids.push(o); });
+    if (ids.length) { try { (await q(sb.from('characters').select('id,name,house,image_url').in('id', ids))).forEach((x) => { others[x.id] = x; }); } catch (e) { /* ignore */ } }
+    const hs = chHouse(c), mine = chMine(c);
+    const theme = c.theme && PAGE_THEMES[c.theme] ? c.theme : 'house';
+    const ov = metaOf(recs, 'overview'), mg0 = metaOf(recs, 'magic');
+    const fb = (firstOfOwner && prof) ? prof : {};
+    const mg = Object.assign({}, { wand_wood: fb.wand_wood, wand_core: fb.wand_core, wand_length: fb.wand_length, patronus: c.patronus || fb.patronus, fav_spell: fb.fav_spell, fav_potion: fb.fav_potion }, Object.keys(mg0).reduce((o, k) => { if (mg0[k]) o[k] = mg0[k]; return o; }, {}));
+    const R = (sec) => recs.filter((x) => x.section === sec);
+    const lock = (key, title, icon) => '<section class="ds-sec locked" id="s-' + key + '"><h2>' + icon + ' ' + title + '</h2><p class="muted">🔒 This section is kept private.</p></section>';
+    const sections = [];
+    const add = (key, inner) => {
+      const def = CH_SECS.find((x) => x[0] === key), title = def[1], icon = def[2];
+      if (!chSees(c, key)) { if (chVis(c, key) !== 'members') sections.push({ key, title, html: lock(key, title, icon) }); return; }
+      const tag = mine && chVis(c, key) !== 'members' ? ' <span class="vis-tag">🔒 ' + VIS_LABEL[chVis(c, key)] + '</span>' : '';
+      if (!inner) { if (mine) sections.push({ key, title, html: '<section class="ds-sec empty-sec" id="s-' + key + '"><h2>' + icon + ' ' + title + tag + '</h2><p class="muted">Nothing here yet. <a href="#/character/' + c.id + '/edit">Add some</a>.</p></section>' }); return; }
+      sections.push({ key, title, html: '<section class="ds-sec" id="s-' + key + '"><h2>' + icon + ' ' + title + tag + '</h2>' + inner + '</section>' });
+    };
+    add('overview', kv(OV_FIELDS.map((f) => [f[1], ov[f[0]]])) + longs(OV_LONG.map((f) => [f[1], ov[f[0]]])));
+    add('magic', kv([['Wand wood', mg.wand_wood], ['Wand core', mg.wand_core], ['Wand length', mg.wand_length], ['Flexibility', mg.wand_flex], ['Patronus', mg.patronus], ['Boggart', mg.boggart], ['Favourite spell', mg.fav_spell], ['Favourite potion', mg.fav_potion]]) +
+      longs(MG_LONG.map((f) => [f[1], mg[f[0]]])));
+    const pinned = myDiaries.find((d) => d.id === c.pinned_diary);
+    const ordered = pinned ? [pinned].concat(myDiaries.filter((d) => d !== pinned)) : myDiaries;
+    add('diaries', (ordered.length ? '<div class="corkboard">' + ordered.slice(0, 9).map((d) => (d === pinned ? pinCard(d).replace('class="pin-card"', 'class="pin-card is-pinned"') : pinCard(d))).join('') + '</div>' : '') +
+      (mine ? '<p><button class="btn small" data-action="add-diary" data-char="' + c.id + '">＋ Write a diary entry</button></p>' : ''));
+    add('timeline', R('timeline').length ? '<ol class="ds-timeline">' + R('timeline').map((r) => '<li><span class="tl-when">' + esc(r.when_text || '·') + '</span><div><b>' + esc(r.title) + '</b>' + (r.body ? '<div class="body">' + md(r.body) + '</div>' : '') + '</div></li>').join('') + '</ol>' : '');
+    add('family', R('family').length ? '<div class="ds-people">' + R('family').map((r) => '<article class="xcard"><div class="fam-pic">' + ((r.images || [])[0] ? '<img src="' + esc(r.images[0]) + '" alt="" loading="lazy">' : '<span>' + esc((r.title || '?').charAt(0)) + '</span>') + '</div><h3>' + esc(r.title) + '</h3><p class="meta">' + esc((r.meta || {}).relation || '') + (r.when_text ? ' · ' + esc(r.when_text) : '') + '</p>' + (r.body ? '<div class="body">' + md(r.body) + '</div>' : '') + '</article>').join('') + '</div>' : '');
+    add('academic', R('academic').length ? '<table class="ds-table"><thead><tr><th>Subject</th><th>Year</th><th>Professor</th><th>Grade</th></tr></thead><tbody>' + R('academic').map((r) => '<tr><td>' + esc(r.title) + (r.body ? '<small>' + esc(r.body) + '</small>' : '') + '</td><td>' + esc(r.when_text) + '</td><td>' + esc((r.meta || {}).professor || '') + '</td><td><b>' + esc((r.meta || {}).grade || '') + '</b></td></tr>').join('') + '</tbody></table>' : '');
+    add('exams', R('exams').length ? '<table class="ds-table"><thead><tr><th>Exam</th><th>Subject</th><th>Year</th><th>Grade</th></tr></thead><tbody>' + R('exams').map((r) => '<tr><td>' + esc((r.meta || {}).exam || '') + '</td><td>' + esc(r.title) + (r.body ? '<small>' + esc(r.body) + '</small>' : '') + '</td><td>' + esc(r.when_text) + '</td><td><b>' + esc((r.meta || {}).grade || '') + '</b></td></tr>').join('') + '</tbody></table>' : '');
+    add('achievements', R('achievements').length ? '<div class="seals">' + R('achievements').map((r) => '<article class="ach' + ((c.featured_ach || []).indexOf(r.id) >= 0 ? ' featured' : '') + '">' + ((r.images || [])[0] ? '<img src="' + esc(r.images[0]) + '" alt="" loading="lazy">' : '<i>🏆</i>') + '<div><b>' + esc(r.title) + '</b><small>' + esc(r.when_text) + '</small>' + (r.body ? '<div class="body">' + md(r.body) + '</div>' : '') + '</div></article>').join('') + '</div>' : '');
+    add('letters', R('letters').length ? R('letters').map((r) => '<details class="ds-letter"><summary><span>' + ((r.meta || {}).direction === 'Sent' ? '📤' : '📥') + ' <b>' + esc(r.title) + '</b></span><small>' + esc((r.meta || {}).with || '') + (r.when_text ? ' · ' + esc(r.when_text) : '') + '</small></summary><div class="body letter-body">' + md(r.body) + '</div></details>').join('') : '');
+    add('research', R('research').length ? R('research').map((r) => '<details class="ds-letter"><summary><span>🔬 <b>' + esc(r.title) + '</b></span><small>' + esc((r.meta || {}).status || '') + (r.when_text ? ' · ' + esc(r.when_text) : '') + '</small></summary><div class="body letter-body">' + md(r.body) + '</div></details>').join('') : '');
+    add('gallery', R('gallery').some((r) => (r.images || []).length) ? '<div class="polaroids">' + R('gallery').map((r) => (r.images || []).map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + r.id) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="' + esc(r.title) + '" loading="lazy">' + (r.title ? '<span>' + esc(r.title) + '</span>' : '') + '</a>').join('')).join('') + '</div>' : '');
+    add('bonds', bonds.length ? '<ul class="plain ds-bonds">' + bonds.map((b) => { const o = others[b.a === c.id ? b.b : b.a]; return o ? '<li><a href="#/character/' + o.id + '"><b>' + esc(o.name) + '</b></a> <span class="kpill">' + esc(b.kind) + '</span>' + (b.note ? '<span class="muted"> ' + esc(b.note) + '</span>' : '') + '</li>' : ''; }).join('') + '</ul>' + (can('relations') ? '<p><a class="small" href="#/relations">See the full web of bonds →</a></p>' : '') : '');
+    const jump = sections.map((s) => '<a href="#" data-jump="s-' + s.key + '">' + esc(s.title) + '</a>').join('');
+    const featured = (c.featured || []).slice(0, 6).map((u, k) => '<a class="polaroid sm" style="--r:' + (((k % 5) - 2) * 1.6) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
+    const featAch = chSees(c, 'achievements') ? R('achievements').filter((r) => (c.featured_ach || []).indexOf(r.id) >= 0).map((r) => '<span class="seal-badge sm" title="' + esc(r.title) + '"><i>🏆</i><b>' + esc(r.title) + '</b></span>').join('') : '';
+    const glance = [c.age && 'Age ' + c.age, c.birthday && 'Born ' + c.birthday, c.blood_status && c.blood_status !== 'Unknown' && c.blood_status, c.year].filter(Boolean).map(esc).join(' · ');
+    const fullName = chSees(c, 'overview') && ov.full_name ? ov.full_name : '';
+    return { html: `
+      <div class="dossier pt pt-${theme === 'house' ? 'parchment' : theme} th-${theme}" style="--ha:${hs.a};--hb:${hs.b}">
+        <p class="crumbs">${can('members') ? '<a href="#/members">Members</a> › ' : ''}${c.owner_id === me.id ? '<a href="#/character">My Character Dashboard</a> › ' : ''}${esc(c.name)}</p>
+        <header class="ds-hero"${c.banner_url ? ' style="--banner:url(&quot;' + esc(c.banner_url) + '&quot;)"' : ''}><div class="ds-hero-in">
+          <div class="ds-portrait">${c.image_url ? '<img src="' + esc(c.image_url) + '" alt="" loading="lazy">' : '<span>' + esc((c.name || '?').charAt(0).toUpperCase()) + '</span>'}</div>
+          <div class="ds-title"><p class="eyebrow">Wizarding dossier · 1890</p><h1>${esc(c.name)}</h1>
+            <p class="ds-sub">${fullName ? esc(fullName) + ' · ' : ''}${esc(c.play_role)} ${housePill(c.house)}</p>
+            ${glance ? '<p class="ds-glance">' + glance + '</p>' : ''}
+            ${c.status_msg ? '<p class="mp-status">💭 ' + esc(c.status_msg) + '</p>' : ''}
+            ${c.quote ? '<blockquote class="ds-quote">“' + esc(c.quote) + '”</blockquote>' : ''}
+            <p class="ds-by muted">Played by ${esc(c.owner ? c.owner.display_name : 'someone')}</p>
+            ${mine ? '<p><a class="btn small" href="#/character/' + c.id + '/edit">✎ Edit dossier</a></p>' : ''}</div>
+          <div class="ds-crest">${c.crest_url ? '<img src="' + esc(c.crest_url) + '" alt="Family crest">' : houseBanner(c.house, 96)}</div></div></header>
+        ${(featured || featAch) ? '<div class="ds-featured">' + featured + (featAch ? '<div class="seals">' + featAch + '</div>' : '') + '</div>' : ''}
+        ${jump ? '<nav class="ds-jump" aria-label="Sections">' + jump + '</nav>' : ''}
+        ${(c.notes || c.appearance) ? '<section class="ds-sec" id="s-story"><h2>📖 Biography</h2>' + (c.notes ? '<div class="body">' + md(c.notes) + '</div>' : '') + (c.appearance ? '<div class="ds-long"><h4>Physical appearance</h4><div class="body">' + md(c.appearance) + '</div></div>' : '') + '</section>' : ''}
+        ${sections.map((s) => s.html).join('')}
+      </div>`,
+      ctx: { diary: diaries },
+      after() { const j = $('.ds-jump'); if (j) j.addEventListener('click', (ev) => { const a = ev.target.closest('[data-jump]'); if (!a) return; ev.preventDefault(); const t = document.getElementById(a.getAttribute('data-jump')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); } };
+  }
+
+  async function viewCharEditor(id) {
+    let c;
+    try { c = await q(sb.from('characters').select('*').eq('id', id).single()); } catch (e) { return { html: '<div class="paper narrow"><h1>Character not found</h1><p><a href="#/character">Back to your dashboard</a></p></div>' }; }
+    if (!chMine(c)) return { html: '<div class="paper narrow"><h1>Not yours to edit</h1><p><a href="#/character/' + c.id + '">View the dossier</a></p></div>' };
+    const [recs, myDiaries, people] = await Promise.all([
+      q(sb.from('char_records').select('*').eq('character_id', c.id).order('created_at')).catch(() => []),
+      q(sb.from('diary_entries').select('id,title,created_at').eq('owner_id', c.owner_id).order('created_at', { ascending: false })).catch(() => []),
+      q(sb.from('profiles').select('id,display_name').order('display_name')).catch(() => [])
+    ]);
+    const ov = metaOf(recs, 'overview'), mg = metaOf(recs, 'magic');
+    const open = (k) => (chOpen.indexOf(k) >= 0 ? ' open' : '');
+    const inp = (name, label, val, long, ph) => '<label class="field"><span>' + esc(label) + '</span>' + (long ? '<textarea name="' + name + '" rows="3">' + esc(val || '') + '</textarea>' : '<input name="' + name + '" maxlength="120" value="' + esc(val || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>') + '</label>';
+    const archBlock = (key) => {
+      const def = CH_SECS.find((x) => x[0] === key), list = recs.filter((r) => r.section === key);
+      return `<details class="fold" data-k="${key}"${open(key)}><summary>${def[2]} ${def[1]} <small class="muted">(${list.length})</small></summary><div class="fold-body">
+        ${list.length ? '<ul class="plain ed-list">' + list.map((r) => '<li><span><b>' + esc(r.title || '(untitled)') + '</b>' + (r.when_text ? ' <small class="muted">' + esc(r.when_text) + '</small>' : '') + '</span><span class="ed-btns">' +
+          (key === 'achievements' ? '<button type="button" class="btn tiny ghost" data-ed="feature" data-id="' + r.id + '">' + ((c.featured_ach || []).indexOf(r.id) >= 0 ? '★ Featured' : '☆ Feature') + '</button>' : '') +
+          '<button type="button" class="btn tiny" data-ed="edit-rec" data-id="' + r.id + '" data-sec="' + key + '">Edit</button><button type="button" class="btn tiny danger" data-ed="del-rec" data-id="' + r.id + '">Delete</button></span></li>').join('') + '</ul>' : '<p class="muted">Nothing yet.</p>'}
+        <button type="button" class="btn small" data-ed="add-rec" data-sec="${key}">＋ ${ARCH[key].add}</button></div></details>`;
+    };
+    const diaryOpts = '<option value="">(none)</option>' + myDiaries.map((d) => '<option value="' + d.id + '"' + (d.id === c.pinned_diary ? ' selected' : '') + '>' + esc(d.title || 'Untitled page') + ' · ' + diaryDate(d.created_at) + '</option>').join('');
+    return { html: `
+      <p class="crumbs"><a href="#/character">My Character Dashboard</a> › ${esc(c.name)} › Edit</p>
+      <header class="page-head row"><div><h1>Editing ${esc(c.name)}</h1><p class="muted">This is the workshop. The finished dossier is what other members see.</p></div>
+        <a class="btn" href="#/character/${c.id}">👁 View the dossier</a></header>
+      <div class="ed-grid" id="chEd">
+        <details class="fold" data-k="identity"${open('identity')}><summary>🪪 Identity</summary><form class="fold-body" data-f="identity">
+          <div class="form-row"><div class="ed-pic">${c.image_url ? '<img src="' + esc(c.image_url) + '" alt="">' : '<span>' + esc((c.name || '?').charAt(0)) + '</span>'}</div><button type="button" class="btn small ghost" data-ed="portrait">Change portrait</button></div>
+          <div class="form-row">${inp('name', 'Character name', c.name)}<label class="field"><span>Role</span><select name="play_role">${chOpts(CHAR_ROLES, c.play_role)}</select></label></div>
+          <div class="form-row"><label class="field"><span>House</span><select name="house">${chOpts(HOUSES, c.house)}</select></label>${inp('year', 'Year (if a student)', c.year)}</div>
+          <div class="form-row">${inp('age', 'Age', c.age)}${inp('birthday', 'Date of birth', c.birthday, false, '3 March 1873')}<label class="field"><span>Blood status</span><select name="blood_status">${chOpts(BLOOD, c.blood_status || 'Unknown')}</select></label></div>
+          ${inp('appearance', 'Physical appearance', c.appearance, true)}${inp('notes', 'Character biography', c.notes, true)}
+          <button class="btn" type="submit">Save identity</button></form></details>
+        <details class="fold" data-k="overview"${open('overview')}><summary>📜 Overview details</summary><form class="fold-body" data-f="overview">
+          <div class="form-row">${OV_FIELDS.map((f) => inp('m_' + f[0], f[1], ov[f[0]])).join('')}</div>${OV_LONG.map((f) => inp('m_' + f[0], f[1], ov[f[0]], true)).join('')}
+          <button class="btn" type="submit">Save overview</button></form></details>
+        <details class="fold" data-k="magic"${open('magic')}><summary>🪄 Magical identity</summary><form class="fold-body" data-f="magic">
+          <p class="muted small">Left blank, your first character shows what is in your Member Passport.</p>
+          <div class="form-row">${MG_FIELDS.map((f) => inp('m_' + f[0], f[1], mg[f[0]])).join('')}</div>${MG_LONG.map((f) => inp('m_' + f[0], f[1], mg[f[0]], true)).join('')}
+          <button class="btn" type="submit">Save magical identity</button></form></details>
+        ${['timeline', 'family', 'academic', 'exams', 'achievements', 'letters', 'research', 'gallery'].map(archBlock).join('')}
+        <details class="fold" data-k="custom"${open('custom')}><summary>🎨 Customise the dossier</summary><form class="fold-body" data-f="custom">
+          <div class="form-row">${inp('quote', 'Favourite quote', c.quote)}${inp('status_msg', 'Status message', c.status_msg)}</div>
+          <div class="form-row"><label class="field"><span>Page theme</span><select name="theme"><option value="house">House colours</option>${Object.keys(PAGE_THEMES).map((k) => '<option value="' + k + '"' + (c.theme === k ? ' selected' : '') + '>' + PAGE_THEMES[k] + '</option>').join('')}</select></label>
+            <label class="field"><span>Pinned diary entry</span><select name="pinned_diary">${diaryOpts}</select></label></div>
+          <p class="ed-imgs"><button type="button" class="btn small ghost" data-ed="banner">Profile banner${c.banner_url ? ' ✓' : ''}</button> <button type="button" class="btn small ghost" data-ed="crest">Family crest${c.crest_url ? ' ✓' : ''}</button> <button type="button" class="btn small ghost" data-ed="featured">Featured photographs (${(c.featured || []).length})</button>
+            ${c.banner_url ? '<button type="button" class="btn tiny danger" data-ed="clear-banner">Remove banner</button>' : ''}${c.crest_url ? '<button type="button" class="btn tiny danger" data-ed="clear-crest">Remove crest</button>' : ''}</p>
+          <button class="btn" type="submit">Save customisation</button></form></details>
+        <details class="fold" data-k="privacy"${open('privacy')}><summary>🔒 Who can see what</summary><form class="fold-body" data-f="privacy">
+          <p class="muted small">Your name, portrait, house and biography are always shown to members. Everything below can be limited. This is enforced by the database, not just hidden on screen.</p>
+          <div class="ed-vis">${CH_SECS.map((s) => '<label class="field"><span>' + s[2] + ' ' + s[1] + '</span><select name="v_' + s[0] + '"><option value="members"' + (chVis(c, s[0]) === 'members' ? ' selected' : '') + '>Visible to members</option><option value="selected"' + (chVis(c, s[0]) === 'selected' ? ' selected' : '') + '>Selected members only</option><option value="private"' + (chVis(c, s[0]) === 'private' ? ' selected' : '') + '>Private (just me)</option></select></label>').join('')}</div>
+          <fieldset class="ed-allow"><legend>Selected members (used by “Selected members only”)</legend>${people.filter((p) => p.id !== c.owner_id).map((p) => '<label class="check"><input type="checkbox" name="allow" value="' + p.id + '"' + ((c.vis_allow || []).indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(p.display_name) + '</label>').join('') || '<span class="muted">No other members yet.</span>'}</fieldset>
+          <button class="btn" type="submit">Save privacy</button></form></details>
+        <p class="ed-danger"><button type="button" class="btn small danger" data-ed="delete-char">Delete this character</button></p>
+      </div>`,
+      after() {
+        const root = $('#chEd'); if (!root) return;
+        const reload = () => { keepY = window.scrollY; route(); };
+        const upsertMeta = async (sec, meta) => {
+          const ex = recs.find((r) => r.section === sec);
+          if (ex) await q(sb.from('char_records').update({ meta, updated_at: new Date().toISOString() }).eq('id', ex.id));
+          else await q(sb.from('char_records').insert({ character_id: c.id, section: sec, meta }));
+        };
+        const metaFrom = (fd, fields) => { const m = {}; fields.forEach((f) => { m[f[0]] = String(fd.get('m_' + f[0]) || '').trim(); }); return m; };
+        root.addEventListener('toggle', (ev) => { const d = ev.target; if (!d.getAttribute || !d.getAttribute('data-k')) return; const k = d.getAttribute('data-k'); chOpen = chOpen.filter((x) => x !== k); if (d.open) chOpen.push(k); }, true);
+        root.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const form = ev.target, fd = new FormData(form), f = form.getAttribute('data-f');
+          try {
+            if (f === 'identity') {
+              await q(sb.from('characters').update({ name: String(fd.get('name')).trim() || c.name, play_role: fd.get('play_role'), house: fd.get('house'), year: String(fd.get('year') || '').trim(), age: String(fd.get('age') || '').trim(), birthday: String(fd.get('birthday') || '').trim(), blood_status: fd.get('blood_status'), appearance: fd.get('appearance') || '', notes: fd.get('notes') || '' }).eq('id', c.id));
+            } else if (f === 'overview') await upsertMeta('overview', metaFrom(fd, OV_FIELDS.concat(OV_LONG)));
+            else if (f === 'magic') await upsertMeta('magic', metaFrom(fd, MG_FIELDS.concat(MG_LONG)));
+            else if (f === 'custom') {
+              const th = String(fd.get('theme') || 'house'), pd = fd.get('pinned_diary');
+              await q(sb.from('characters').update({ quote: String(fd.get('quote') || '').trim(), status_msg: String(fd.get('status_msg') || '').trim(), theme: th === 'house' || PAGE_THEMES[th] ? th : 'house', pinned_diary: pd ? Number(pd) : null }).eq('id', c.id));
+            } else if (f === 'privacy') {
+              const vis = {}; CH_SECS.forEach((s) => { const v = fd.get('v_' + s[0]); if (v && v !== 'members') vis[s[0]] = v; });
+              await q(sb.from('characters').update({ vis, vis_allow: fd.getAll('allow') }).eq('id', c.id));
+            }
+            toast('Saved ✓'); reload();
+          } catch (err) { toast(errMsg(err)); }
+        });
+        const imgDialog = (title, current, max, bucket, onDone) => openEditor({ title, fields: [{ k: 'images', l: 'Picture' + (max > 1 ? 's' : ''), t: 'images', bucket, max }], values: { images: current }, onSave: async (v) => { await onDone(v.images || []); toast('Saved ✓'); reload(); } });
+        root.addEventListener('click', async (ev) => {
+          const b = ev.target.closest('[data-ed]'); if (!b) return;
+          const act = b.getAttribute('data-ed'), rid = Number(b.getAttribute('data-id')), sec = b.getAttribute('data-sec');
+          try {
+            if (act === 'portrait') imgDialog('Character portrait', c.image_url ? [c.image_url] : [], 1, 'profile-images', (u) => q(sb.from('characters').update({ image_url: u[0] || '' }).eq('id', c.id)));
+            else if (act === 'banner') imgDialog('Profile banner (wide picture)', c.banner_url ? [c.banner_url] : [], 1, 'profile-images', (u) => q(sb.from('characters').update({ banner_url: u[0] || '' }).eq('id', c.id)));
+            else if (act === 'crest') imgDialog('Family crest', c.crest_url ? [c.crest_url] : [], 1, 'profile-images', (u) => q(sb.from('characters').update({ crest_url: u[0] || '' }).eq('id', c.id)));
+            else if (act === 'featured') imgDialog('Featured photographs (up to 6)', c.featured || [], 6, 'profile-images', (u) => q(sb.from('characters').update({ featured: u }).eq('id', c.id)));
+            else if (act === 'clear-banner') { await q(sb.from('characters').update({ banner_url: '' }).eq('id', c.id)); reload(); }
+            else if (act === 'clear-crest') { await q(sb.from('characters').update({ crest_url: '' }).eq('id', c.id)); reload(); }
+            else if (act === 'feature') {
+              const cur = c.featured_ach || [], next = cur.indexOf(rid) >= 0 ? cur.filter((x) => x !== rid) : cur.concat([rid]).slice(-4);
+              await q(sb.from('characters').update({ featured_ach: next }).eq('id', c.id)); reload();
+            } else if (act === 'add-rec' || act === 'edit-rec') {
+              const cfg = ARCH[sec], ex = act === 'edit-rec' ? recs.find((r) => r.id === rid) : null;
+              const vals = ex ? Object.assign({ title: ex.title, body: ex.body, when_text: ex.when_text, images: ex.images || [] }, Object.keys(ex.meta || {}).reduce((o, k) => { o['m_' + k] = ex.meta[k]; return o; }, {})) : { images: [] };
+              openEditor({ title: ex ? 'Edit' : cfg.add, fields: cfg.fields, values: vals, onSave: async (v) => {
+                const hasImg = cfg.fields.some((x) => x.k === 'images'), meta = {};
+                cfg.fields.forEach((x) => { if (x.k.indexOf('m_') === 0) meta[x.k.slice(2)] = String(v[x.k] || '').trim(); });
+                const row = { title: String(v.title || '').trim(), body: v.body || '', when_text: String(v.when_text || '').trim(), images: hasImg ? (v.images || []) : (ex ? ex.images || [] : []), meta, updated_at: new Date().toISOString() };
+                if (ex) await q(sb.from('char_records').update(row).eq('id', ex.id)); else await q(sb.from('char_records').insert(Object.assign({ character_id: c.id, section: sec }, row)));
+                toast('Saved ✓'); reload();
+              } });
+            } else if (act === 'del-rec') {
+              if (confirm('Delete this entry?')) { await q(sb.from('char_records').delete().eq('id', rid)); reload(); }
+            } else if (act === 'delete-char') {
+              if (confirm('Delete ' + c.name + ' and everything in their dossier? This cannot be undone.')) { await q(sb.from('characters').delete().eq('id', c.id)); toast('Character deleted'); location.hash = '#/character'; }
+            }
+          } catch (err) { toast(errMsg(err)); }
+        });
+      } };
+  }
+
+  /* ---------- The Faculty Wing (section landing page) ---------- */
+  async function viewFaculty() {
+    const [ls, lib] = await Promise.all([
+      can('lessons') ? q(sb.from('lessons').select('id,title,subject,year,created_at').order('created_at', { ascending: false })) : [],
+      can('library') ? q(sb.from('library').select('id')) : []
+    ]);
+    const cards = [
+      can('lessons') && { href: '#/lessons', ico: '🎓', t: 'Lessons', d: 'Lesson plans for every subject. Star your favourites.', n: plural(ls.length, 'plan') },
+      can('library') && { href: '#/library', ico: '📚', t: 'The Library', d: 'Rules, history, research and reference, shelved by category.', n: plural(lib.length, 'page') }
+    ].filter(Boolean);
+    return { html: `
+      <section class="hub hub-faculty"><div class="hub-art" aria-hidden="true"><span>📚</span><span>🪶</span><span>🕯️</span><span>📜</span></div>
+        <p class="eyebrow">✦ Hogwarts · 1890</p><h1>The Faculty Wing</h1>
+        <p class="hub-sub">Where the professors plan their lessons and the whole school keeps its knowledge.</p></section>
+      <div class="hub-cards">${cards.map((c) => '<a class="hub-card" href="' + c.href + '"><span class="hub-ico">' + c.ico + '</span><h2>' + c.t + '</h2><p>' + c.d + '</p><span class="sticky-count">' + c.n + '</span></a>').join('')}</div>
+      ${ls.length ? '<section class="recent"><h2>Newest lesson plans</h2><div class="ribbon-list">' + ls.slice(0, 4).map((l) => '<a class="ribbon-row" href="#/lessons/' + l.id + '"><span class="rr-ico">' + (SUBJECT_ICON[l.subject] || '📖') + '</span><span class="rr-text"><b>' + esc(l.title) + '</b><small>' + esc(l.subject) + ' · Year ' + l.year + '</small></span><span class="rr-go">→</span></a>').join('') + '</div></section>' : ''}` };
   }
 
   /* ---------- Lessons ---------- */
@@ -1017,7 +1317,7 @@
     potions: { x: 18, y: 70, name: 'Spell & Potion Rooms' }, entrance: { x: 50, y: 86, name: 'Entrance Hall' }, 'common-room': { x: 83, y: 70, name: 'Common Rooms' },
     'map-room': { x: 52, y: 52, name: 'The Hidden Passage' }, owlery: { x: 52, y: 69, name: 'The Owlery' }, tower: { x: 27, y: 42, name: 'Astronomy Tower' }, dungeons: { x: 8, y: 50, name: 'The Dungeons' }
   };
-  const placeOf = (r) => ({ common: 'great-hall', lessons: 'classrooms', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', diaries: 'owlery', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
+  const placeOf = (r) => ({ faculty: 'classrooms', grimoire: 'potions', apothecary: 'potions', character: 'entrance',  common: 'great-hall', lessons: 'classrooms', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', diaries: 'owlery', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
   let pingTimer = null, curPlace = '';
   async function ping(place) {
     if (place) curPlace = place;
@@ -1131,7 +1431,7 @@
             ${(x.author_id === me.id || x.shared || me.is_owner) ? '<button class="btn tiny" data-action="edit-spell" data-id="' + x.id + '">Edit</button> ' : ''}${(x.author_id === me.id || me.is_owner) ? '<button class="btn tiny danger" data-action="del-spell" data-id="' + x.id + '">Delete</button>' : ''}</div></details>`).join('') + '</div>';
     };
     return { html: `
-      <header class="page-head row"><div><h1>📖 Spell &amp; Potion Books</h1><p class="muted">Every spell and potion, written up by the people who know them.</p></div>
+      <header class="page-head row"><div><h1>${sbKind === 'Potion' ? '🧪 The Apothecary' : '📖 The Grimoire'}</h1><p class="muted">${sbKind === 'Potion' ? 'Potions and brews, written up by the people who know them.' : 'Spells and charms, written up by the people who know them.'}</p></div>
         <button class="btn pinkgrad" data-action="add-spell">＋ Write a page</button></header>
       <div class="sb-tabs"><button type="button" class="sb-tab${sbKind === 'Spell' ? ' on' : ''}" data-action="sb-tab" data-kind="Spell">✨ Book of Spells</button><button type="button" class="sb-tab${sbKind === 'Potion' ? ' on' : ''}" data-action="sb-tab" data-kind="Potion">🧪 Book of Potions</button></div>
       <div class="filter-panel"><input id="sbSearch" class="search-box" type="search" placeholder="🔍 Search the book…" aria-label="Search the book" value="${esc(sbQ)}"></div>
@@ -1238,6 +1538,7 @@
         </dl>
         ${c.appearance ? '<p class="sheet-line"><b>Appearance.</b> ' + esc(c.appearance) + '</p>' : ''}
         ${c.notes ? '<details class="sheet-story"><summary>Backstory</summary><div class="body">' + md(c.notes) + '</div></details>' : ''}
+        <p class="sheet-dossier"><a class="btn tiny" href="#/character/${c.id}">Open dossier →</a></p>
         ${can ? '<div class="editbar"><button class="btn tiny" data-action="edit-char" data-id="' + c.id + '">Edit</button><button class="btn tiny danger" data-action="del-char" data-id="' + c.id + '">Delete</button></div>' : ''}
       </div></article>`;
   }
@@ -1582,7 +1883,7 @@
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const r = parts[0] || firstPage();
-    setNav(r === 'profile' || r === 'admin' ? '' : (r === 'member') ? 'members' : (r === 'diary') ? (can('diaries') ? 'diaries' : 'members') : r);
+    setNav(r === 'profile' || r === 'admin' ? '' : r === 'spellbook' ? (sbKind === 'Potion' ? 'apothecary' : 'grimoire') : (r === 'member') ? 'members' : (r === 'diary') ? (can('diaries') ? 'diaries' : 'members') : r);
     document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
     document.body.classList.remove('w-rain', 'w-thunder', 'w-mist'); { const wb = document.querySelector('.weather'); if (wb) wb.innerHTML = ''; }
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
@@ -1592,13 +1893,16 @@
       else if (r === 'member' && (can('members') || parts[1] === me.id)) view = await viewMember(parts[1]);
       else if (r === 'diary') view = await viewDiary(parts[1]);
       else if (r === 'admin') view = await viewAdmin();
+      else if (r === 'character') view = await viewCharacter(parts);
+      else if (r === 'faculty') view = (can('lessons') || can('library')) ? await viewFaculty() : { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this wing for your login.</p></div>' };
+      else if (r === 'grimoire' || r === 'apothecary') { if (can('spellbook')) { sbKind = r === 'grimoire' ? 'Spell' : 'Potion'; view = await viewSpells(); } else view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login.</p></div>' }; }
       else if (!PAGES.some((p) => p.k === r)) view = { html: '<div class="paper narrow"><h1>Page not found</h1><p>That page seems to have wandered off. <a href="#/">Back home</a>.</p></div>' };
       else if (!can(r)) view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login. Ask them if you think that is a mistake.</p></div>' };
       else if (r === 'common') view = await viewCommon();
       else if (r === 'commonroom') view = await viewCommonRoom();
       else if (r === 'map') view = await viewMap();
       else if (r === 'relations') view = await viewBonds();
-      else if (r === 'spellbook') view = await viewSpells();
+      else if (r === 'spellbook') { sbKind = 'Spell'; view = await viewSpells(); }
       else if (r === 'diaries') view = await viewDiaries();
       else if (r === 'register') view = await viewRegister();
       else if (r === 'quests') view = await viewQuests();
@@ -1626,7 +1930,7 @@
     $('#app').innerHTML = view.html;
     if (view.after) view.after();
     ping(placeOf(r));
-    window.scrollTo(0, 0);
+    window.scrollTo(0, keepY || 0); keepY = 0;
   }
   const leaveReading = () => { const bk = $('#diaryBook'); if (bk) bk.classList.remove('fs'); document.body.classList.remove('reading'); };
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.body.classList.contains('reading')) { leaveReading(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } });
@@ -1793,7 +2097,19 @@
         case 'del-bond':
           if (confirm('Remove this bond?')) { await q(sb.from('relationships').delete().eq('id', d.id)); route(); }
           break;
-        case 'sb-tab': sbKind = d.kind; route(); break;
+        case 'sb-tab': sbKind = d.kind; location.hash = '#/' + (d.kind === 'Potion' ? 'apothecary' : 'grimoire'); break;
+        case 'new-char':
+          openEditor({ title: 'Create a character', fields: CHAR_FIELDS, values: { play_role: 'Student', house: 'Unsorted', blood_status: 'Unknown', images: [] }, onSave: async (v) => {
+            const made = await q(sb.from('characters').insert(charRow(v)).select('id').single());
+            toast('Character created ✓'); location.hash = '#/character/' + made.id + '/edit';
+          } });
+          break;
+        case 'nav-toggle': {
+          const g = el.closest('.nav-group'); const on = !g.classList.contains('open');
+          g.classList.toggle('open', on); el.setAttribute('aria-expanded', String(on));
+          try { const o = navOpen(); o[d.group] = on; localStorage.setItem('navopen', JSON.stringify(o)); } catch (e) { /* ignore */ }
+          break;
+        }
         case 'add-spell': case 'edit-spell': {
           const editing = d.action === 'edit-spell';
           const x = editing ? serpCtx.spells.find((y) => String(y.id) === d.id) : { kind: sbKind, difficulty: 'Beginner', shared: true };
@@ -1864,6 +2180,7 @@
             fields: [{ k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }],
             values: e0, onSave: async (v) => {
               const row = { title: v.title || '', body: v.body, images: v.images };
+              if (!editing && d.char) row.character_id = Number(d.char);
               if (editing) await q(sb.from('diary_entries').update(row).eq('id', d.id)); else await q(sb.from('diary_entries').insert(row));
               toast('Pinned ✓'); route();
             } });
