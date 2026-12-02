@@ -363,7 +363,7 @@
 
   /* ---------- Owl Post (notifications) ---------- */
   let owlItems = [], owlTimer = null, owlMark = null, owlOff = false;
-  const OWL_ICON = { join: '👋', house: '🎩', lesson: '📜', whisper: '🐍', notice: '📌' };
+  const OWL_ICON = { join: '👋', house: '🎩', lesson: '📜', whisper: '🐍', notice: '📌', announce: '📣', badge: '🏅' };
   const ago = (iso) => {
     const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
     if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
@@ -392,7 +392,7 @@
     if (!me) return;
     try {
       const rows = await q(sb.from('owl_post').select('*').order('created_at', { ascending: false }).limit(30));
-      owlItems = rows.filter((x) => x.actor_id !== me.id);
+      owlItems = rows.filter((x) => x.actor_id !== me.id && new Date(x.created_at).getTime() <= Date.now());
     } catch (e) { owlOff = true; owlItems = []; }
     drawOwl();
   }
@@ -438,6 +438,7 @@
     const first = String(me.display_name || '').trim().split(/\s+/)[0] || '';
     const houseName = me.house && me.house !== 'Unsorted' ? me.house : '';
 
+    const wx = todayWeather(), sd = specialDay();
     const notes = [
       can('lessons') && { href: '#/lessons', ico: '📖', title: 'Lessons', text: 'Every plan, ready to teach. Star the ones you love.', count: plural(ls.length, 'plan') },
       can('library') && { href: '#/library', ico: '📚', title: 'Library', text: 'Rules, maps, recipes and traditions, all in one place.', count: plural(lib.length, 'page') },
@@ -461,16 +462,19 @@
           <p class="eyebrow">✦ ${houseName ? esc(houseName) + ' · ' : ''}The Landing</p>
           <h1>${hello}, <span class="accent">${esc(first)}</span></h1>
           <p class="wiz-quote" id="wizQuote" aria-live="off"></p>
+          <p class="weather-line">${wx.ico} ${wx.text}</p>
         </div>
         <div class="banner-hang" title="${esc(me.house)}">${houseBanner(me.house, 118)}<span class="banner-label">${esc(me.house)}</span></div>
       </section>
+      ${sd ? '<div class="special-banner"><span class="sb-ico" aria-hidden="true">' + sd.ico + '</span><div><b>' + esc(sd.title) + '</b><p>' + esc(sd.text) + '</p></div></div>' : ''}
       ${notes ? '<div class="sticky-board">' + notes + '</div>' : '<p class="empty">The owner has not opened any pages for your login yet.</p>'}
       ${recent ? '<section class="recent"><h2>Newest lesson plans</h2><div class="ribbon-list">' + recent + '</div></section>' : ''}`,
       after() {
+        applyWeather(wx.w);
         const el = $('#wizQuote'); if (!el) return;
-        let i = Math.floor(Math.random() * WIZ_QUOTES.length);
-        const show = () => { el.classList.remove('in'); setTimeout(() => { el.textContent = WIZ_QUOTES[i % WIZ_QUOTES.length]; el.classList.add('in'); i += 1 + Math.floor(Math.random() * 5); }, 250); };
-        el.textContent = WIZ_QUOTES[i % WIZ_QUOTES.length]; el.classList.add('in'); i += 1;
+        let last = nextQuote('');
+        const show = () => { el.classList.remove('in'); setTimeout(() => { last = nextQuote(last); el.textContent = last; el.classList.add('in'); }, 250); };
+        el.textContent = last; el.classList.add('in');
         clearInterval(quoteTimer);
         quoteTimer = setInterval(() => { if (!document.body.contains(el)) { clearInterval(quoteTimer); return; } show(); }, 9000);
       } };
@@ -1020,14 +1024,14 @@
   }
   async function viewMap() {
     let here = [];
-    try { here = await q(sb.from('presence').select('user_id,place,seen_at,who:profiles!user_id(display_name,house)').gt('seen_at', new Date(Date.now() - 3 * 60000).toISOString())); } catch (e) { here = []; }
+    try { here = await q(sb.from('presence').select('user_id,place,seen_at,who:profiles!user_id(display_name,house,status_line)').gt('seen_at', new Date(Date.now() - 3 * 60000).toISOString())); } catch (e) { here = []; }
     const draw = (rows) => {
       const byPlace = {};
       rows.forEach((r) => { (byPlace[r.place] = byPlace[r.place] || []).push(r); });
       return Object.keys(PLACES).map((k) => {
         const p = PLACES[k], folk = byPlace[k] || [];
         return '<div class="m-room' + (folk.length ? ' busy' : '') + '" style="left:' + p.x + '%;top:' + p.y + '%"><span class="m-name">' + esc(p.name) + '</span>' +
-          folk.map((r, i) => '<span class="m-foot" style="--i:' + i + '"><span class="steps" aria-hidden="true">👣</span><b>' + esc(r.who ? r.who.display_name : 'Someone') + '</b></span>').join('') + '</div>';
+          folk.map((r, i) => '<span class="m-foot" style="--i:' + i + '"><span class="steps" aria-hidden="true">👣</span><b>' + esc(r.who ? r.who.display_name : 'Someone') + '</b>' + (r.who && r.who.status_line ? '<small>' + esc(r.who.status_line) + '</small>' : '') + '</span>').join('') + '</div>';
       }).join('');
     };
     return { html: `
@@ -1135,10 +1139,11 @@
   }
 
   /* ---------- Seasons ---------- */
-  const SEASONS = ['auto', 'winter', 'halloween', 'spring', 'off'];
+  const SEASONS = ['auto', 'winter', 'christmas', 'halloween', 'spring', 'off'];
   const getSeasonPref = () => { try { const v = localStorage.getItem('season'); return SEASONS.indexOf(v) >= 0 ? v : 'auto'; } catch (e) { return 'auto'; } };
   const autoSeason = () => { const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
     if ((m === 10 && day >= 10) || (m === 11 && day <= 2)) return 'halloween';
+    if (m === 12 && day >= 18 && day <= 26) return 'christmas';
     if (m === 12 || (m === 1 && day <= 6)) return 'winter';
     if ((m === 3 && day >= 15) || m === 4 || m === 5) return 'spring'; return 'off'; };
   const curSeason = () => { const p = getSeasonPref(); return p === 'auto' ? autoSeason() : p; };
@@ -1146,31 +1151,76 @@
   function applySeason() {
     const box = $('.season'); if (!box) return;
     const sn = curSeason();
-    document.body.classList.remove('s-winter', 's-halloween', 's-spring');
-    if (sn !== 'off') document.body.classList.add('s-' + sn);
+    document.body.classList.remove('s-winter', 's-christmas', 's-halloween', 's-spring');
+    if (sn !== 'off') document.body.classList.add('s-' + (sn === 'christmas' ? 'winter' : sn));
+    if (sn === 'christmas') document.body.classList.add('s-christmas');
     let h = '';
-    const n = sn === 'winter' ? 46 : sn === 'spring' ? 22 : sn === 'halloween' ? 9 : 0;
+    const n = (sn === 'winter' || sn === 'christmas') ? 46 : sn === 'spring' ? 22 : sn === 'halloween' ? 9 : 0;
     for (let i = 0; i < n; i++) {
       const left = (Math.random() * 100).toFixed(1), dur = (8 + Math.random() * 10).toFixed(1), del = '-' + (Math.random() * 14).toFixed(1), size = (6 + Math.random() * 12).toFixed(0);
-      if (sn === 'winter') h += '<i class="flake" style="left:' + left + '%;width:' + size + 'px;height:' + size + 'px;animation-duration:' + dur + 's;animation-delay:' + del + 's;--sway:' + ((Math.random() * 60) - 30).toFixed(0) + 'px"></i>';
+      if (sn === 'winter' || sn === 'christmas') h += '<i class="flake" style="left:' + left + '%;width:' + size + 'px;height:' + size + 'px;animation-duration:' + dur + 's;animation-delay:' + del + 's;--sway:' + ((Math.random() * 60) - 30).toFixed(0) + 'px"></i>';
       else if (sn === 'spring') h += '<i class="petal" style="left:' + left + '%;animation-duration:' + dur + 's;animation-delay:' + del + 's;--sway:' + ((Math.random() * 120) - 40).toFixed(0) + 'px"></i>';
       else h += '<i class="bat" style="top:' + (5 + Math.random() * 55).toFixed(0) + '%;animation-duration:' + (14 + Math.random() * 12).toFixed(1) + 's;animation-delay:' + del + 's;font-size:' + (16 + Math.random() * 18).toFixed(0) + 'px">' + (i % 3 === 0 ? '🎃' : '🦇') + '</i>';
     }
+    if (sn === 'christmas') {
+      const cols = ['#e63946', '#ffd166', '#2a9d8f', '#f4a3c4', '#8ecae6'];
+      h += '<div class="xmas-lights" aria-hidden="true">' + Array.from({ length: 34 }, (_, i) => '<b style="--c:' + cols[i % 5] + ';animation-delay:-' + ((i * 0.37) % 3).toFixed(2) + 's"></b>').join('') + '</div>';
+      for (let i = 0; i < 16; i++) h += '<i class="spark" style="left:' + (Math.random() * 100).toFixed(1) + '%;top:' + (Math.random() * 90).toFixed(1) + '%;animation-delay:-' + (Math.random() * 4).toFixed(1) + 's"></i>';
+    }
     box.innerHTML = h;
+  }
+  /* special days + seasonal quotes + daily weather */
+  function specialDay() {
+    const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+    if (curSeason() === 'christmas') return { ico: '🎄', title: 'Christmas at Hogwarts', text: 'The trees are up in the Great Hall and the Yule Ball is almost here. Dancing shoes on, everyone.' };
+    if (m === 9 && day === 1) return { ico: '🚂', title: 'Start of term', text: 'The Hogwarts Express leaves at eleven. Welcome back, everyone!' };
+    if (m === 10 && day === 31) return { ico: '🎃', title: 'The Halloween Feast', text: 'Pumpkins are floating over the Great Hall tonight. Save room for pudding.' };
+    return null;
+  }
+  const SEASON_QUOTES = {
+    winter: ['Frost on the windows and hot chocolate in every common room.', 'The Great Hall ceiling is snowing, and not one flake is cold.', 'Scarves on. The castle corridors are draughty and the fires are far away.', 'Somewhere a snowball charm is going very, very wrong.', 'The lake has frozen over. The giant squid is sulking beneath it.', 'A quiet snowy evening is the best time for a long diary entry.'],
+    christmas: ['Twelve Christmas trees stand in the Great Hall this year.', 'Someone has charmed the suits of armour to sing carols. Badly.', 'Stockings by the fire, and a Chocolate Frog in each one.', 'The Yule Ball is coming. Practise your waltz in the corridor.', 'Tonight the whole castle smells of cinnamon and roasted chestnuts.', 'Wrap the presents tightly. The owls are in a hurry.'],
+    halloween: ['The pumpkins are grinning a little too widely tonight.', 'Every ghost in the castle has dressed for the feast.', 'The bats are back in the belfry, and they brought friends.', 'Candles are floating a little lower than usual. Do not look behind you.', 'Something is bubbling in the dungeons and it smells of treacle and trouble.', 'Trick or treat, the wizarding way: a Pepper Imp for everyone.'],
+    spring: ['The Herbology greenhouses are blooming, and the Mandrakes are in a mood.', 'Windows open, quills out, spring term has begun.', 'The Whomping Willow is waking up. Keep your distance.', 'Petals on the breeze and a Quidditch pitch drying out in the sun.', 'The lake sparkles, and the merpeople are waving.', 'Every cauldron is stirred a little more gently when the sun is out.']
+  };
+  function nextQuote(last) {
+    const seas = SEASON_QUOTES[curSeason()] || [];
+    let t = '', tries = 0;
+    do { const pool = seas.length && Math.random() < 0.6 ? seas : WIZ_QUOTES; t = pool[Math.floor(Math.random() * pool.length)]; tries++; } while (t === last && tries < 8);
+    return t;
+  }
+  function todayWeather() {
+    const d = new Date(), n = (d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) * 2654435761 % 100;
+    const w = n < 40 ? 'clear' : n < 68 ? 'rain' : n < 80 ? 'thunder' : 'mist';
+    const txt = { clear: ['🌤️', 'Clear skies over the towers today.'], rain: ['🌧️', 'Rain is tapping on the Great Hall windows.'], thunder: ['⛈️', 'Thunder is rolling over the lake. Stay by the fire.'], mist: ['🌫️', 'A soft mist has settled over the grounds.'] }[w];
+    return { w, ico: txt[0], text: txt[1] };
+  }
+  function applyWeather(w) {
+    document.body.classList.remove('w-rain', 'w-thunder', 'w-mist');
+    let box = document.querySelector('.weather');
+    if (!box) { box = document.createElement('div'); box.className = 'weather'; box.setAttribute('aria-hidden', 'true'); document.body.appendChild(box); }
+    box.innerHTML = '';
+    if (w === 'rain' || w === 'thunder') box.innerHTML = Array.from({ length: 70 }, () => '<i class="drop" style="left:' + (Math.random() * 100).toFixed(1) + '%;animation-duration:' + (0.55 + Math.random() * 0.5).toFixed(2) + 's;animation-delay:-' + (Math.random() * 1.5).toFixed(2) + 's"></i>').join('');
+    if (w !== 'clear') document.body.classList.add('w-' + w);
   }
 
   /* ---------- Members ---------- */
   async function viewMembers() {
-    const ps = await q(sb.from('profiles').select('id,display_name,pronouns,play_role,about,house,avatar_url,is_owner').order('display_name'));
+    const ps = await q(sb.from('profiles').select('*').order('display_name'));
+    const allBadges = await q(sb.from('badges').select('user_id,emoji,label')).catch(() => []);
+    const bOf = (id) => allBadges.filter((b) => b.user_id === id).slice(0, 5).map((b) => '<span title="' + esc(b.label) + '">' + esc(b.emoji) + '</span>').join('');
     return { html: `
       <header class="page-head"><h1>👥 Members</h1><p class="muted">${ps.length === 1 ? '1 person plays' : ps.length + ' people play'} here.</p></header>
       <div class="grid">${ps.map((p) => `
         <article class="card member">${avatar(p, 'lg')}<div class="member-info"><h3><a class="plain-link" href="#/member/${p.id}">${esc(p.display_name)}</a></h3>
-          <p class="meta">${esc(p.play_role)}${p.pronouns ? ' · ' + esc(p.pronouns) : ''}</p>${housePill(p.house)} ${ownerTag(p)}
+          <p class="meta">${esc(p.play_role)}${p.pronouns ? ' · ' + esc(p.pronouns) : ''}</p>${housePill(p.house)} ${ownerTag(p)} <span class="mini-badges">${bOf(p.id)}</span>
+          ${p.status_line ? '<p class="mp-status">💭 ' + esc(p.status_line) + '</p>' : ''}
           ${p.about ? '<p>' + esc(p.about) + '</p>' : ''}<a class="small" href="#/member/${p.id}">Visit their page →</a></div><div class="mini-banner">${houseBanner(p.house, 36)}</div></article>`).join('')}</div>` };
   }
 
   /* ---------- A member's own page: character sheets + diary bulletin board ---------- */
+  const PAGE_THEMES = { parchment: 'Parchment', starry: 'Starry night', library: 'Library shelves', greenhouse: 'Greenhouse', tea: 'Tea room' };
+  const BADGE_PRESETS = [['🏅', 'Top of the Class'], ['📛', 'Prefect'], ['🧹', 'Quidditch Star'], ['🐍', 'Serpents Hour Initiate'], ['🧪', 'Potions Prodigy'], ['📚', 'Library Legend'], ['💛', 'Loyal Friend'], ['🌟', 'Founding Member'], ['✍️', 'Best Storyteller']];
   const dash = (v) => v ? esc(v) : '<span class="muted">—</span>';
   function sheetCard(c, mine) {
     const can = mine || me.is_owner;
@@ -1228,26 +1278,39 @@
       after() { Sound.flip(); } };
   }
   async function viewMember(id) {
-    const [p, chars, diary] = await Promise.all([
-      q(sb.from('profiles').select('id,display_name,pronouns,play_role,about,house,avatar_url,is_owner').eq('id', id).single()),
+    const [p, chars, diary, badges] = await Promise.all([
+      q(sb.from('profiles').select('*').eq('id', id).single()),
       q(sb.from('characters').select('*').eq('owner_id', id).order('name')),
-      q(sb.from('diary_entries').select('*').eq('owner_id', id).order('created_at', { ascending: false })).catch(() => [])
+      q(sb.from('diary_entries').select('*').eq('owner_id', id).order('created_at', { ascending: false })).catch(() => []),
+      q(sb.from('badges').select('*').eq('user_id', id).order('created_at')).catch(() => [])
     ]);
     const mine = p.id === me.id;
+    const theme = PAGE_THEMES[p.page_theme] ? p.page_theme : 'parchment';
+    const hasWand = p.wand_wood || p.wand_core || p.wand_length, hasFav = p.patronus || p.fav_spell || p.fav_potion || p.fav_quote;
+    const wandCard = hasWand ? `<article class="xcard wand-card"><h3>🪄 Wand</h3><svg viewBox="0 0 120 20" class="wand-svg" aria-hidden="true"><defs><linearGradient id="wg" x1="0" x2="1"><stop offset="0" stop-color="#5a3a22"/><stop offset="1" stop-color="#b98650"/></linearGradient></defs><path d="M4 12 L100 7 L112 8.5 L100 11 Z" fill="url(#wg)"/><circle cx="114" cy="8.5" r="3" fill="#ffe08a" opacity=".85"/></svg>
+        <dl><div><dt>Wood</dt><dd>${dash(p.wand_wood)}</dd></div><div><dt>Core</dt><dd>${dash(p.wand_core)}</dd></div><div><dt>Length</dt><dd>${dash(p.wand_length)}</dd></div></dl></article>` : '';
+    const favCard = hasFav ? `<article class="xcard fav-card"><h3>✨ Favourites</h3><dl>
+        ${p.patronus ? '<div><dt>Patronus</dt><dd>' + esc(p.patronus) + '</dd></div>' : ''}${p.fav_spell ? '<div><dt>Favourite spell</dt><dd>' + esc(p.fav_spell) + '</dd></div>' : ''}${p.fav_potion ? '<div><dt>Favourite potion</dt><dd>' + esc(p.fav_potion) + '</dd></div>' : ''}</dl>
+        ${p.fav_quote ? '<blockquote>“' + esc(p.fav_quote) + '”</blockquote>' : ''}</article>` : '';
+    const badgeCard = (badges.length || me.is_owner) ? `<article class="xcard badge-card"><h3>🏅 Badges</h3><div class="seals">${badges.length ? badges.map((b) => '<span class="seal-badge" title="' + esc(b.note || b.label) + '"><i>' + esc(b.emoji) + '</i><b>' + esc(b.label) + '</b>' + (me.is_owner ? '<button class="seal-x" data-action="del-badge" data-id="' + b.id + '" aria-label="Remove badge">×</button>' : '') + '</span>').join('') : '<span class="muted">No badges yet.</span>'}</div>
+        ${me.is_owner ? '<button class="btn tiny" data-action="award-badge" data-uid="' + p.id + '">＋ Award a badge</button>' : ''}</article>` : '';
     return { html: `
+      <div class="pt pt-${theme}">
       <p class="crumbs">${can('members') ? '<a href="#/members">Members</a> › ' : ''}${esc(p.display_name)}</p>
       <section class="mp-head">${avatar(p, 'xl')}
         <div class="mp-info"><h1>${esc(p.display_name)} ${ownerTag(p)}</h1>
           <p class="meta">${esc(p.play_role)}${p.pronouns ? ' · ' + esc(p.pronouns) : ''}</p>${housePill(p.house)}
+          ${p.status_line ? '<p class="mp-status">💭 ' + esc(p.status_line) + '</p>' : ''}
           ${p.about ? '<p class="mp-about">' + esc(p.about) + '</p>' : ''}
           ${mine ? '<p><a class="btn small ghost" href="#/profile">Edit my profile</a></p>' : ''}</div>
         <div class="mini-banner">${houseBanner(p.house, 70)}</div></section>
+      ${(wandCard || favCard || badgeCard) ? '<div class="xcards">' + wandCard + favCard + badgeCard + '</div>' : ''}
 
       <section class="mp-section"><div class="mp-title"><h2>🪪 Character sheets</h2>${mine ? '<button class="btn small" data-action="add-mychar">＋ Add a character</button>' : ''}</div>
         <div class="sheets">${chars.length ? chars.map((c) => sheetCard(c, mine)).join('') : '<p class="empty">No characters yet.</p>'}</div></section>
 
       <section class="mp-section"><div class="mp-title"><h2>📌 Diary</h2>${mine ? '<button class="btn small" data-action="add-diary">＋ Write a diary entry</button>' : ''}</div>
-        <div class="corkboard">${diary.length ? diary.map((d) => pinCard(d)).join('') : '<p class="cork-empty">The board is empty. Pin the first page of the diary.</p>'}</div></section>`,
+        <div class="corkboard">${diary.length ? diary.map((d) => pinCard(d)).join('') : '<p class="cork-empty">The board is empty. Pin the first page of the diary.</p>'}</div></section></div>`,
       ctx: { diary } };
   }
 
@@ -1273,6 +1336,27 @@
                 <div><span class="lbl">House</span><b>${esc(me.house)}</b> ${ownerTag(me)}<br><small class="muted">Set by the owner · signs in as <code>${esc(me.username)}</code></small></div></div>
             </div>
             <label class="field pp-about"><span>About you</span><textarea name="about" rows="4" maxlength="1000">${esc(me.about)}</textarea></label>
+            <div class="pp-extra">
+              <h3>✨ Make your page yours</h3>
+              <div class="form-row">
+                <label class="field"><span>Status line</span><input name="status_line" maxlength="80" placeholder="Brewing something dangerous…" value="${esc(me.status_line)}"></label>
+                <label class="field"><span>Page theme</span><select name="page_theme">${Object.keys(PAGE_THEMES).map((k) => '<option value="' + k + '"' + (k === (me.page_theme || 'parchment') ? ' selected' : '') + '>' + PAGE_THEMES[k] + '</option>').join('')}</select></label>
+              </div>
+              <div class="form-row">
+                <label class="field"><span>Patronus</span><input name="patronus" maxlength="40" value="${esc(me.patronus)}"></label>
+                <label class="field"><span>Favourite spell</span><input name="fav_spell" maxlength="40" value="${esc(me.fav_spell)}"></label>
+              </div>
+              <div class="form-row">
+                <label class="field"><span>Favourite potion</span><input name="fav_potion" maxlength="40" value="${esc(me.fav_potion)}"></label>
+                <label class="field"><span>Favourite quote</span><input name="fav_quote" maxlength="140" value="${esc(me.fav_quote)}"></label>
+              </div>
+              <h4>🪄 Wand</h4>
+              <div class="form-row three">
+                <label class="field"><span>Wood</span><input name="wand_wood" maxlength="30" placeholder="Holly" value="${esc(me.wand_wood)}"></label>
+                <label class="field"><span>Core</span><input name="wand_core" maxlength="30" placeholder="Phoenix feather" value="${esc(me.wand_core)}"></label>
+                <label class="field"><span>Length</span><input name="wand_length" maxlength="20" placeholder='11"' value="${esc(me.wand_length)}"></label>
+              </div>
+            </div>
             <div class="pp-save"><button class="btn" type="submit">Save passport</button><p class="muted small" id="saveState">Changes save automatically.</p></div>
           </form>
         </section>
@@ -1293,6 +1377,8 @@
         const save = async (quiet) => {
           const fd = new FormData(form);
           const patch = { display_name: String(fd.get('display_name')).trim() || me.display_name, pronouns: fd.get('pronouns') || '', play_role: fd.get('play_role'), about: fd.get('about') || '' };
+          ['status_line', 'page_theme', 'patronus', 'fav_spell', 'fav_potion', 'fav_quote', 'wand_wood', 'wand_core', 'wand_length'].forEach((k) => { patch[k] = String(fd.get(k) || '').trim(); });
+          if (!PAGE_THEMES[patch.page_theme]) patch.page_theme = 'parchment';
           try {
             await q(sb.from('profiles').update(patch).eq('id', me.id));
             Object.assign(me, patch); renderHeader(); setNav('');
@@ -1398,10 +1484,12 @@
 
   async function viewAdmin() {
     if (!me.is_owner) return { html: '<div class="paper narrow"><h1>Owner only</h1><p>This page is just for the owner.</p></div>' };
-    const [ps, inv] = await Promise.all([
+    const [ps, inv, owls] = await Promise.all([
       q(sb.from('profiles').select('id,username,display_name,house,avatar_url,pages,is_owner,created_at').order('created_at')),
-      q(sb.from('invites').select('*').order('created_at', { ascending: false }))
+      q(sb.from('invites').select('*').order('created_at', { ascending: false })),
+      q(sb.from('owl_post').select('id,message,created_at').eq('kind', 'announce').order('created_at', { ascending: false }).limit(15)).catch(() => [])
     ]);
+    const soon = new Date(Date.now() + 3600000); const soonStr = new Date(soon.getTime() - soon.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     return {
       html: `
         <header class="page-head"><h1>Owner admin</h1><p class="muted">Choose who can see which pages. Changes save as soon as you tick or pick something.</p></header>
@@ -1414,6 +1502,13 @@
               <div class="row-actions"><button class="btn tiny ghost" data-action="reset-pw" data-id="${p.id}" data-name="${esc(p.display_name)}">🔑 Reset password</button></div>
             </div>`).join('')}
           <p class="muted small">Owners see every page whatever is ticked. To delete an account, use Supabase → Authentication → Users.</p>
+        </section>
+        <section class="card pad"><h2>📣 Owl announcements</h2>
+          <p class="muted">Send an owl to everyone who can see the Landing. Pick a time and it arrives then (no other pages needed).</p>
+          <div class="invite-form"><label class="field"><span>Message</span><input id="owlMsg" maxlength="140" placeholder="Term starts tomorrow!"></label>
+            <label class="field"><span>Arrives at</span><input id="owlWhen" type="datetime-local" value="${soonStr}"></label>
+            <button class="btn" data-action="send-owl">Send the owl</button></div>
+          ${owls.length ? '<ul class="plain invites">' + owls.map((o) => '<li><span>' + esc(o.message) + '</span> <span class="muted small">' + (new Date(o.created_at) > new Date() ? 'scheduled for ' : 'sent ') + esc(new Date(o.created_at).toLocaleString()) + '</span> <button class="btn tiny danger" data-action="del-owl" data-id="' + o.id + '">Delete</button></li>').join('') + '</ul>' : ''}
         </section>
         <section class="card pad"><h2>Create an account for someone</h2>
           <p class="muted">Type a login name and password, then give both to your friend. They can change the password themselves in their profile.</p>
@@ -1453,6 +1548,7 @@
     const r = parts[0] || firstPage();
     setNav(r === 'profile' || r === 'admin' ? '' : (r === 'member' || r === 'diary') ? 'members' : r);
     document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
+    document.body.classList.remove('w-rain', 'w-thunder', 'w-mist'); { const wb = document.querySelector('.weather'); if (wb) wb.innerHTML = ''; }
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
     let view;
     try {
@@ -1671,6 +1767,32 @@
         }
         case 'del-spell':
           if (confirm('Tear this page out?')) { await q(sb.from('spells').delete().eq('id', d.id)); route(); }
+          break;
+        case 'send-owl': {
+          const msg = String(($('#owlMsg') || {}).value || '').trim(), when = ($('#owlWhen') || {}).value;
+          if (!msg) { toast('Write the message first.'); break; }
+          const at = when ? new Date(when) : new Date();
+          if (isNaN(at)) { toast('That time is not valid.'); break; }
+          await q(sb.from('owl_post').insert({ kind: 'announce', message: msg, link: '#/', page: 'common', created_at: at.toISOString() }));
+          toast('The owl is on its way ✓'); route(); break;
+        }
+        case 'del-owl':
+          await q(sb.from('owl_post').delete().eq('id', d.id)); toast('Owl recalled'); route(); break;
+        case 'award-badge': {
+          openEditor({ title: 'Award a badge', fields: [
+            { k: 'preset', l: 'Pick one', t: 'select', o: BADGE_PRESETS.map((b) => b[0] + ' ' + b[1]).concat(['✏️ Custom (fill in below)']) },
+            { k: 'label', l: 'Custom name (only for Custom)', t: 'text' }, { k: 'emoji', l: 'Custom emoji', t: 'text' }, { k: 'note', l: 'Why they earned it (optional)', t: 'text' }],
+            values: {}, onSave: async (v) => {
+              let emoji, label;
+              if (String(v.preset).indexOf('Custom') >= 0) { label = String(v.label || '').trim(); emoji = String(v.emoji || '').trim() || '🏅'; if (!label) throw new Error('Give the custom badge a name.'); }
+              else { const m = BADGE_PRESETS.find((b) => b[0] + ' ' + b[1] === v.preset) || BADGE_PRESETS[0]; emoji = m[0]; label = m[1]; }
+              await q(sb.from('badges').insert({ user_id: d.uid, label, emoji, note: String(v.note || '').trim() }));
+              toast('Badge awarded ✓'); route();
+            } });
+          break;
+        }
+        case 'del-badge':
+          if (confirm('Remove this badge?')) { await q(sb.from('badges').delete().eq('id', d.id)); route(); }
           break;
         case 'season-cycle': {
           const next = SEASONS[(SEASONS.indexOf(getSeasonPref()) + 1) % SEASONS.length];
