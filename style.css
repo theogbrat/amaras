@@ -581,3 +581,17 @@ body.serpent .avatar { border-color: #2fbf71; background: #0f3a28; color: #6df0a
 .letter { padding-top: 160px !important; }
 .linkbtn { color: var(--pink-deep); }
 .fold summary { justify-content: flex-start; gap: 4px; }
+
+/* Serpents Hour: board, pictures, code names */
+.notices { display: grid; gap: 14px; margin-top: 14px; }
+.notice { padding: 16px 20px; background: linear-gradient(135deg, rgba(47,191,113,.14), rgba(0,0,0,.4)); border: 1px solid #2a7a55; border-radius: 6px 18px 18px 18px; }
+.notice header { display: flex; align-items: center; gap: 10px; }
+.notice header h3 { margin: 0; flex: 1; font-family: 'Cinzel', serif; color: #eafff2; }
+.notice .when { color: #86b9a0; font-size: .85rem; }
+.post-pics { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; }
+.post-pics img { width: 150px; height: 150px; object-fit: cover; border-radius: 12px; border: 1px solid #2a7a55; display: block; }
+.chip { border-left: 4px solid var(--cc, #2fbf71); }
+.chip .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--cc, #2fbf71); margin-right: 8px; box-shadow: 0 0 8px var(--cc, #2fbf71); }
+.code-name { font-family: 'Caveat', cursive; font-size: 1.25rem; color: var(--cc, #7ff0b0); line-height: 1; }
+body.serpent #editor input[type=file] { color: inherit; }
+dialog input[type=color] { width: 64px; height: 38px; padding: 2px; border-radius: 10px; cursor: pointer; }

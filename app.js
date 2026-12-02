@@ -126,17 +126,25 @@
   ================================================================= */
   const editor = $('#editor');
   let editorCb = null;
+  let edPics = {}, edFields = [];
+  function drawEdThumbs(k) {
+    $('#thumbs_' + k).innerHTML = edPics[k].map((u, i) => '<div class="thumb"><img src="' + esc(u) + '" alt="" loading="lazy"><button type="button" class="btn tiny danger" data-edthumb="' + k + ':' + i + '" aria-label="Remove picture ' + (i + 1) + '">✕</button></div>').join('');
+  }
   function openEditor(opts) {
+    edPics = {}; edFields = opts.fields;
     $('#editorTitle').textContent = opts.title;
     $('#editorFields').innerHTML = opts.fields.map((f) => {
       const v = opts.values[f.k] == null ? '' : opts.values[f.k];
       const id = 'f_' + f.k;
       let input;
       if (f.t === 'textarea') input = '<textarea id="' + id + '" name="' + f.k + '" rows="' + (f.rows || 5) + '" ' + (f.req ? 'required' : '') + '>' + esc(v) + '</textarea>';
+      else if (f.t === 'color') input = '<input id="' + id + '" name="' + f.k + '" type="color" value="' + esc(/^#[0-9a-fA-F]{6}$/.test(v) ? v : '#2fbf71') + '">';
+      else if (f.t === 'images') { edPics[f.k] = Array.isArray(opts.values[f.k]) ? opts.values[f.k].slice() : []; input = '<input type="file" data-pics="' + f.k + '" accept="image/*" multiple><div class="thumbs" id="thumbs_' + f.k + '"></div>'; }
       else if (f.t === 'select') input = '<select id="' + id + '" name="' + f.k + '">' + f.o.map((o) => '<option ' + (o === v ? 'selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
       else input = '<input id="' + id + '" name="' + f.k + '" type="text" value="' + esc(v) + '" ' + (f.req ? 'required' : '') + '>';
       return '<label class="field" for="' + id + '"><span>' + esc(f.l) + '</span>' + input + (f.help ? '<small>' + esc(f.help) + '</small>' : '') + '</label>';
     }).join('');
+    opts.fields.filter((f) => f.t === 'images').forEach((f) => drawEdThumbs(f.k));
     editorCb = opts.onSave;
     editor.showModal();
     const first = $('#editorFields input, #editorFields textarea');
@@ -146,10 +154,34 @@
     e.preventDefault();
     const out = {};
     new FormData(e.target).forEach((v, k) => { out[k] = v; });
+    edFields.filter((f) => f.t === 'images').forEach((f) => { out[f.k] = edPics[f.k]; });
     try {
       if (editorCb) await editorCb(out);
       editorCb = null; editor.close();
     } catch (err) { toast(errMsg(err)); }
+  });
+  $('#editorFields').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-edthumb]');
+    if (!b) return;
+    const [k, i] = b.getAttribute('data-edthumb').split(':');
+    edPics[k].splice(Number(i), 1); drawEdThumbs(k);
+  });
+  $('#editorFields').addEventListener('change', async (ev) => {
+    const inp = ev.target.closest('[data-pics]');
+    if (!inp) return;
+    const k = inp.getAttribute('data-pics'), f = edFields.find((x) => x.k === k);
+    const files = Array.from(inp.files); inp.value = '';
+    const room = 12 - edPics[k].length;
+    if (files.length > room) toast('Only 12 pictures fit.');
+    for (const file of files.slice(0, Math.max(room, 0))) {
+      if (!/^image\//.test(file.type) || file.size > 5 * 1024 * 1024) { toast('"' + file.name + '" skipped: pictures only, under 5 MB.'); continue; }
+      try {
+        const path = me.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-' + file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-');
+        const up = await sb.storage.from(f.bucket).upload(path, file, { contentType: file.type });
+        if (up.error) throw up.error;
+        edPics[k].push(sb.storage.from(f.bucket).getPublicUrl(path).data.publicUrl); drawEdThumbs(k);
+      } catch (err) { toast(errMsg(err)); }
+    }
   });
   $('#editorCancel').addEventListener('click', () => { editorCb = null; editor.close(); });
 
@@ -673,22 +705,24 @@
     { k: 'name', l: 'Rank name', t: 'text', req: true },
     { k: 'level', l: 'Level (1 = highest)', t: 'text', req: true },
     { k: 'blurb', l: 'What this rank means', t: 'textarea', rows: 3 },
-    { k: 'color', l: 'Tag colour (hex, e.g. #2fbf71)', t: 'text' }
+    { k: 'color', l: 'Tag colour', t: 'color' }
   ];
 
   async function viewSerpents() {
-    const [ranks, roster, posts, st, people] = await Promise.all([
+    const [ranks, roster, posts, st, people, notices] = await Promise.all([
       q(sb.from('serpent_ranks').select('*').order('level').order('name')),
       q(sb.from('serpent_roster').select('*, player:profiles!player_id(display_name)').order('name')),
-      q(sb.from('serpent_posts').select('id,title,body,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('created_at', { ascending: false })),
+      q(sb.from('serpent_posts').select('id,title,body,images,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('created_at', { ascending: false })),
       q(sb.from('serpent_settings').select('*').eq('id', 1).single()).catch(() => ({ motto: '', code: '' })),
-      me.is_owner ? q(sb.from('profiles').select('id,display_name').order('display_name')) : []
+      me.is_owner ? q(sb.from('profiles').select('id,display_name').order('display_name')) : [],
+      q(sb.from('serpent_announcements').select('*').order('created_at', { ascending: false }))
     ]);
     const own = me.is_owner;
     const safeColor = (c) => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#2fbf71';
+    const pics = (a) => (a && a.length) ? '<div class="post-pics">' + a.map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : '';
     const tag = (r) => '<span class="rank-tag" style="--rc:' + safeColor(r.color) + '">' + esc(r.name) + '</span>';
     const chip = (c, r) => `
-      <div class="chip"><span class="chip-name">${esc(c.name)}</span>${r ? tag(r) : '<span class="rank-tag" style="--rc:#6f8f7f">Unranked</span>'}
+      <div class="chip" style="--cc:${safeColor(c.color)}"><span class="chip-name"><i class="dot"></i>${esc(c.name)}</span>${c.code_name ? '<span class="code-name">aka “' + esc(c.code_name) + '”</span>' : ''}${r ? tag(r) : '<span class="rank-tag" style="--rc:#6f8f7f">Unranked</span>'}
         ${c.player ? '<small>played by ' + esc(c.player.display_name) + '</small>' : ''}
         ${c.notes ? '<p>' + esc(c.notes) + '</p>' : ''}
         ${own ? '<span class="chip-tools"><button class="btn tiny" data-action="edit-serp-char" data-id="' + c.id + '">Edit</button><button class="btn tiny danger" data-action="del-serp-char" data-id="' + c.id + '">Remove</button></span>' : ''}</div>`;
@@ -705,9 +739,15 @@
 
     const whispers = posts.length ? posts.map((p) => `
       <article class="whisper"><header><span class="byline">${avatar(p.author, 'xs')} ${esc(p.author ? p.author.display_name : 'Someone')}</span><span class="when">${fmtDate(p.created_at)}</span></header>
-        <h3>${esc(p.title)}</h3><div class="body">${md(p.body)}</div>
+        <h3>${esc(p.title)}</h3><div class="body">${md(p.body)}</div>${pics(p.images)}
         ${(p.author_id === me.id || own) ? '<button class="btn tiny danger" data-action="del-whisper" data-id="' + p.id + '">Delete</button>' : ''}</article>`).join('')
       : '<p class="quiet">The hall is silent. Leave the first whisper.</p>';
+
+    const board = notices.length ? notices.map((a) => `
+      <article class="notice"><header><span class="pin">📌</span><h3>${esc(a.title)}</h3><span class="when">${fmtDate(a.created_at)}</span></header>
+        <div class="body">${md(a.body)}</div>${pics(a.images)}
+        ${own ? '<span class="chip-tools"><button class="btn tiny" data-action="edit-notice" data-id="' + a.id + '">Edit</button><button class="btn tiny danger" data-action="del-notice" data-id="' + a.id + '">Delete</button></span>' : ''}</article>`).join('')
+      : '<p class="quiet">Nothing pinned to the board.</p>';
 
     return {
       html: `
@@ -719,6 +759,10 @@
           ${SERPENT_ART}
         </section>
 
+        <section class="serp-section"><div class="serp-head"><h2>Announcement Board</h2>
+          ${own ? '<button class="btn small" data-action="add-notice">＋ Post an announcement</button>' : ''}</div>
+          <div class="notices">${board}</div></section>
+
         <section class="serp-section"><div class="serp-head"><h2>The Hierarchy</h2>
           ${own ? '<div><button class="btn small" data-action="add-rank">＋ Add a rank</button> <button class="btn small" data-action="add-serp-char">＋ Add a character</button></div>' : ''}</div>
           <p class="quiet">Ranks and character tags that only exist inside the Hour.</p>
@@ -729,7 +773,7 @@
 
         <section class="serp-section"><div class="serp-head"><h2>Whispers</h2><button class="btn small" data-action="add-whisper">＋ Leave a whisper</button></div>
           <div class="whispers">${whispers}</div></section>`,
-      ctx: { ranks, roster, people, st }
+      ctx: { ranks, roster, people, st, notices }
     };
   }
 
@@ -1030,17 +1074,17 @@
           break;
         case 'add-serp-char': case 'edit-serp-char': {
           const ctx = serpCtx, editing = d.action === 'edit-serp-char';
-          const c = editing ? ctx.roster.find((x) => String(x.id) === d.id) : { name: '', notes: '' };
+          const c = editing ? ctx.roster.find((x) => String(x.id) === d.id) : { name: '', notes: '', code_name: '', color: '#2fbf71' };
           const rankNames = ['(Unranked)'].concat(ctx.ranks.map((r) => r.name));
           const playerNames = ['(No one)'].concat(ctx.people.map((p) => p.display_name));
           const curRank = c.rank_id ? (ctx.ranks.find((r) => r.id === c.rank_id) || {}).name : '(Unranked)';
           const curPlayer = c.player_id ? (ctx.people.find((p) => p.id === c.player_id) || {}).display_name : '(No one)';
           openEditor({ title: editing ? 'Edit character' : 'Add a character',
-            fields: [{ k: 'name', l: 'Character name', t: 'text', req: true }, { k: 'rank', l: 'Rank (their tag)', t: 'select', o: rankNames },
+            fields: [{ k: 'name', l: 'Character name', t: 'text', req: true }, { k: 'code_name', l: 'Code name', t: 'text' }, { k: 'color', l: 'Their colour', t: 'color' }, { k: 'rank', l: 'Rank (their tag)', t: 'select', o: rankNames },
               { k: 'player', l: 'Played by', t: 'select', o: playerNames }, { k: 'notes', l: 'Notes', t: 'textarea', rows: 4 }],
-            values: { name: c.name, rank: curRank, player: curPlayer, notes: c.notes }, onSave: async (v) => {
+            values: { name: c.name, code_name: c.code_name, color: c.color, rank: curRank, player: curPlayer, notes: c.notes }, onSave: async (v) => {
               const rk = ctx.ranks.find((r) => r.name === v.rank), pl = ctx.people.find((p) => p.display_name === v.player);
-              const row = { name: v.name, notes: v.notes, rank_id: rk ? rk.id : null, player_id: pl ? pl.id : null };
+              const row = { name: v.name, code_name: v.code_name, color: v.color, notes: v.notes, rank_id: rk ? rk.id : null, player_id: pl ? pl.id : null };
               if (editing) await q(sb.from('serpent_roster').update(row).eq('id', d.id)); else await q(sb.from('serpent_roster').insert(row));
               toast('Saved ✓'); route();
             } });
@@ -1060,9 +1104,24 @@
           } });
           break;
         case 'add-whisper':
-          openEditor({ title: 'Leave a whisper', fields: [{ k: 'title', l: 'Title', t: 'text', req: true }, { k: 'body', l: 'Your message', t: 'textarea', rows: 8, req: true }], values: {}, onSave: async (v) => {
-            await q(sb.from('serpent_posts').insert({ title: v.title, body: v.body })); toast('Whisper left ✓'); route();
+          openEditor({ title: 'Leave a whisper', fields: [{ k: 'title', l: 'Title', t: 'text', req: true }, { k: 'body', l: 'Your message', t: 'textarea', rows: 8, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'serpent-images' }], values: {}, onSave: async (v) => {
+            await q(sb.from('serpent_posts').insert({ title: v.title, body: v.body, images: v.images })); toast('Whisper left ✓'); route();
           } });
+          break;
+        case 'add-notice': case 'edit-notice': {
+          const editing = d.action === 'edit-notice';
+          const n = editing ? serpCtx.notices.find((x) => String(x.id) === d.id) : { title: '', body: '', images: [] };
+          openEditor({ title: editing ? 'Edit announcement' : 'Post an announcement',
+            fields: [{ k: 'title', l: 'Headline', t: 'text', req: true }, { k: 'body', l: 'Announcement', t: 'textarea', rows: 7, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'serpent-images' }],
+            values: n, onSave: async (v) => {
+              const row = { title: v.title, body: v.body, images: v.images };
+              if (editing) await q(sb.from('serpent_announcements').update(row).eq('id', d.id)); else await q(sb.from('serpent_announcements').insert(row));
+              toast('Posted ✓'); route();
+            } });
+          break;
+        }
+        case 'del-notice':
+          if (confirm('Take this announcement down?')) { await q(sb.from('serpent_announcements').delete().eq('id', d.id)); route(); }
           break;
         case 'del-whisper':
           if (confirm('Delete this whisper?')) { await q(sb.from('serpent_posts').delete().eq('id', d.id)); route(); }
