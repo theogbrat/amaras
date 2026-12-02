@@ -334,6 +334,7 @@
     showChrome(true);
     $('#nav').innerHTML = PAGES.filter((p) => can(p.k)).map((p) =>
       '<a href="#/' + p.k + '" data-route="' + p.k + '"><span class="nav-ico" aria-hidden="true">' + p.icon + '</span><span>' + p.label + '</span></a>').join('');
+    setupOwl();
     $('#userMenu').innerHTML = `
       <details class="menu">
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
@@ -346,6 +347,55 @@
           <button class="linklike" data-action="sign-out">Sign out</button>
         </div>
       </details>`;
+  }
+
+  /* ---------- Owl Post (notifications) ---------- */
+  let owlItems = [], owlTimer = null, owlMark = null, owlOff = false;
+  const OWL_ICON = { join: '👋', house: '🎩', lesson: '📜', whisper: '🐍', notice: '📌' };
+  const ago = (iso) => {
+    const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
+    const h = Math.round(m / 60); if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+    const d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago');
+  };
+  function setupOwl() {
+    const box = $('#owl'); if (!box) return;
+    clearInterval(owlTimer); owlOff = false; owlItems = []; owlMark = null;
+    box.innerHTML = `<details class="owl"><summary><span aria-hidden="true">🦉</span><span class="owl-label">Owl Post</span><span class="owl-badge" hidden></span></summary>
+      <div class="owl-pop"><div class="owl-head"><strong>Owl Post</strong><small>Only news from pages you can see</small></div><div class="owl-list"></div></div></details>`;
+    const det = box.querySelector('details');
+    det.addEventListener('toggle', async () => {
+      if (det.open) {
+        owlMark = new Date(me.owl_seen_at || 0).getTime();
+        const now = new Date().toISOString();
+        me.owl_seen_at = now; drawOwl();
+        try { await q(sb.from('profiles').update({ owl_seen_at: now }).eq('id', me.id)); } catch (e) { /* ignore */ }
+      } else { owlMark = null; drawOwl(); }
+    });
+    box.addEventListener('click', (ev) => { if (ev.target.closest('a.owl-item')) det.open = false; });
+    loadOwl();
+    owlTimer = setInterval(loadOwl, 45000);
+  }
+  async function loadOwl() {
+    if (!me) return;
+    try {
+      const rows = await q(sb.from('owl_post').select('*').order('created_at', { ascending: false }).limit(30));
+      owlItems = rows.filter((x) => x.actor_id !== me.id);
+    } catch (e) { owlOff = true; owlItems = []; }
+    drawOwl();
+  }
+  function drawOwl() {
+    const box = $('#owl'); if (!box) return;
+    box.hidden = owlOff;
+    const seen = owlMark != null ? owlMark : new Date(me.owl_seen_at || 0).getTime();
+    const isNew = (x) => new Date(x.created_at).getTime() > seen;
+    const unread = owlItems.filter((x) => new Date(x.created_at).getTime() > new Date(me.owl_seen_at || 0).getTime()).length;
+    const badge = box.querySelector('.owl-badge');
+    if (badge) { badge.hidden = !unread; badge.textContent = unread > 9 ? '9+' : String(unread); }
+    const list = box.querySelector('.owl-list');
+    if (list) list.innerHTML = owlItems.length ? owlItems.map((x) =>
+      '<a class="owl-item' + (isNew(x) ? ' new' : '') + '" href="' + esc(x.link || '#/') + '"><span class="owl-ico" aria-hidden="true">' + (OWL_ICON[x.kind] || '🦉') + '</span><span class="owl-text">' + esc(x.message) + '<small>' + ago(x.created_at) + '</small></span></a>').join('')
+      : '<p class="owl-empty">No owls have arrived yet.</p>';
   }
 
   function setNav(route) {
@@ -374,7 +424,6 @@
     const hour = new Date().getHours();
     const hello = hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     const first = String(me.display_name || '').trim().split(/\s+/)[0] || '';
-    const fresh = ls.filter((l) => Date.now() - new Date(l.created_at).getTime() < 7 * 864e5).length;
     const houseName = me.house && me.house !== 'Unsorted' ? me.house : '';
 
     const notes = [
@@ -396,7 +445,6 @@
           <p class="eyebrow">✦ ${houseName ? esc(houseName) + ' · ' : ''}The Landing</p>
           <h1>${hello}, <span class="accent">${esc(first)}</span></h1>
           <p class="wiz-quote" id="wizQuote" aria-live="off"></p>
-          <span class="news-pill">🦉 ${fresh ? plural(fresh, 'new lesson plan') + ' this week' : 'No new lesson plans this week'}</span>
         </div>
         <div class="banner-hang" title="${esc(me.house)}">${houseBanner(me.house, 118)}<span class="banner-label">${esc(me.house)}</span></div>
       </section>
@@ -1360,7 +1408,7 @@
      Session handling
   ================================================================= */
   async function handleSession(session) {
-    if (!session) { authMode = 'signin'; envelopeSeen = false; renderAuth(); return; }
+    if (!session) { clearInterval(owlTimer); authMode = 'signin'; envelopeSeen = false; renderAuth(); return; }
     if (me && me.id === session.user.id) return;   // token refresh, nothing to do
     if (flourish) { const f = flourish; flourish = null; await f; }
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
