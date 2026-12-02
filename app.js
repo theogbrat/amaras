@@ -346,7 +346,6 @@
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
         <div class="menu-pop">
           <div class="menu-head">${esc(me.display_name)} ${housePill(me.house)} ${ownerTag(me)}</div>
-          <a href="#/member/${me.id}">My page: characters and diary</a>
           <a href="#/profile">Edit profile and picture</a>
           <a href="#/profile/password">Change password</a>
           ${me.is_owner ? '<a href="#/admin">Owner admin</a>' : ''}
@@ -1562,6 +1561,20 @@
     // Do the work outside the callback so Supabase calls inside it cannot deadlock.
     setTimeout(() => handleSession(session), 0);
   });
+
+  /* floating candles (hidden on the Serpents Hour by CSS) */
+  (function candles() {
+    const box = $('.candles'); if (!box) return;
+    let h = '';
+    for (let i = 0; i < 16; i++) {
+      const size = 0.55 + Math.random() * 1.1;                 // 0.55x to 1.65x
+      const blur = (0.3 + Math.random() * 1.3).toFixed(1);       // never razor sharp
+      h += '<div class="fc" style="left:' + (Math.random() * 96).toFixed(1) + '%;top:' + (3 + Math.random() * 68).toFixed(1) + '%;--s:' + size.toFixed(2) +
+        ';--b:' + blur + 'px;--o:' + (0.4 + Math.random() * 0.3).toFixed(2) + ';--d:' + (7 + Math.random() * 6).toFixed(1) + 's;--dl:-' + (Math.random() * 9).toFixed(1) + 's">' +
+        '<i class="flame"></i><i class="wick"></i><i class="wax2"></i></div>';
+    }
+    box.innerHTML = h;
+  })();
 
   /* sparkles */
   (function sparkle() {
