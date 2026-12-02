@@ -999,13 +999,15 @@
         ${can ? '<div class="editbar"><button class="btn tiny" data-action="edit-char" data-id="' + c.id + '">Edit</button><button class="btn tiny danger" data-action="del-char" data-id="' + c.id + '">Delete</button></div>' : ''}
       </div></article>`;
   }
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const diaryDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.getDate() + ' ' + MONTHS[d.getMonth()] + ' 1890'; };   // the story is set in 1890
   const excerpt = (t, n) => { const x = String(t || '').replace(/[#>*_`|]|\[|\]|---/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, '') + '…' : x; };
   function pinCard(d) {
     const tilt = (((Number(d.id) * 37) % 7) - 3) * 0.7;
     const pins = ['#d9467d', '#2f9e6b', '#e0a423', '#5b6bd6'][Number(d.id) % 4];
     const first = (d.images || [])[0];
     return `<a class="pin-card" href="#/diary/${d.id}" style="--tilt:${tilt}deg;--pin:${pins}"><span class="pin" aria-hidden="true"></span>
-      <p class="pin-date">${fmtDate(d.created_at)}</p><h3>${esc(d.title || 'Untitled page')}</h3>
+      <p class="pin-date">${diaryDate(d.created_at)}</p><h3>${esc(d.title || 'Untitled page')}</h3>
       ${first ? '<span class="pin-thumb"><img src="' + esc(first) + '" alt="" loading="lazy">' + ((d.images || []).length > 1 ? '<em>+' + ((d.images || []).length - 1) + '</em>' : '') + '</span>' : ''}
       <p class="pin-excerpt">${esc(excerpt(d.body, 110))}</p>
       <span class="pin-open">Open the page →</span></a>`;
@@ -1021,8 +1023,9 @@
     return { html: `
       <p class="crumbs">${can('members') ? '<a href="#/members">Members</a> › ' : ''}<a href="#/member/${e.owner_id}">${esc(who)}</a> › Diary</p>
       <article class="book">
-        <header class="book-head"><p class="book-from">From the diary of ${esc(who)}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${fmtDate(e.created_at)}</p></header>
-        <div class="book-pages"><div class="book-text body">${md(e.body)}</div></div>
+        <div class="book-pages"><div class="book-text">
+          <header class="book-head"><p class="book-from">From the diary of ${esc(who)}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${diaryDate(e.created_at)}</p></header>
+          <div class="body">${md(e.body)}</div></div></div>
         ${pics ? '<div class="polaroids book-pics">' + pics + '</div>' : ''}
         <footer class="book-foot">
           ${older ? '<a class="btn small ghost" href="#/diary/' + older.id + '">← Earlier page</a>' : '<span></span>'}

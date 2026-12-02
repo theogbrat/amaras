@@ -898,3 +898,8 @@ body.tn:not(.serpent) .book .book-text, body.tn:not(.serpent) .book .book-text *
 body.tn:not(.serpent) .book .book-head h1 { color: #6b2d5c; }
 body.tn:not(.serpent) .book .book-from, body.tn:not(.serpent) .book .book-date { color: #8a6a80; }
 body.tn:not(.serpent) .book .btn.ghost { color: #4a2f40; border-color: #b9a0b0; }
+
+/* diary header lives on the left-hand page */
+.book-text .book-head { text-align: left; margin: 0 0 22px; break-inside: avoid; break-after: avoid; }
+.book-text .book-head h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.2; }
+.book-text .book-from, .book-text .book-date { line-height: 1.2; }
