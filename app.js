@@ -904,8 +904,9 @@
               <div class="who">${avatar(p, 'sm')}<div><b>${esc(p.display_name)}</b><br><span class="muted small">@${esc(p.username)}</span> ${ownerTag(p)}</div></div>
               <label class="field mini"><span>House</span><select data-field="house">${HOUSES.map((h) => '<option' + (h === p.house ? ' selected' : '') + '>' + h + '</option>').join('')}</select></label>
               <div class="checks"><span class="lbl">Pages they can see</span>${pageChecks(p.pages || [], 'data-page')}</div>
+              <div class="row-actions"><button class="btn tiny ghost" data-action="reset-pw" data-id="${p.id}" data-name="${esc(p.display_name)}">🔑 Reset password</button></div>
             </div>`).join('')}
-          <p class="muted small">Owners see every page whatever is ticked. To delete an account or reset a forgotten password, use Supabase → Authentication → Users.</p>
+          <p class="muted small">Owners see every page whatever is ticked. To delete an account, use Supabase → Authentication → Users.</p>
         </section>
         <section class="card pad"><h2>Create an account for someone</h2>
           <p class="muted">Type a login name and password, then give both to your friend. They can change the password themselves in their profile.</p>
@@ -1152,6 +1153,16 @@
           } finally { el.disabled = false; }
           break;
         }
+        case 'reset-pw':
+          openEditor({ title: 'Reset password for ' + d.name,
+            fields: [{ k: 'pw', l: 'New password (8 or more characters)', t: 'text', req: true, help: 'Give this to them. They can change it themselves under their name, then Change password.' }],
+            values: {}, onSave: async (v) => {
+              if (String(v.pw).length < 8) throw new Error('The password needs at least 8 characters.');
+              const res = await sb.rpc('owner_set_password', { target: d.id, new_password: v.pw });
+              if (res.error) throw res.error;
+              toast('New password set for ' + d.name + ' ✓ Give it to them.');
+            } });
+          break;
         case 'make-invite': {
           const pages = Array.from(document.querySelectorAll('[data-invpage]:checked')).map((c) => c.getAttribute('data-invpage'));
           await q(sb.from('invites').insert({ code: genCode(), pages, note: $('#invNote').value.trim() }));
