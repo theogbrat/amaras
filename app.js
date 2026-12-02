@@ -577,12 +577,13 @@
   async function viewDossier(id) {
     let c;
     try { c = await q(sb.from('characters').select('*, owner:profiles!owner_id(id,display_name,avatar_url)').eq('id', id).single()); } catch (e) { return { html: '<div class="paper narrow"><h1>Dossier not found</h1><p>That character may have wandered off, or is not shared with you. <a href="#/members">Back to Members</a>.</p></div>' }; }
-    const [recs, ownerChars, diaries, bonds, prof] = await Promise.all([
+    const [recs, ownerChars, diaries, bonds, prof, spellsKnown] = await Promise.all([
       q(sb.from('char_records').select('*').eq('character_id', c.id).order('created_at')).catch(() => []),
       q(sb.from('characters').select('id').eq('owner_id', c.owner_id).order('created_at')).catch(() => []),
       q(sb.from('diary_entries').select('*').eq('owner_id', c.owner_id).order('created_at', { ascending: false })).catch(() => []),
       q(sb.from('relationships').select('*').or('a.eq.' + c.id + ',b.eq.' + c.id)).catch(() => []),
-      q(sb.from('profiles').select('*').eq('id', c.owner_id).single()).catch(() => null)
+      q(sb.from('profiles').select('*').eq('id', c.owner_id).single()).catch(() => null),
+      q(sb.from('spell_mastery').select('level,spell:spells(id,name)').eq('character_id', c.id)).catch(() => [])
     ]);
     const firstOfOwner = ownerChars.length && ownerChars[0].id === c.id;
     const myDiaries = diaries.filter((d) => d.character_id === c.id || (d.character_id == null && firstOfOwner));
@@ -606,7 +607,8 @@
     };
     add('overview', kv(OV_FIELDS.map((f) => [f[1], ov[f[0]]])) + longs(OV_LONG.map((f) => [f[1], ov[f[0]]])));
     add('magic', kv([['Wand wood', mg.wand_wood], ['Wand core', mg.wand_core], ['Wand length', mg.wand_length], ['Flexibility', mg.wand_flex], ['Patronus', mg.patronus], ['Boggart', mg.boggart], ['Favourite spell', mg.fav_spell], ['Favourite potion', mg.fav_potion]]) +
-      longs(MG_LONG.map((f) => [f[1], mg[f[0]]])));
+      longs(MG_LONG.map((f) => [f[1], mg[f[0]]])) +
+      (spellsKnown.length ? '<div class="ds-long"><h4>Spell mastery</h4><div class="g-know">' + spellsKnown.filter((k) => k.spell).sort((a, b) => MASTERY.indexOf(b.level) - MASTERY.indexOf(a.level)).map((k) => '<a class="pill mastery" href="#/grimoire/' + k.spell.id + '">' + MASTERY_ICON[k.level] + ' ' + esc(k.spell.name) + ' · ' + esc(k.level) + '</a>').join('') + '</div></div>' : ''));
     const pinned = myDiaries.find((d) => d.id === c.pinned_diary);
     const ordered = pinned ? [pinned].concat(myDiaries.filter((d) => d !== pinned)) : myDiaries;
     add('diaries', (ordered.length ? '<div class="corkboard">' + ordered.slice(0, 9).map((d) => (d === pinned ? pinCard(d).replace('class="pin-card"', 'class="pin-card is-pinned"') : pinCard(d))).join('') + '</div>' : '') +
@@ -1444,9 +1446,152 @@
   /* ---------- Spell and potion books ---------- */
   let sbKind = 'Spell', sbQ = '';
   const DIFFS = ['Beginner', 'Intermediate', 'Advanced', 'Master'];
+  /* =================================================================
+     The Grimoire: spell compendium (spells only; potions live in the Apothecary)
+  ================================================================= */
+  const GRIM_CATS = ['Charms', 'Defensive spells', 'Offensive spells', 'Transfiguration', 'Healing magic', 'Utility spells', 'Counter-spells', 'Forbidden magic', 'Ancient magic'];
+  const GRIM_ICON = { 'Charms': '✨', 'Defensive spells': '🛡️', 'Offensive spells': '⚡', 'Transfiguration': '🪄', 'Healing magic': '💚', 'Utility spells': '🔧', 'Counter-spells': '🔄', 'Forbidden magic': '☠️', 'Ancient magic': '🗿' };
+  const MASTERY = ['Learning', 'Practising', 'Proficient', 'Mastered'];
+  const MASTERY_ICON = { Learning: '🌱', Practising: '📖', Proficient: '⭐', Mastered: '👑' };
+  const gCat = (x) => (x.category || '').trim() || 'Utility spells';
+  const gf = { q: '', cat: '', subj: '', year: '', origin: '', marks: false, mine: false };
+
+  async function grimData() {
+    const [spells, marks, mine] = await Promise.all([
+      q(sb.from('spells').select('*, author:profiles!author_id(display_name)').eq('kind', 'Spell').order('name')),
+      q(sb.from('spell_bookmarks').select('spell_id')).catch(() => []),
+      q(sb.from('characters').select('id,name,house').eq('owner_id', me.id).order('created_at')).catch(() => [])
+    ]);
+    let mastery = [];
+    if (mine.length) { try { mastery = await q(sb.from('spell_mastery').select('character_id,spell_id,level').in('character_id', mine.map((c) => c.id))); } catch (e) { mastery = []; } }
+    return { spells, marked: new Set(marks.map((m) => m.spell_id)), mine, mastery };
+  }
+  const bestMastery = (mastery, spellId) => mastery.filter((m) => m.spell_id === spellId).map((m) => MASTERY.indexOf(m.level)).reduce((a, b) => Math.max(a, b), -1);
+
+  async function viewGrimoire() {
+    const { spells, marked, mine, mastery } = await grimData();
+    const extra = spells.map(gCat).filter((v, i, a) => GRIM_CATS.indexOf(v) < 0 && a.indexOf(v) === i).sort();
+    const cats = GRIM_CATS.concat(extra);
+    const match = (x) => {
+      const t = gf.q.trim().toLowerCase();
+      if (gf.cat && gCat(x) !== gf.cat) return false;
+      if (gf.subj && x.subject !== gf.subj) return false;
+      if (gf.year && x.year_required != null && x.year_required > Number(gf.year)) return false;
+      if (gf.origin && x.origin !== gf.origin) return false;
+      if (gf.marks && !marked.has(x.id)) return false;
+      if (gf.mine && bestMastery(mastery, x.id) < 0) return false;
+      return !t || [x.name, x.incantation, x.pronunciation, x.effect, x.description, x.subject, gCat(x)].join(' ').toLowerCase().indexOf(t) >= 0;
+    };
+    const draw = () => {
+      const list = spells.filter(match);
+      if (!list.length) return '<p class="empty">' + (spells.length ? 'No spells match. Clear a filter or search.' : 'The Grimoire is empty. Write the first spell!') + '</p>';
+      return cats.filter((c) => list.some((x) => gCat(x) === c)).map((c) => `
+        <section><h2 class="section-title">${GRIM_ICON[c] || '✨'} ${esc(c)} <small class="muted">${plural(list.filter((x) => gCat(x) === c).length, 'spell')}</small></h2>
+          <div class="g-grid">${list.filter((x) => gCat(x) === c).map((x) => { const bm = bestMastery(mastery, x.id); return `
+            <div class="gcard-wrap"><a class="gcard" href="#/grimoire/${x.id}">
+              <span class="g-name">${esc(x.name)}</span>
+              ${x.incantation ? '<span class="g-words">' + esc(x.incantation) + (x.pronunciation ? ' <small>(' + esc(x.pronunciation) + ')</small>' : '') + '</span>' : ''}
+              ${x.effect ? '<span class="g-effect">' + esc(x.effect) + '</span>' : ''}
+              <span class="g-tags">${x.year_required ? '<span class="pill">Year ' + x.year_required + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}${x.origin === 'Custom' ? '<span class="pill custom">✦ Custom</span>' : ''}${bm >= 0 ? '<span class="pill mastery">' + MASTERY_ICON[MASTERY[bm]] + ' ' + MASTERY[bm] + '</span>' : ''}</span>
+            </a><button type="button" class="bm-btn${marked.has(x.id) ? ' on' : ''}" data-action="spell-bookmark" data-id="${x.id}" aria-label="${marked.has(x.id) ? 'Remove bookmark' : 'Bookmark this spell'}" title="Bookmark">${marked.has(x.id) ? '🔖' : '🏷️'}</button></div>`; }).join('')}</div></section>`).join('');
+    };
+    const chip = (attrs, on, label) => '<button type="button" class="chip-f' + (on ? ' on' : '') + '" ' + attrs + '>' + label + '</button>';
+    return { html: `
+      <section class="hub hub-grim"><div class="hub-art" aria-hidden="true"><span>📖</span><span>✨</span><span>🪄</span><span>🔮</span></div>
+        <p class="eyebrow">✦ Hogwarts · 1890</p><h1>The Grimoire</h1>
+        <p class="hub-sub">Every spell of the castle, with the words, the wand work and the year you may learn it. Spells here can be canon or entirely our own.</p>
+        <p><button class="btn" data-action="add-gspell">＋ Write a spell</button></p></section>
+      <div class="filter-panel" id="gFilters">
+        <input id="gSearch" class="search-box" type="search" placeholder="🔍 Search spells, words or effects…" aria-label="Search the Grimoire" value="${esc(gf.q)}">
+        <div class="chip-row">${chip('data-g="cat" data-val=""', !gf.cat, 'All types')}${cats.map((c) => chip('data-g="cat" data-val="' + esc(c) + '"', gf.cat === c, (GRIM_ICON[c] || '✨') + ' ' + esc(c))).join('')}</div>
+        <div class="g-selects">
+          <label class="teacher-pick"><span>Subject</span><select id="gSubj"><option value="">Any</option>${SUBJECTS.map((s) => '<option' + (gf.subj === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('')}</select></label>
+          <label class="teacher-pick"><span>Learnable by</span><select id="gYear"><option value="">Any year</option>${YEARS.map((y) => '<option value="' + y + '"' + (gf.year === String(y) ? ' selected' : '') + '>Year ' + y + '</option>').join('')}</select></label>
+          ${chip('data-g="origin" data-val=""', !gf.origin, 'Canon + custom')}${chip('data-g="origin" data-val="Canon"', gf.origin === 'Canon', 'Canon')}${chip('data-g="origin" data-val="Custom"', gf.origin === 'Custom', '✦ Custom')}
+          ${chip('data-g="marks"', gf.marks, '🔖 Bookmarked' + (marked.size ? ' (' + marked.size + ')' : ''))}${mine.length ? chip('data-g="mine"', gf.mine, '👑 My spell list') : ''}
+        </div></div>
+      <div id="gList">${draw()}</div>`,
+      ctx: { spells },
+      after() {
+        const redraw = () => { $('#gList').innerHTML = draw(); };
+        $('#gSearch').addEventListener('input', (e) => { gf.q = e.target.value; redraw(); });
+        $('#gSubj').addEventListener('change', (e) => { gf.subj = e.target.value; redraw(); });
+        $('#gYear').addEventListener('change', (e) => { gf.year = e.target.value; redraw(); });
+        $('#gFilters').addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-g]'); if (!b) return;
+          const k = b.getAttribute('data-g');
+          if (k === 'marks' || k === 'mine') { gf[k] = !gf[k]; b.classList.toggle('on', gf[k]); }
+          else { gf[k] = b.getAttribute('data-val'); document.querySelectorAll('#gFilters [data-g="' + k + '"]').forEach((x) => x.classList.toggle('on', x === b)); }
+          redraw();
+        });
+      } };
+  }
+
+  async function viewSpell(id) {
+    let x;
+    try { x = await q(sb.from('spells').select('*, author:profiles!author_id(display_name)').eq('id', id).single()); } catch (e) { return { html: '<div class="paper narrow"><h1>Spell not found</h1><p><a href="#/grimoire">Back to the Grimoire</a></p></div>' }; }
+    const [bm, mine] = await Promise.all([
+      q(sb.from('spell_bookmarks').select('spell_id').eq('spell_id', x.id)).catch(() => []),
+      q(sb.from('characters').select('id,name,house').eq('owner_id', me.id).order('created_at')).catch(() => [])
+    ]);
+    let mastery = [];
+    if (mine.length) { try { mastery = await q(sb.from('spell_mastery').select('character_id,level').eq('spell_id', x.id)); } catch (e) { mastery = []; } }
+    const isMarked = bm.length > 0, canEdit = x.author_id === me.id || x.shared || me.is_owner, canDel = x.author_id === me.id || me.is_owner;
+    const sec = (t, v, ico) => v ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
+    const facts = [['Classification', gCat(x)], ['Required year', x.year_required ? 'Year ' + x.year_required : 'Any year'], ['Associated subject', x.subject], ['Difficulty', x.difficulty], ['Origin', x.origin === 'Custom' ? 'Custom to our roleplay' : 'Canon']].filter((r) => r[1]);
+    return { html: `
+      <p class="crumbs"><a href="#/grimoire">The Grimoire</a> › ${esc(gCat(x))}</p>
+      <article class="paper spell-page">
+        <p class="kicker">${GRIM_ICON[gCat(x)] || '✨'} ${esc(gCat(x))}${x.origin === 'Custom' ? ' · <span class="pill custom">✦ Custom spell</span>' : ''}</p>
+        <h1>${esc(x.name)}</h1>
+        ${x.incantation ? '<p class="spell-words">' + esc(x.incantation) + '</p>' : ''}${x.pronunciation ? '<p class="muted spell-pron">Pronounced: ' + esc(x.pronunciation) + '</p>' : ''}
+        <dl class="ds-facts">${facts.map((r) => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('')}</dl>
+        ${sec('Description', x.description, '📜')}${sec('Magical effect', x.effect, '✨')}${sec('How it is cast', x.body, '🪄')}${sec('Limitations', x.limitations, '⚠️')}${sec('Historical background', x.history, '🏛️')}${sec('Additional notes', x.notes, '📝')}
+        ${mine.length ? '<section class="les-sec" id="masteryBox"><h2>👑 My characters’ mastery</h2>' + mine.map((c) => { const m = mastery.find((r) => r.character_id === c.id); return '<label class="mastery-row"><span>' + esc(c.name) + '</span><select data-char="' + c.id + '"><option value="">Not learned</option>' + MASTERY.map((l) => '<option' + (m && m.level === l ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>'; }).join('') + '<p class="muted small">Shown in the Magical identity section of the dossier, following that section’s privacy.</p></section>' : ''}
+        <p class="muted small">Written by ${esc(x.author ? x.author.display_name : 'someone')}, ${fmtDate(x.created_at)}</p>
+        <div class="lesson-actions">
+          <button class="btn ${isMarked ? 'on' : 'ghost'}" data-action="spell-bookmark" data-id="${x.id}">${isMarked ? '🔖 Bookmarked' : '🏷️ Bookmark'}</button>
+          ${canEdit ? '<button class="btn ghost" data-action="edit-gspell" data-id="' + x.id + '">Edit</button>' : ''}
+          <button class="btn ghost" onclick="window.print()">🖨 Print</button>
+          ${canDel ? '<button class="btn danger" data-action="del-gspell" data-id="' + x.id + '">Delete</button>' : ''}
+        </div>
+      </article>
+      <p><a href="#/grimoire">← Back to the Grimoire</a></p>`,
+      ctx: { spells: [x] },
+      after() {
+        const box = $('#masteryBox'); if (!box) return;
+        box.addEventListener('change', async (ev) => {
+          const sel = ev.target.closest('select[data-char]'); if (!sel) return;
+          const cid = Number(sel.getAttribute('data-char'));
+          try {
+            if (!sel.value) await q(sb.from('spell_mastery').delete().eq('character_id', cid).eq('spell_id', x.id));
+            else await q(sb.from('spell_mastery').upsert({ character_id: cid, spell_id: x.id, level: sel.value, updated_at: new Date().toISOString() }, { onConflict: 'character_id,spell_id' }));
+            toast('Saved ✓');
+          } catch (err) { toast(errMsg(err)); }
+        });
+      } };
+  }
+  const GRIM_FIELDS = (cats) => [
+    { k: 'name', l: 'Spell name', t: 'text', req: true },
+    { k: 'incantation', l: 'Incantation (the words)', t: 'text' },
+    { k: 'pronunciation', l: 'Pronunciation', t: 'text' },
+    { k: 'category', l: 'Classification', t: 'select', o: cats },
+    { k: 'yearText', l: 'Required academic year', t: 'select', o: ['Any year'].concat(YEARS.map((y) => 'Year ' + y)) },
+    { k: 'subject', l: 'Associated subject', t: 'select', o: ['(none)'].concat(SUBJECTS) },
+    { k: 'difficulty', l: 'Difficulty', t: 'select', o: DIFFS },
+    { k: 'origin', l: 'Canon or custom', t: 'select', o: ['Canon', 'Custom'] },
+    { k: 'description', l: 'Description', t: 'textarea', rows: 3 },
+    { k: 'effect', l: 'Magical effect', t: 'textarea', rows: 2 },
+    { k: 'body', l: 'How to cast it (wand movement, stance)', t: 'textarea', rows: 3 },
+    { k: 'limitations', l: 'Limitations', t: 'textarea', rows: 2 },
+    { k: 'history', l: 'Historical background', t: 'textarea', rows: 3 },
+    { k: 'notes', l: 'Additional notes', t: 'textarea', rows: 2 },
+    { k: 'sharedText', l: 'Who can improve this page', t: 'select', o: ['Anyone', 'Only me'] }
+  ];
+
   const SPELL_FIELDS = (kind) => [
     { k: 'name', l: kind === 'Potion' ? 'Potion name' : 'Spell name', t: 'text', req: true },
-    { k: 'kind', l: 'Book', t: 'select', o: ['Spell', 'Potion'] },
+    { k: 'kind', l: 'Book', t: 'select', o: ['Potion'] },
     { k: 'incantation', l: kind === 'Potion' ? 'Brewing time' : 'Incantation (the words)', t: 'text' },
     { k: 'category', l: kind === 'Potion' ? 'Type (healing, draught, poison…)' : 'Type (charm, jinx, hex, curse…)', t: 'text' },
     { k: 'difficulty', l: 'Difficulty', t: 'select', o: DIFFS },
@@ -1459,7 +1604,7 @@
     const all = await q(sb.from('spells').select('*, author:profiles!author_id(display_name)').order('name'));
     const draw = () => {
       const t = sbQ.trim().toLowerCase();
-      const list = all.filter((x) => x.kind === sbKind && (!t || (x.name + ' ' + x.incantation + ' ' + x.category + ' ' + x.effect + ' ' + x.body + ' ' + x.ingredients).toLowerCase().indexOf(t) >= 0));
+      const list = all.filter((x) => x.kind === 'Potion' && (!t || (x.name + ' ' + x.incantation + ' ' + x.category + ' ' + x.effect + ' ' + x.body + ' ' + x.ingredients).toLowerCase().indexOf(t) >= 0));
       if (!list.length) return '<p class="empty">' + (t ? 'Nothing matches.' : 'No ' + sbKind.toLowerCase() + 's written up yet.') + '</p>';
       return '<div class="sb-grid">' + list.map((x) => `
         <details class="sb-page"><summary><span class="sb-name">${esc(x.name)}</span>
@@ -1471,9 +1616,9 @@
             ${(x.author_id === me.id || x.shared || me.is_owner) ? '<button class="btn tiny" data-action="edit-spell" data-id="' + x.id + '">Edit</button> ' : ''}${(x.author_id === me.id || me.is_owner) ? '<button class="btn tiny danger" data-action="del-spell" data-id="' + x.id + '">Delete</button>' : ''}</div></details>`).join('') + '</div>';
     };
     return { html: `
-      <header class="page-head row"><div><h1>${sbKind === 'Potion' ? '🧪 The Apothecary' : '📖 The Grimoire'}</h1><p class="muted">${sbKind === 'Potion' ? 'Potions and brews, written up by the people who know them.' : 'Spells and charms, written up by the people who know them.'}</p></div>
+      <header class="page-head row"><div><h1>🧪 The Apothecary</h1><p class="muted">Potions and brews, written up by the people who know them.</p></div>
         <button class="btn pinkgrad" data-action="add-spell">＋ Write a page</button></header>
-      <div class="sb-tabs"><button type="button" class="sb-tab${sbKind === 'Spell' ? ' on' : ''}" data-action="sb-tab" data-kind="Spell">✨ Book of Spells</button><button type="button" class="sb-tab${sbKind === 'Potion' ? ' on' : ''}" data-action="sb-tab" data-kind="Potion">🧪 Book of Potions</button></div>
+      
       <div class="filter-panel"><input id="sbSearch" class="search-box" type="search" placeholder="🔍 Search the book…" aria-label="Search the book" value="${esc(sbQ)}"></div>
       <div id="sbList">${draw()}</div>`,
       ctx: { spells: all },
@@ -1935,14 +2080,14 @@
       else if (r === 'admin') view = await viewAdmin();
       else if (r === 'character') view = await viewCharacter(parts);
       else if (r === 'faculty') view = (can('lessons') || can('library')) ? await viewFaculty() : { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this wing for your login.</p></div>' };
-      else if (r === 'grimoire' || r === 'apothecary') { if (can('spellbook')) { sbKind = r === 'grimoire' ? 'Spell' : 'Potion'; view = await viewSpells(); } else view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login.</p></div>' }; }
+      else if (r === 'grimoire' || r === 'apothecary') { if (can('spellbook')) { if (r === 'grimoire') view = parts[1] ? await viewSpell(parts[1]) : await viewGrimoire(); else { sbKind = 'Potion'; view = await viewSpells(); } } else view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login.</p></div>' }; }
       else if (!PAGES.some((p) => p.k === r)) view = { html: '<div class="paper narrow"><h1>Page not found</h1><p>That page seems to have wandered off. <a href="#/">Back home</a>.</p></div>' };
       else if (!can(r)) view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login. Ask them if you think that is a mistake.</p></div>' };
       else if (r === 'common') view = await viewCommon();
       else if (r === 'commonroom') view = await viewCommonRoom();
       else if (r === 'map') view = await viewMap();
       else if (r === 'relations') view = await viewBonds();
-      else if (r === 'spellbook') { sbKind = 'Spell'; view = await viewSpells(); }
+      else if (r === 'spellbook') view = await viewGrimoire();
       else if (r === 'diaries') view = await viewDiaries();
       else if (r === 'register') view = await viewRegister();
       else if (r === 'quests') view = await viewQuests();
@@ -2169,6 +2314,28 @@
             } });
           break;
         }
+        case 'spell-bookmark': {
+          const on = el.classList.contains('on') || /🔖/.test(el.textContent);
+          if (on) await q(sb.from('spell_bookmarks').delete().eq('spell_id', d.id).eq('user_id', me.id));
+          else await q(sb.from('spell_bookmarks').insert({ spell_id: Number(d.id) }));
+          keepY = window.scrollY; route(); break;
+        }
+        case 'add-gspell': case 'edit-gspell': {
+          const editing = d.action === 'edit-gspell';
+          const x = editing ? serpCtx.spells.find((y) => String(y.id) === d.id) : { difficulty: 'Beginner', origin: 'Canon', shared: true, category: GRIM_CATS[0] };
+          const cats = GRIM_CATS.concat(editing && x.category && GRIM_CATS.indexOf(x.category) < 0 ? [x.category] : []);
+          openEditor({ title: editing ? 'Edit spell' : 'Write a spell', fields: GRIM_FIELDS(cats),
+            values: Object.assign({}, x, { yearText: x.year_required ? 'Year ' + x.year_required : 'Any year', subject: x.subject || '(none)', sharedText: x.shared === false ? 'Only me' : 'Anyone' }), onSave: async (v) => {
+              const row = { kind: 'Spell', name: String(v.name).trim(), incantation: v.incantation || '', pronunciation: v.pronunciation || '', category: v.category, year_required: /^Year (\d)$/.test(v.yearText) ? Number(v.yearText.slice(5)) : null,
+                subject: v.subject === '(none)' ? '' : v.subject, difficulty: v.difficulty, origin: v.origin === 'Custom' ? 'Custom' : 'Canon', description: v.description || '', effect: v.effect || '', body: v.body || '', limitations: v.limitations || '', history: v.history || '', notes: v.notes || '', shared: v.sharedText !== 'Only me' };
+              if (editing) await q(sb.from('spells').update(row).eq('id', d.id)); else await q(sb.from('spells').insert(row));
+              toast('Saved ✓'); keepY = window.scrollY; route();
+            } });
+          break;
+        }
+        case 'del-gspell':
+          if (confirm('Tear this spell out of the Grimoire?')) { await q(sb.from('spells').delete().eq('id', d.id)); toast('Spell removed'); location.hash = '#/grimoire'; }
+          break;
         case 'del-spell':
           if (confirm('Tear this page out?')) { await q(sb.from('spells').delete().eq('id', d.id)); route(); }
           break;

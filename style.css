@@ -1273,3 +1273,29 @@ body.tn:not(.serpent) .owl-head strong { color: var(--ink); }
   body.has-side #app { padding-top: 78px; }
   .ng-head > a { padding-right: 56px !important; font-size: 1.05rem; }
 }
+
+/* ---- The Grimoire ---- */
+.hub-grim .hub-art span { opacity: .9 }
+.g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin: 10px 0 22px }
+.gcard-wrap { position: relative }
+.gcard { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 16px 16px 14px; border-radius: 6px 14px 6px 14px; background: color-mix(in srgb, var(--paper, #fff8ea) 92%, #c9a24b); border: 1px solid color-mix(in srgb, #8a6a2f 35%, transparent); box-shadow: 0 2px 0 rgba(90, 60, 20, .12), 0 8px 18px -10px rgba(60, 30, 10, .35); text-decoration: none; color: inherit; transition: transform .18s, box-shadow .18s }
+.gcard:hover, .gcard:focus-visible { transform: translateY(-3px) rotate(-.4deg); box-shadow: 0 2px 0 rgba(90, 60, 20, .12), 0 14px 24px -10px rgba(60, 30, 10, .45) }
+.g-name { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.25rem; font-weight: 700; padding-right: 28px; line-height: 1.15 }
+.g-words { font-style: italic; color: #7a4a1d }
+.g-words small { opacity: .75 }
+.g-effect { font-size: .92rem; opacity: .85; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.g-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 6px }
+.pill.custom { background: #efe0ff; color: #5a2b8a }
+.pill.mastery { background: #e3f3df; color: #28572b }
+.gcard-wrap .bm-btn { position: absolute; top: 8px; right: 8px }
+.bm-btn.on { background: #fff1c2 }
+.g-selects { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 10px }
+.spell-words { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.7rem; font-style: italic; color: #7a4a1d; margin: 4px 0 }
+.spell-pron { margin-top: 0 }
+.mastery-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px dashed color-mix(in srgb, currentColor 20%, transparent) }
+.g-know { display: flex; flex-wrap: wrap; gap: 6px }
+.g-know .pill { text-decoration: none }
+.btn.on { background: #fff1c2; color: #5b3d00 }
+body.night .gcard { background: color-mix(in srgb, var(--card, #2a2230) 90%, #c9a24b) }
+body.night .g-words, body.night .spell-words { color: #e6c07a }
+@media (max-width: 520px) { .g-grid { grid-template-columns: 1fr } }
