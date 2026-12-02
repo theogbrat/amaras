@@ -261,7 +261,7 @@ body.night a, body.night .linkbtn { color: #ffc2dc; }
 :root {
   --gold-deep: #e6b445; --blush: #ffd9e8; --rose: #f79ac4; --plum: #9a5a7c;
   --glow: 0 10px 30px rgba(217, 103, 155, .18);
-  --bunting: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='30'%3E%3Cpolygon points='2,0 28,0 15,26' fill='%23f79ac4'/%3E%3Cpolygon points='32,0 58,0 45,26' fill='%23fff7fb'/%3E%3Cpolygon points='62,0 88,0 75,26' fill='%23f6d58a'/%3E%3Cpolygon points='92,0 118,0 105,26' fill='%23cdb8ff'/%3E%3C/svg%3E");
+  --bunting: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='34'%3E%3Crect x='0' y='0' width='240' height='2' fill='%236b4a3a'/%3E%3Cpolygon points='4,2 56,2 56,33 30,25 4,33' fill='%23740001'/%3E%3Cpolygon points='4,10 56,10 56,15 4,15' fill='%23d3a625'/%3E%3Cpolygon points='4,2 56,2 56,4 4,4' fill='rgba(0,0,0,.18)'/%3E%3Cpolygon points='64,2 116,2 116,33 90,25 64,33' fill='%23ecb939'/%3E%3Cpolygon points='64,10 116,10 116,15 64,15' fill='%23372e29'/%3E%3Cpolygon points='64,2 116,2 116,4 64,4' fill='rgba(0,0,0,.18)'/%3E%3Cpolygon points='124,2 176,2 176,33 150,25 124,33' fill='%230e1a40'/%3E%3Cpolygon points='124,10 176,10 176,15 124,15' fill='%23946b2d'/%3E%3Cpolygon points='124,2 176,2 176,4 124,4' fill='rgba(0,0,0,.18)'/%3E%3Cpolygon points='184,2 236,2 236,33 210,25 184,33' fill='%231a472a'/%3E%3Cpolygon points='184,10 236,10 236,15 184,15' fill='%23b8b8b8'/%3E%3Cpolygon points='184,2 236,2 236,4 184,4' fill='rgba(0,0,0,.18)'/%3E%3C/svg%3E");
 }
 body:not(.night) {
   background:
@@ -666,3 +666,9 @@ dialog input[type=color] { width: 64px; height: 38px; padding: 2px; border-radiu
 .wiz-quote { font-family: 'Caveat', cursive; font-size: 1.55rem; line-height: 1.25; color: var(--plum); margin: 4px 0 14px; max-width: 560px; min-height: 2.5em; opacity: 0; transition: opacity .5s; }
 .wiz-quote.in { opacity: 1; }
 .wiz-quote::before { content: '✦ '; color: var(--pink-deep); }
+
+/* House pennants across the top of every page (desktop sidebar layout) */
+@media (min-width: 900px) {
+  body.has-side::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: 24px; background: var(--bunting) repeat-x; background-size: auto 24px; z-index: 60; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(120, 40, 70, .2)); }
+  body.has-side .top { top: 24px; height: calc(100vh - 24px); }
+}

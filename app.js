@@ -6,6 +6,46 @@
   ================================================================= */
   const CFG = window.NOTEBOOK_CONFIG || {};
   const $ = (s, r) => (r || document).querySelector(s);
+
+  /* Paper sounds, made in the browser (no audio files needed) */
+  const Sound = (() => {
+    let ctx = null, lastFlip = 0;
+    const isOn = () => { try { return localStorage.getItem('sound') !== 'off'; } catch (e) { return true; } };
+    function ac() {
+      try {
+        if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function rustle(c, t, dur, gain, freq) {
+      const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.5);
+      const src = c.createBufferSource(); src.buffer = buf;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 0.7;
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(bp); bp.connect(hp); hp.connect(g); g.connect(c.destination); src.start(t);
+    }
+    return {
+      isOn,
+      setOn(v) { try { localStorage.setItem('sound', v ? 'on' : 'off'); } catch (e) { /* ignore */ } },
+      shuffle() {
+        if (!isOn()) return; const c = ac(); if (!c) return; const t = c.currentTime + 0.02;
+        for (let i = 0; i < 11; i++) rustle(c, t + i * 0.12 + Math.random() * 0.05, 0.08 + Math.random() * 0.1, 0.10 + Math.random() * 0.1, 2200 + Math.random() * 3800);
+      },
+      flip() {
+        const now = Date.now(); if (now - lastFlip < 180 || !isOn()) return; lastFlip = now;
+        const c = ac(); if (!c) return; const t = c.currentTime + 0.01;
+        rustle(c, t, 0.12, 0.09, 3000 + Math.random() * 2000); rustle(c, t + 0.07, 0.09, 0.06, 4500 + Math.random() * 1500);
+      }
+    };
+  })();
+  document.addEventListener('mouseover', (ev) => {
+    const el = ev.target.closest && ev.target.closest('.spine, .ribbon-row');
+    if (el && !(ev.relatedTarget && el.contains(ev.relatedTarget))) Sound.flip();
+  });
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -237,6 +277,7 @@
     const calm = !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (envelopeSeen || calm) { wrap.classList.add('opened'); return; }
     $('#openSeal').addEventListener('click', () => {
+      Sound.shuffle();
       envelopeSeen = true;
       wrap.classList.add('opening');
       setTimeout(() => { const u = $('#au_user'); if (u && document.body.contains(u)) u.focus(); }, 1950);
@@ -301,6 +342,7 @@
           <a href="#/profile">Edit profile and picture</a>
           <a href="#/profile/password">Change password</a>
           ${me.is_owner ? '<a href="#/admin">Owner admin</a>' : ''}
+          <button class="linklike" data-action="toggle-sound">${Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off'}</button>
           <button class="linklike" data-action="sign-out">Sign out</button>
         </div>
       </details>`;
@@ -1091,6 +1133,12 @@
     const d = el.dataset;
     try {
       switch (d.action) {
+        case 'toggle-sound': {
+          Sound.setOn(!Sound.isOn());
+          el.textContent = Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off';
+          if (Sound.isOn()) Sound.flip();
+          break;
+        }
         case 'auth-mode': authMode = d.mode; renderAuth(); break;
         case 'sign-out': await sb.auth.signOut(); break;
 
