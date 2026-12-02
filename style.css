@@ -1139,3 +1139,5 @@ body.w-mist::before { content: ''; position: fixed; inset: 0; pointer-events: no
 body.reading { overflow: hidden; }
 .book.fs { box-shadow: none; border: 0; }
 .book.fs .book-pages, .book.fs .book-text { background-image: none; }
+.pin-by { color: #7a2a45; }
+.chips + .corkboard { margin-top: 16px; }

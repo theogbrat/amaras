@@ -93,6 +93,7 @@
     { k: 'library', label: 'Library', icon: '📚', blurb: 'Reference notes and house rules.' },
     { k: 'spellbook', label: 'Spell & Potion Books', icon: '📖', blurb: 'Every spell and potion, written up.' },
     { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' },
+    { k: 'diaries', label: 'Diary Board', icon: '📌', blurb: 'Everyone\'s diary pages on one board.' },
     { k: 'commonroom', label: 'Common Room', icon: '🕯️', blurb: 'Your own house, just for you.' },
     { k: 'relations', label: 'Bonds', icon: '🕸️', blurb: 'Who is bound to whom.' },
     { k: 'map', label: "Marauder's Map", icon: '🗺️', blurb: 'See who is where.' },
@@ -443,6 +444,7 @@
       can('lessons') && { href: '#/lessons', ico: '📖', title: 'Lessons', text: 'Every plan, ready to teach. Star the ones you love.', count: plural(ls.length, 'plan') },
       can('library') && { href: '#/library', ico: '📚', title: 'Library', text: 'Rules, maps, recipes and traditions, all in one place.', count: plural(lib.length, 'page') },
       can('members') && { href: '#/members', ico: '🎩', title: 'Members', text: 'See who plays here and which house they belong to.', count: plural(ms.length, 'member') },
+      can('diaries') && { href: '#/diaries', ico: '📌', title: 'Diary Board', text: 'Every diary page, pinned side by side.', count: 'Read & heart' },
       can('spellbook') && { href: '#/spellbook', ico: '📖', title: 'Spell & Potion Books', text: 'Incantations, brews and how to get them right.', count: 'Open the books' },
       can('commonroom') && { href: '#/commonroom', ico: '🕯️', title: 'Common Room', text: 'The fire is lit. Your house is waiting.', count: 'House only' },
       can('relations') && { href: '#/relations', ico: '🕸️', title: 'Bonds', text: 'Friends, rivals and family, all drawn out.', count: 'The web' },
@@ -1015,7 +1017,7 @@
     potions: { x: 18, y: 70, name: 'Spell & Potion Rooms' }, entrance: { x: 50, y: 86, name: 'Entrance Hall' }, 'common-room': { x: 83, y: 70, name: 'Common Rooms' },
     'map-room': { x: 52, y: 52, name: 'The Hidden Passage' }, owlery: { x: 52, y: 69, name: 'The Owlery' }, tower: { x: 27, y: 42, name: 'Astronomy Tower' }, dungeons: { x: 8, y: 50, name: 'The Dungeons' }
   };
-  const placeOf = (r) => ({ common: 'great-hall', lessons: 'classrooms', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
+  const placeOf = (r) => ({ common: 'great-hall', lessons: 'classrooms', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', diaries: 'owlery', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
   let pingTimer = null, curPlace = '';
   async function ping(place) {
     if (place) curPlace = place;
@@ -1247,10 +1249,29 @@
     const pins = ['#d9467d', '#2f9e6b', '#e0a423', '#5b6bd6'][Number(d.id) % 4];
     const first = (d.images || [])[0];
     return `<a class="pin-card" href="#/diary/${d.id}" style="--tilt:${tilt}deg;--pin:${pins}"><span class="pin" aria-hidden="true"></span>
-      <p class="pin-date">${diaryDate(d.created_at)}</p><h3>${esc(d.title || 'Untitled page')}</h3>
+      <p class="pin-date">${diaryDate(d.created_at)}${d.owner ? ' · <b class="pin-by">' + esc(d.owner.display_name) + '</b>' : ''}</p><h3>${esc(d.title || 'Untitled page')}</h3>
       ${first ? '<span class="pin-thumb"><img src="' + esc(first) + '" alt="" loading="lazy">' + ((d.images || []).length > 1 ? '<em>+' + ((d.images || []).length - 1) + '</em>' : '') + '</span>' : ''}
       <p class="pin-excerpt">${esc(excerpt(d.body, 110))}</p>
       <span class="pin-open">Open the page →${d.hearts ? ' <span class="pin-heart">♥ ' + d.hearts + '</span>' : ''}</span></a>`;
+  }
+  let diaryWho = '';
+  async function viewDiaries() {
+    const es = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,house,avatar_url)').order('created_at', { ascending: false }).limit(150));
+    try {
+      if (es.length) {
+        const hs = await q(sb.from('diary_hearts').select('entry_id').in('entry_id', es.map((x) => x.id)));
+        es.forEach((x) => { x.hearts = hs.filter((h) => h.entry_id === x.id).length; });
+      }
+    } catch (e) { /* hearts not set up yet */ }
+    const people = []; es.forEach((e) => { if (e.owner && !people.some((p) => p.id === e.owner.id)) people.push(e.owner); });
+    people.sort((a, b) => a.display_name.localeCompare(b.display_name));
+    if (diaryWho && !people.some((p) => p.id === diaryWho)) diaryWho = '';
+    const list = diaryWho ? es.filter((e) => e.owner_id === diaryWho) : es;
+    return { html: `
+      <header class="page-head"><h1>📌 The Diary Board</h1><p class="muted">Every diary page from everyone, newest first. Open one to read it, heart it, or read it full screen.</p></header>
+      <div class="chips"><button class="chip-f${diaryWho ? '' : ' on'}" data-action="diary-person" data-id="">Everyone (${es.length})</button>
+        ${people.map((p) => '<button class="chip-f' + (diaryWho === p.id ? ' on' : '') + '" data-action="diary-person" data-id="' + p.id + '">' + esc(p.display_name) + '</button>').join('')}</div>
+      <div class="corkboard">${list.length ? list.map((d) => pinCard(d)).join('') : '<p class="cork-empty">No diary pages yet. Write one on your own page.</p>'}</div>` };
   }
   async function viewDiary(id) {
     const e = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,avatar_url,house)').eq('id', id).single());
@@ -1265,7 +1286,7 @@
     const pics = (e.images || []).map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
     const who = e.owner ? e.owner.display_name : 'someone';
     return { html: `
-      <p class="crumbs">${can('members') ? '<a href="#/members">Members</a> › ' : ''}<a href="#/member/${e.owner_id}">${esc(who)}</a> › Diary</p>
+      <p class="crumbs">${can('diaries') ? '<a href="#/diaries">Diary Board</a> › ' : can('members') ? '<a href="#/members">Members</a> › ' : ''}${can('members') || e.owner_id === me.id ? '<a href="#/member/' + e.owner_id + '">' + esc(who) + '</a>' : esc(who)} › Diary</p>
       <div class="read-tools">
         ${hearts ? '<button class="btn small heart-btn' + (hearted ? ' on' : '') + '" data-action="heart-diary" data-id="' + e.id + '" title="' + esc(heartNames || 'Be the first to heart this') + '" aria-pressed="' + hearted + '"><span class="h-ico">' + (hearted ? '♥' : '♡') + '</span> <span class="h-n">' + hearts.length + '</span></button>' : ''}
         <button class="btn small ghost" data-action="diary-fs">⛶ Full screen</button>
@@ -1278,7 +1299,7 @@
         ${pics ? '<div class="polaroids book-pics">' + pics + '</div>' : ''}
         <footer class="book-foot">
           ${older ? '<a class="btn small ghost" href="#/diary/' + older.id + '">← Earlier page</a>' : '<span></span>'}
-          <a class="btn small ghost" href="#/member/${e.owner_id}">Back to the board</a>
+          <a class="btn small ghost" href="${can('diaries') ? '#/diaries' : '#/member/' + e.owner_id}">Back to the board</a>
           ${newer ? '<a class="btn small ghost" href="#/diary/' + newer.id + '">Later page →</a>' : '<span></span>'}
         </footer>
       </article>
@@ -1561,7 +1582,7 @@
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const r = parts[0] || firstPage();
-    setNav(r === 'profile' || r === 'admin' ? '' : (r === 'member' || r === 'diary') ? 'members' : r);
+    setNav(r === 'profile' || r === 'admin' ? '' : (r === 'member') ? 'members' : (r === 'diary') ? (can('diaries') ? 'diaries' : 'members') : r);
     document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
     document.body.classList.remove('w-rain', 'w-thunder', 'w-mist'); { const wb = document.querySelector('.weather'); if (wb) wb.innerHTML = ''; }
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
@@ -1578,6 +1599,7 @@
       else if (r === 'map') view = await viewMap();
       else if (r === 'relations') view = await viewBonds();
       else if (r === 'spellbook') view = await viewSpells();
+      else if (r === 'diaries') view = await viewDiaries();
       else if (r === 'register') view = await viewRegister();
       else if (r === 'quests') view = await viewQuests();
       else if (r === 'library') {
@@ -1786,6 +1808,7 @@
         case 'del-spell':
           if (confirm('Tear this page out?')) { await q(sb.from('spells').delete().eq('id', d.id)); route(); }
           break;
+        case 'diary-person': diaryWho = d.id || ''; route(); break;
         case 'heart-diary': {
           const on = el.classList.contains('on');
           if (on) await q(sb.from('diary_hearts').delete().eq('entry_id', d.id).eq('user_id', me.id));
