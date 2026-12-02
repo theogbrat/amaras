@@ -1361,6 +1361,13 @@
     'map-room': { x: 52, y: 52, name: 'The Hidden Passage' }, owlery: { x: 52, y: 69, name: 'The Owlery' }, tower: { x: 27, y: 42, name: 'Astronomy Tower' }, dungeons: { x: 8, y: 50, name: 'The Dungeons' }
   };
   const placeOf = (r) => ({ faculty: 'classrooms', grimoire: 'potions', apothecary: 'potions', character: 'entrance',  common: 'great-hall', lessons: 'classrooms', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', diaries: 'owlery', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
+  const M_PATHS = [['great-hall', 'classrooms'], ['great-hall', 'library'], ['great-hall', 'map-room'], ['classrooms', 'tower'], ['classrooms', 'dungeons'], ['tower', 'map-room'], ['dungeons', 'potions'], ['map-room', 'owlery'], ['owlery', 'entrance'], ['entrance', 'potions'], ['entrance', 'common-room'], ['library', 'common-room'], ['owlery', 'common-room'], ['potions', 'owlery']];
+  const M_BG = '<svg class="m-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
+    M_PATHS.map((e) => { const a = PLACES[e[0]], b = PLACES[e[1]], mx = (a.x + b.x) / 2 + ((a.y - b.y) % 7) * .6, my = (a.y + b.y) / 2 + ((b.x - a.x) % 5) * .5; return '<path class="m-wall" d="M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y + '"/>'; }).join('') +
+    M_PATHS.map((e) => { const a = PLACES[e[0]], b = PLACES[e[1]], mx = (a.x + b.x) / 2 + ((a.y - b.y) % 7) * .6, my = (a.y + b.y) / 2 + ((b.x - a.x) % 5) * .5; return '<path class="m-floor" d="M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y + '"/>'; }).join('') +
+    M_PATHS.map((e) => { const a = PLACES[e[0]], b = PLACES[e[1]], mx = (a.x + b.x) / 2 + ((a.y - b.y) % 7) * .6, my = (a.y + b.y) / 2 + ((b.x - a.x) % 5) * .5; return '<path class="m-trail" d="M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y + '"/>'; }).join('') + '</svg>' +
+    '<svg class="m-compass" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="34" fill="none" stroke="currentColor" stroke-width="1.2"/><circle r="28" fill="none" stroke="currentColor" stroke-width=".6" stroke-dasharray="2 3"/><path d="M0-46 L7 0 L0 46 L-7 0Z M-46 0 L0-7 L46 0 L0 7Z" fill="currentColor" opacity=".85"/><path d="M0-30 L4 0 L0 30 L-4 0Z M-30 0 L0-4 L30 0 L0 4Z" fill="#f1dfb4"/><text y="-37" text-anchor="middle" font-size="11" fill="currentColor" font-family="serif" font-style="italic">N</text></svg>';
+  const M_FEET = '<svg class="m-feet" viewBox="0 0 34 22" aria-hidden="true"><g fill="currentColor"><ellipse cx="9" cy="14" rx="3.4" ry="5.2" transform="rotate(-14 9 14)"/><ellipse cx="9" cy="6.4" rx="2.5" ry="2.6"/><ellipse cx="25" cy="9" rx="3.4" ry="5.2" transform="rotate(14 25 9)"/><ellipse cx="25" cy="1.6" rx="2.5" ry="2.2"/></g></svg>';
   let pingTimer = null, curPlace = '';
   async function ping(place) {
     if (place) curPlace = place;
@@ -1373,10 +1380,10 @@
     const draw = (rows) => {
       const byPlace = {};
       rows.forEach((r) => { (byPlace[r.place] = byPlace[r.place] || []).push(r); });
-      return Object.keys(PLACES).map((k) => {
+      return M_BG + Object.keys(PLACES).map((k) => {
         const p = PLACES[k], folk = byPlace[k] || [];
         return '<div class="m-room' + (folk.length ? ' busy' : '') + '" style="left:' + p.x + '%;top:' + p.y + '%"><span class="m-name">' + esc(p.name) + '</span>' +
-          folk.map((r, i) => '<span class="m-foot" style="--i:' + i + '"><span class="steps" aria-hidden="true">👣</span><b>' + esc(r.who ? r.who.display_name : 'Someone') + '</b>' + (r.who && r.who.status_line ? '<small>' + esc(r.who.status_line) + '</small>' : '') + '</span>').join('') + '</div>';
+          folk.map((r, i) => '<span class="m-foot" style="--i:' + i + '"><span class="steps" aria-hidden="true">' + M_FEET + '</span><b>' + esc(r.who ? r.who.display_name : 'Someone') + '</b>' + (r.who && r.who.status_line ? '<small>' + esc(r.who.status_line) + '</small>' : '') + '</span>').join('') + '</div>';
       }).join('');
     };
     return { html: `
@@ -1387,6 +1394,7 @@
         </div>
         <div class="m-map" id="mMap" hidden>
           <h1 class="m-title">The Marauder's Map</h1>
+          <p class="m-sub">Every corridor of the castle, and everyone walking them.</p>
           <div class="m-board" id="mBoard">${draw(here)}<p class="m-empty" ${here.length ? 'hidden' : ''}>No footprints yet. Everyone is hiding.</p></div>
           <button class="btn ghost" id="mClose">Mischief managed.</button>
         </div>
