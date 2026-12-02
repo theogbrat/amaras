@@ -1009,7 +1009,7 @@
   const PLACES = {
     'great-hall': { x: 50, y: 18, name: 'The Great Hall' }, classrooms: { x: 17, y: 30, name: 'Classroom Corridor' }, library: { x: 83, y: 30, name: 'The Library' },
     potions: { x: 18, y: 70, name: 'Spell & Potion Rooms' }, entrance: { x: 50, y: 86, name: 'Entrance Hall' }, 'common-room': { x: 83, y: 70, name: 'Common Rooms' },
-    'map-room': { x: 50, y: 52, name: 'The Hidden Passage' }, owlery: { x: 50, y: 66, name: 'The Owlery' }, tower: { x: 35, y: 44, name: 'Astronomy Tower' }, dungeons: { x: 8, y: 50, name: 'The Dungeons' }
+    'map-room': { x: 52, y: 52, name: 'The Hidden Passage' }, owlery: { x: 52, y: 69, name: 'The Owlery' }, tower: { x: 27, y: 42, name: 'Astronomy Tower' }, dungeons: { x: 8, y: 50, name: 'The Dungeons' }
   };
   const placeOf = (r) => ({ common: 'great-hall', lessons: 'classrooms', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
   let pingTimer = null, curPlace = '';

@@ -1059,3 +1059,6 @@ body:not(.serpent) .top .menu summary *, body:not(.serpent) .top .owl summary * 
   body:not(.serpent) .top .brand small, body:not(.serpent) .top .brand-moon { color: #d8b878; }
   body:not(.serpent) #nav a { margin-right: 0; clip-path: none; border-radius: 4px; padding: 6px 12px; }
 }
+.m-board { overflow: hidden; }
+.m-room { max-width: 44%; }
+@media (max-width: 760px) { .m-room { min-width: 0; max-width: 40%; } .m-name { font-size: .85rem; } }
