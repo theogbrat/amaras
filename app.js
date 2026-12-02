@@ -190,6 +190,7 @@
   ================================================================= */
   function showChrome(on) { $('#top').hidden = !on; document.body.classList.toggle('has-side', !!on); }
 
+  let envelopeSeen = false;
   function renderAuth() {
     me = null;
     showChrome(false);
@@ -198,16 +199,17 @@
     $('#app').innerHTML = `
       <div class="auth-bunting" aria-hidden="true"></div>
       <div class="auth-wrap">
-        <div class="envelope" aria-hidden="true">
+        <div class="envelope">
           <div class="env-back"></div>
           <div class="env-paper"></div>
           <div class="env-front l"></div><div class="env-front r"></div><div class="env-front b"></div>
           <div class="env-flap"></div>
           <div class="env-address">To a dear friend<br><small>The Hogwarts Athenaeum</small></div>
-          <div class="env-seal"><svg viewBox="0 0 100 100" width="86" height="86">
+          <button type="button" class="env-seal" id="openSeal" aria-label="Break the seal to open the letter"><svg viewBox="0 0 100 100" width="86" height="86">
             <path d="M50 4c10 0 14 8 24 8s18 6 16 18 4 18-2 28-2 20-14 24-16 12-24 12-16-10-26-12S6 74 8 62 4 40 10 30s2-16 14-18 16-8 26-8z" fill="#8c0a12"/>
             <path d="M50 12c8 0 12 7 21 7s14 5 13 15 3 15-2 23-1 16-11 20-13 9-21 9-13-8-22-9-15-9-11-19-3-15 1-22 0-14 11-16 13-8 21-8z" fill="none" stroke="#c4222c" stroke-width="3"/>
-            <text x="50" y="66" text-anchor="middle" font-family="Cinzel, serif" font-weight="700" font-size="46" fill="#e8b84a">H</text></svg></div>
+            <text x="50" y="66" text-anchor="middle" font-family="Cinzel, serif" font-weight="700" font-size="46" fill="#e8b84a">H</text></svg></button>
+          <p class="env-hint">Click the seal to open</p>
         </div>
         <div class="paper narrow auth-card letter">
           <div class="letter-body">
@@ -231,6 +233,14 @@
         </div>
       </div>`;
     $('#authForm').addEventListener('submit', onAuthSubmit);
+    const wrap = $('.auth-wrap');
+    const calm = !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (envelopeSeen || calm) { wrap.classList.add('opened'); return; }
+    $('#openSeal').addEventListener('click', () => {
+      envelopeSeen = true;
+      wrap.classList.add('opening');
+      setTimeout(() => { const u = $('#au_user'); if (u && document.body.contains(u)) u.focus(); }, 1950);
+    }, { once: true });
   }
 
   /* After a successful sign-in the letter is signed, then flies away. */
@@ -310,6 +320,9 @@
   const SUBJECT_ICON = { 'Astronomy': '🔭', 'Care of Magical Creatures': '🦉', 'Charms': '✨', 'Defence Against the Dark Arts': '🛡️',
     'Divination': '🔮', 'Flying': '🧹', 'Herbology': '🌿', 'History of Magic': '📜', 'Potions': '🧪', 'Transfiguration': '🪄' };
 
+  const WIZ_QUOTES = ["The staircases are moving again. Hold the banister and trust them.", "Somewhere a first-year is lost, and a portrait is giving terrible directions.", "A good wand chooses you, and a good lesson plan chooses its own page.", "Tonight's forecast: pumpkin juice with a chance of detention.", "Every great spell begins with a steady wrist and a stubborn heart.", "The Great Hall ceiling is showing stars again. Take a moment to look up.", "If in doubt, ask the librarian. If still in doubt, ask nicely.", "Courage is a quiet thing. Sometimes it is simply turning up to class.", "The ghosts are gossiping on the third floor. Listen carefully.", "Kindness is the most underrated charm in the whole castle.", "A cauldron stirred with care brews more than a potion.", "The castle remembers everyone who ever called it home.", "Wit beyond measure is a fine thing, but so is a full set of notes.", "Mind the Whomping Willow, and bring a spare quill.", "The owls have been busy. Someone is about to get good news.", "Cunning is only a virtue when you use it kindly.", "Another evening, another candle floating where it shouldn't.", "Loyalty is the best spell nobody ever has to cast twice.", "The Forbidden Forest is calling, and the answer is still no.", "Make a wish on the first star over the Astronomy Tower.", "Remember: the best magic is usually the kind you share.", "Rumour has it a secret passage opened behind the tapestry.", "Patience, practice, and a little pixie dust. That is the whole curriculum.", "Somewhere in the dungeons, a potion is bubbling a very happy colour.", "Even the Sorting Hat has a good day and a bad day.", "A quiet corner, a warm tea and a stack of parchment. Perfect.", "The moving portraits approve of your effort today.", "Brave, clever, loyal or cunning, there is a seat for you at the table.", "No one ever finished the Hogwarts library. Pace yourself.", "The lake is calm, the squid is sleeping, the lessons are waiting."];
+  let quoteTimer = null;
+
   async function viewCommon() {
     const [ls, lib, ms] = await Promise.all([
       can('lessons') ? q(sb.from('lessons').select('id,title,subject,year,created_at').order('created_at', { ascending: false })) : [],
@@ -340,12 +353,21 @@
         <div class="greet-text">
           <p class="eyebrow">✦ ${houseName ? esc(houseName) + ' · ' : ''}The Landing</p>
           <h1>${hello}, <span class="accent">${esc(first)}</span></h1>
+          <p class="wiz-quote" id="wizQuote" aria-live="off"></p>
           <span class="news-pill">🦉 ${fresh ? plural(fresh, 'new lesson plan') + ' this week' : 'No new lesson plans this week'}</span>
         </div>
         <div class="banner-hang" title="${esc(me.house)}">${houseBanner(me.house, 118)}<span class="banner-label">${esc(me.house)}</span></div>
       </section>
       ${notes ? '<div class="sticky-board">' + notes + '</div>' : '<p class="empty">The owner has not opened any pages for your login yet.</p>'}
-      ${recent ? '<section class="recent"><h2>Newest lesson plans</h2><div class="ribbon-list">' + recent + '</div></section>' : ''}` };
+      ${recent ? '<section class="recent"><h2>Newest lesson plans</h2><div class="ribbon-list">' + recent + '</div></section>' : ''}`,
+      after() {
+        const el = $('#wizQuote'); if (!el) return;
+        let i = Math.floor(Math.random() * WIZ_QUOTES.length);
+        const show = () => { el.classList.remove('in'); setTimeout(() => { el.textContent = WIZ_QUOTES[i % WIZ_QUOTES.length]; el.classList.add('in'); i += 1 + Math.floor(Math.random() * 5); }, 250); };
+        el.textContent = WIZ_QUOTES[i % WIZ_QUOTES.length]; el.classList.add('in'); i += 1;
+        clearInterval(quoteTimer);
+        quoteTimer = setInterval(() => { if (!document.body.contains(el)) { clearInterval(quoteTimer); return; } show(); }, 9000);
+      } };
   }
 
   /* ---------- Lessons ---------- */
@@ -1290,7 +1312,7 @@
      Session handling
   ================================================================= */
   async function handleSession(session) {
-    if (!session) { authMode = 'signin'; renderAuth(); return; }
+    if (!session) { authMode = 'signin'; envelopeSeen = false; renderAuth(); return; }
     if (me && me.id === session.user.id) return;   // token refresh, nothing to do
     if (flourish) { const f = flourish; flourish = null; await f; }
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
