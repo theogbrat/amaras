@@ -1141,3 +1141,18 @@ body.reading { overflow: hidden; }
 .book.fs .book-pages, .book.fs .book-text { background-image: none; }
 .pin-by { color: #7a2a45; }
 .chips + .corkboard { margin-top: 16px; }
+
+/* ===== v6: account menu floats bottom-right so the sidebar never needs a scrollbar ===== */
+@media (min-width: 900px) {
+  body.has-side #userMenu, body.has-side #owl + #userMenu, body.has-side #owl[hidden] + #userMenu { position: fixed; right: 22px; bottom: 18px; z-index: 70; margin: 0 !important; width: auto; }
+  body.has-side #userMenu .menu summary { width: auto; box-shadow: 0 6px 18px rgba(60, 20, 30, .3); }
+  body.has-side #userMenu .menu-pop { top: auto; bottom: calc(100% + 8px); left: auto; right: 0; min-width: 250px; }
+  body.has-side #owl { margin-top: auto; }
+  body:not(.serpent) #nav { gap: 5px; }
+  body:not(.serpent) #nav a { padding-top: 7px; padding-bottom: 7px; }
+  body.has-side .top { overflow-y: auto; scrollbar-width: none; }
+  body.has-side .top::-webkit-scrollbar { display: none; }
+}
+@media (min-width: 900px) { body.has-side .top { backdrop-filter: none; -webkit-backdrop-filter: none; } }
+body:not(.serpent) .menu-head, body:not(.serpent) .menu-head * { color: var(--ink); }
+@media (min-width: 900px) { body.has-side #app { padding-bottom: 84px; } }
