@@ -91,7 +91,11 @@
     { k: 'common', label: 'The Landing', icon: '🏰', blurb: 'The front door of the notebook.' },
     { k: 'lessons', label: 'Lessons', icon: '🎓', blurb: 'Lesson plans for the professors.' },
     { k: 'library', label: 'Library', icon: '📚', blurb: 'Reference notes and house rules.' },
+    { k: 'spellbook', label: 'Spell & Potion Books', icon: '📖', blurb: 'Every spell and potion, written up.' },
     { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' },
+    { k: 'commonroom', label: 'Common Room', icon: '🕯️', blurb: 'Your own house, just for you.' },
+    { k: 'relations', label: 'Bonds', icon: '🕸️', blurb: 'Who is bound to whom.' },
+    { k: 'map', label: "Marauder's Map", icon: '🗺️', blurb: 'See who is where.' },
     { k: 'serpents', label: 'The Serpents Hour', icon: '🐍', blurb: 'Secret society. Members only.' }
   ];
 
@@ -349,6 +353,7 @@
           <a href="#/profile">Edit profile and picture</a>
           <a href="#/profile/password">Change password</a>
           ${me.is_owner ? '<a href="#/admin">Owner admin</a>' : ''}
+          <button class="linklike" data-action="season-cycle">${seasonLabel()}</button>
           <button class="linklike" data-action="toggle-theme">${themeLabel()}</button>
           <button class="linklike" data-action="toggle-sound">${Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off'}</button>
           <button class="linklike" data-action="sign-out">Sign out</button>
@@ -437,6 +442,10 @@
       can('lessons') && { href: '#/lessons', ico: '📖', title: 'Lessons', text: 'Every plan, ready to teach. Star the ones you love.', count: plural(ls.length, 'plan') },
       can('library') && { href: '#/library', ico: '📚', title: 'Library', text: 'Rules, maps, recipes and traditions, all in one place.', count: plural(lib.length, 'page') },
       can('members') && { href: '#/members', ico: '🎩', title: 'Members', text: 'See who plays here and which house they belong to.', count: plural(ms.length, 'member') },
+      can('spellbook') && { href: '#/spellbook', ico: '📖', title: 'Spell & Potion Books', text: 'Incantations, brews and how to get them right.', count: 'Open the books' },
+      can('commonroom') && { href: '#/commonroom', ico: '🕯️', title: 'Common Room', text: 'The fire is lit. Your house is waiting.', count: 'House only' },
+      can('relations') && { href: '#/relations', ico: '🕸️', title: 'Bonds', text: 'Friends, rivals and family, all drawn out.', count: 'The web' },
+      can('map') && { href: '#/map', ico: '🗺️', title: "Marauder's Map", text: 'Solemnly swear, then see who is where.', count: 'Mischief' },
       can('serpents') && { href: '#/serpents', ico: '🐍', title: 'The Serpents Hour', text: 'Speak softly. The society is waiting.', count: 'Members only', cls: 'sticky-serpent' }
     ].filter(Boolean).map((t, i) => `
       <a class="sticky sticky-${i % 3} ${t.cls || ''}" href="${t.href}"><span class="tape" aria-hidden="true"></span>
@@ -969,6 +978,187 @@
     };
   }
 
+
+  /* ---------- Common Room (one per house) ---------- */
+  const FOUR = ['Gryffindor', 'Hufflepuff', 'Ravenclaw', 'Slytherin'];
+  let crHouse = '';
+  async function viewCommonRoom() {
+    const own = FOUR.indexOf(me.house) >= 0 ? me.house : '';
+    if (!own && !me.is_owner) return { html: '<div class="paper narrow"><h1>🕯️ Common Room</h1><p>You have not been sorted into a house yet. Ask the owner to sort you, and your common room will open.</p></div>' };
+    const house = (me.is_owner ? (crHouse || own || 'Gryffindor') : own);
+    const posts = await q(sb.from('house_posts').select('id,house,body,images,pinned,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').eq('house', house).order('created_at', { ascending: false }));
+    const hs = HOUSE_STYLE[house];
+    const card = (p) => `<article class="cr-post${p.pinned ? ' pinned' : ''}">
+      <header><span class="byline">${avatar(p.author, 'xs')} ${esc(p.author ? p.author.display_name : 'Someone')}</span><span class="when">${p.pinned ? '📌 ' : ''}${fmtDate(p.created_at)}</span></header>
+      <div class="body">${md(p.body)}</div>
+      ${(p.images || []).length ? '<div class="post-pics">' + p.images.map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : ''}
+      <div class="editbar">${me.is_owner ? '<button class="btn tiny" data-action="pin-post" data-id="' + p.id + '" data-pin="' + (p.pinned ? '' : '1') + '">' + (p.pinned ? 'Unpin' : 'Pin') + '</button>' : ''}${(p.author_id === me.id || me.is_owner) ? '<button class="btn tiny danger" data-action="del-post" data-id="' + p.id + '">Delete</button>' : ''}</div></article>`;
+    const pinned = posts.filter((p) => p.pinned), rest = posts.filter((p) => !p.pinned);
+    return { html: `
+      <section class="cr" style="--ha:${hs.a};--hb:${hs.b}">
+        <div class="cr-hero"><div><p class="eyebrow">Hogwarts · ${esc(house)} house only</p><h1>The ${esc(house)} Common Room</h1><p class="cr-sub">${hs.emoji} A warm fire, deep chairs and a noticeboard that is only for you.</p></div><div class="cr-crest">${houseBanner(house, 96)}</div></div>
+        ${me.is_owner ? '<div class="chip-row cr-tabs">' + FOUR.map((h) => '<button type="button" class="chip-f' + (h === house ? ' on' : '') + '" data-action="cr-house" data-house="' + h + '">' + HOUSE_STYLE[h].emoji + ' ' + h + '</button>').join('') + '</div>' : ''}
+        <div class="mp-title"><h2>📌 Noticeboard</h2><button class="btn small" data-action="add-post" data-house="${house}">＋ Post to the common room</button></div>
+        ${pinned.length ? '<div class="cr-list">' + pinned.map(card).join('') + '</div>' : '<p class="quiet">Nothing pinned.</p>'}
+        <div class="mp-title"><h2>🔥 By the fire</h2></div>
+        <div class="cr-list">${rest.length ? rest.map(card).join('') : '<p class="quiet">It is quiet by the fire. Say something!</p>'}</div>
+      </section>` };
+  }
+
+  /* ---------- Marauder's Map ---------- */
+  const PLACES = {
+    'great-hall': { x: 50, y: 18, name: 'The Great Hall' }, classrooms: { x: 17, y: 30, name: 'Classroom Corridor' }, library: { x: 83, y: 30, name: 'The Library' },
+    potions: { x: 18, y: 70, name: 'Spell & Potion Rooms' }, entrance: { x: 50, y: 86, name: 'Entrance Hall' }, 'common-room': { x: 83, y: 70, name: 'Common Rooms' },
+    'map-room': { x: 50, y: 52, name: 'The Hidden Passage' }, owlery: { x: 50, y: 66, name: 'The Owlery' }, tower: { x: 35, y: 44, name: 'Astronomy Tower' }, dungeons: { x: 8, y: 50, name: 'The Dungeons' }
+  };
+  const placeOf = (r) => ({ common: 'great-hall', lessons: 'classrooms', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
+  let pingTimer = null, curPlace = '';
+  async function ping(place) {
+    if (place) curPlace = place;
+    if (!me || !curPlace || !can('map')) return;
+    try { await sb.from('presence').upsert({ user_id: me.id, place: curPlace, seen_at: new Date().toISOString() }); } catch (e) { /* ignore */ }
+  }
+  async function viewMap() {
+    let here = [];
+    try { here = await q(sb.from('presence').select('user_id,place,seen_at,who:profiles!user_id(display_name,house)').gt('seen_at', new Date(Date.now() - 3 * 60000).toISOString())); } catch (e) { here = []; }
+    const draw = (rows) => {
+      const byPlace = {};
+      rows.forEach((r) => { (byPlace[r.place] = byPlace[r.place] || []).push(r); });
+      return Object.keys(PLACES).map((k) => {
+        const p = PLACES[k], folk = byPlace[k] || [];
+        return '<div class="m-room' + (folk.length ? ' busy' : '') + '" style="left:' + p.x + '%;top:' + p.y + '%"><span class="m-name">' + esc(p.name) + '</span>' +
+          folk.map((r, i) => '<span class="m-foot" style="--i:' + i + '"><span class="steps" aria-hidden="true">👣</span><b>' + esc(r.who ? r.who.display_name : 'Someone') + '</b></span>').join('') + '</div>';
+      }).join('');
+    };
+    return { html: `
+      <section class="maraud" id="maraud">
+        <div class="m-fold">
+          <p class="m-swear" id="mSwear">I solemnly swear that I am up to no good.</p>
+          <button class="btn" id="mOpen">Unfold the map</button>
+        </div>
+        <div class="m-map" id="mMap" hidden>
+          <h1 class="m-title">The Marauder's Map</h1>
+          <div class="m-board" id="mBoard">${draw(here)}<p class="m-empty" ${here.length ? 'hidden' : ''}>No footprints yet. Everyone is hiding.</p></div>
+          <button class="btn ghost" id="mClose">Mischief managed.</button>
+        </div>
+      </section>`,
+      after() {
+        const root = $('#maraud');
+        $('#mOpen').addEventListener('click', () => { root.classList.add('open'); $('#mMap').hidden = false; $('.m-fold').hidden = true; Sound.shuffle(); });
+        $('#mClose').addEventListener('click', () => { root.classList.remove('open'); $('#mMap').hidden = true; $('.m-fold').hidden = false; });
+        const timer = setInterval(async () => {
+          if (!document.body.contains(root)) { clearInterval(timer); return; }
+          try {
+            await ping();
+            const rows = await q(sb.from('presence').select('user_id,place,seen_at,who:profiles!user_id(display_name,house)').gt('seen_at', new Date(Date.now() - 3 * 60000).toISOString()));
+            $('#mBoard').innerHTML = draw(rows) + '<p class="m-empty" ' + (rows.length ? 'hidden' : '') + '>No footprints yet. Everyone is hiding.</p>';
+          } catch (e) { /* ignore */ }
+        }, 20000);
+      } };
+  }
+
+  /* ---------- Bonds (relationship chart) ---------- */
+  const BOND_KINDS = { Family: '#d98a3d', Friend: '#3d9a6b', Partner: '#d9467d', Crush: '#f08cb8', Rival: '#e0a423', Enemy: '#7a1f2b', Mentor: '#5b6bd6', Other: '#8a7a96' };
+  let bondFilter = '';
+  async function viewBonds() {
+    const [cs, bs] = await Promise.all([
+      q(sb.from('characters').select('id,name,house,image_url,owner_id')),
+      q(sb.from('relationships').select('*'))
+    ]);
+    const byId = {}; cs.forEach((c) => { byId[c.id] = c; });
+    const list = bs.filter((b) => byId[b.a] && byId[b.b] && (!bondFilter || b.kind === bondFilter));
+    const linked = new Set(); list.forEach((b) => { linked.add(b.a); linked.add(b.b); });
+    const nodes = cs.filter((c) => linked.has(c.id));
+    // simple force layout (deterministic start)
+    const W = 900, H = 560, pos = {};
+    nodes.forEach((n, i) => { const t = (i / Math.max(nodes.length, 1)) * Math.PI * 2; pos[n.id] = { x: W / 2 + Math.cos(t) * 220, y: H / 2 + Math.sin(t) * 190, vx: 0, vy: 0 }; });
+    for (let it = 0; it < 220; it++) {
+      nodes.forEach((a) => nodes.forEach((b) => { if (a.id >= b.id) return; const pa = pos[a.id], pb = pos[b.id]; let dx = pa.x - pb.x, dy = pa.y - pb.y, d2 = dx * dx + dy * dy || 1, f = 24000 / d2; const d = Math.sqrt(d2); dx /= d; dy /= d; pa.vx += dx * f; pa.vy += dy * f; pb.vx -= dx * f; pb.vy -= dy * f; }));
+      list.forEach((e) => { const pa = pos[e.a], pb = pos[e.b]; const dx = pb.x - pa.x, dy = pb.y - pa.y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 230) * 0.02; pa.vx += dx / d * f; pa.vy += dy / d * f; pb.vx -= dx / d * f; pb.vy -= dy / d * f; });
+      nodes.forEach((n) => { const p = pos[n.id]; p.vx += (W / 2 - p.x) * 0.004; p.vy += (H / 2 - p.y) * 0.004; p.x = Math.min(W - 50, Math.max(50, p.x + p.vx)); p.y = Math.min(H - 50, Math.max(50, p.y + p.vy)); p.vx *= 0.6; p.vy *= 0.6; });
+    }
+    const edges = list.map((e) => { const a = pos[e.a], b = pos[e.b], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      return '<g><line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + (BOND_KINDS[e.kind] || BOND_KINDS.Other) + '" stroke-width="4" stroke-linecap="round" opacity=".85"><title>' + esc(byId[e.a].name + ' · ' + e.kind + ' · ' + byId[e.b].name + (e.note ? ': ' + e.note : '')) + '</title></line>' +
+        '<text x="' + mx.toFixed(1) + '" y="' + (my - 6).toFixed(1) + '" class="bond-label" text-anchor="middle">' + esc(e.kind) + '</text></g>'; }).join('');
+    const dots = nodes.map((n) => { const p = pos[n.id], hs = HOUSE_STYLE[n.house] || HOUSE_STYLE.Unsorted;
+      return '<g class="bond-node"><circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="26" fill="' + hs.a + '" stroke="' + hs.b + '" stroke-width="4"/>' +
+        '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 7).toFixed(1) + '" text-anchor="middle" class="bond-init">' + esc((n.name || '?').charAt(0).toUpperCase()) + '</text>' +
+        '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 46).toFixed(1) + '" text-anchor="middle" class="bond-name">' + esc(n.name) + '</text></g>'; }).join('');
+    const mine = cs.filter((c) => c.owner_id === me.id);
+    return { html: `
+      <header class="page-head row"><div><h1>🕸️ Bonds</h1><p class="muted">Who is friend, family, rival or something more.</p></div>
+        <button class="btn pinkgrad" data-action="add-bond">＋ Add a bond</button></header>
+      <div class="filter-panel"><div class="chip-row"><button type="button" class="chip-f${bondFilter ? '' : ' on'}" data-action="bond-filter" data-kind="">All bonds</button>${Object.keys(BOND_KINDS).map((k) => '<button type="button" class="chip-f' + (bondFilter === k ? ' on' : '') + '" data-action="bond-filter" data-kind="' + k + '"><i class="kdot" style="background:' + BOND_KINDS[k] + '"></i>' + k + '</button>').join('')}</div></div>
+      <div class="bond-wrap">${nodes.length ? '<svg viewBox="0 0 ' + W + ' ' + H + '" class="bond-svg" role="img" aria-label="Relationship chart">' + edges + dots + '</svg>' : '<p class="empty">No bonds yet. Add the first one!</p>'}</div>
+      <ul class="bond-list">${list.map((e) => '<li><b>' + esc(byId[e.a].name) + '</b> <span class="kpill" style="--k:' + (BOND_KINDS[e.kind] || BOND_KINDS.Other) + '">' + esc(e.kind) + '</span> <b>' + esc(byId[e.b].name) + '</b>' + (e.note ? ' <span class="muted">· ' + esc(e.note) + '</span>' : '') +
+        ((me.is_owner || byId[e.a].owner_id === me.id || byId[e.b].owner_id === me.id) ? ' <button class="btn tiny danger" data-action="del-bond" data-id="' + e.id + '">Remove</button>' : '') + '</li>').join('')}</ul>`,
+      ctx: { cs, mine } };
+  }
+
+  /* ---------- Spell and potion books ---------- */
+  let sbKind = 'Spell', sbQ = '';
+  const DIFFS = ['Beginner', 'Intermediate', 'Advanced', 'Master'];
+  const SPELL_FIELDS = (kind) => [
+    { k: 'name', l: kind === 'Potion' ? 'Potion name' : 'Spell name', t: 'text', req: true },
+    { k: 'kind', l: 'Book', t: 'select', o: ['Spell', 'Potion'] },
+    { k: 'incantation', l: kind === 'Potion' ? 'Brewing time' : 'Incantation (the words)', t: 'text' },
+    { k: 'category', l: kind === 'Potion' ? 'Type (healing, draught, poison…)' : 'Type (charm, jinx, hex, curse…)', t: 'text' },
+    { k: 'difficulty', l: 'Difficulty', t: 'select', o: DIFFS },
+    { k: 'effect', l: 'What it does', t: 'text' },
+    { k: 'ingredients', l: 'Ingredients (potions)', t: 'textarea', rows: 4 },
+    { k: 'body', l: kind === 'Potion' ? 'Method' : 'How to cast it', t: 'textarea', rows: 6 },
+    { k: 'sharedText', l: 'Who can improve this page', t: 'select', o: ['Anyone', 'Only me'] }
+  ];
+  async function viewSpells() {
+    const all = await q(sb.from('spells').select('*, author:profiles!author_id(display_name)').order('name'));
+    const draw = () => {
+      const t = sbQ.trim().toLowerCase();
+      const list = all.filter((x) => x.kind === sbKind && (!t || (x.name + ' ' + x.incantation + ' ' + x.category + ' ' + x.effect + ' ' + x.body + ' ' + x.ingredients).toLowerCase().indexOf(t) >= 0));
+      if (!list.length) return '<p class="empty">' + (t ? 'Nothing matches.' : 'No ' + sbKind.toLowerCase() + 's written up yet.') + '</p>';
+      return '<div class="sb-grid">' + list.map((x) => `
+        <details class="sb-page"><summary><span class="sb-name">${esc(x.name)}</span>
+          ${x.incantation ? '<span class="sb-words">' + esc(x.incantation) + '</span>' : ''}
+          <span class="sb-tags">${x.category ? '<span class="pill">' + esc(x.category) + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}</span>
+          ${x.effect ? '<span class="sb-effect">' + esc(x.effect) + '</span>' : ''}</summary>
+          <div class="sb-more">${x.ingredients ? '<h4>Ingredients</h4><div class="body">' + md(x.ingredients) + '</div>' : ''}${x.body ? '<h4>' + (x.kind === 'Potion' ? 'Method' : 'How to cast it') + '</h4><div class="body">' + md(x.body) + '</div>' : ''}
+            <p class="muted small">Written by ${esc(x.author ? x.author.display_name : 'someone')}</p>
+            ${(x.author_id === me.id || x.shared || me.is_owner) ? '<button class="btn tiny" data-action="edit-spell" data-id="' + x.id + '">Edit</button> ' : ''}${(x.author_id === me.id || me.is_owner) ? '<button class="btn tiny danger" data-action="del-spell" data-id="' + x.id + '">Delete</button>' : ''}</div></details>`).join('') + '</div>';
+    };
+    return { html: `
+      <header class="page-head row"><div><h1>📖 Spell &amp; Potion Books</h1><p class="muted">Every spell and potion, written up by the people who know them.</p></div>
+        <button class="btn pinkgrad" data-action="add-spell">＋ Write a page</button></header>
+      <div class="sb-tabs"><button type="button" class="sb-tab${sbKind === 'Spell' ? ' on' : ''}" data-action="sb-tab" data-kind="Spell">✨ Book of Spells</button><button type="button" class="sb-tab${sbKind === 'Potion' ? ' on' : ''}" data-action="sb-tab" data-kind="Potion">🧪 Book of Potions</button></div>
+      <div class="filter-panel"><input id="sbSearch" class="search-box" type="search" placeholder="🔍 Search the book…" aria-label="Search the book" value="${esc(sbQ)}"></div>
+      <div id="sbList">${draw()}</div>`,
+      ctx: { spells: all },
+      after() { $('#sbSearch').addEventListener('input', (e) => { sbQ = e.target.value; $('#sbList').innerHTML = draw(); }); } };
+  }
+
+  /* ---------- Seasons ---------- */
+  const SEASONS = ['auto', 'winter', 'halloween', 'spring', 'off'];
+  const getSeasonPref = () => { try { const v = localStorage.getItem('season'); return SEASONS.indexOf(v) >= 0 ? v : 'auto'; } catch (e) { return 'auto'; } };
+  const autoSeason = () => { const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+    if ((m === 10 && day >= 10) || (m === 11 && day <= 2)) return 'halloween';
+    if (m === 12 || (m === 1 && day <= 6)) return 'winter';
+    if ((m === 3 && day >= 15) || m === 4 || m === 5) return 'spring'; return 'off'; };
+  const curSeason = () => { const p = getSeasonPref(); return p === 'auto' ? autoSeason() : p; };
+  const seasonLabel = () => { const p = getSeasonPref(), c = curSeason(); return '🍂 Season: ' + (p === 'auto' ? 'auto (' + c + ')' : p); };
+  function applySeason() {
+    const box = $('.season'); if (!box) return;
+    const sn = curSeason();
+    document.body.classList.remove('s-winter', 's-halloween', 's-spring');
+    if (sn !== 'off') document.body.classList.add('s-' + sn);
+    let h = '';
+    const n = sn === 'winter' ? 46 : sn === 'spring' ? 22 : sn === 'halloween' ? 9 : 0;
+    for (let i = 0; i < n; i++) {
+      const left = (Math.random() * 100).toFixed(1), dur = (8 + Math.random() * 10).toFixed(1), del = '-' + (Math.random() * 14).toFixed(1), size = (6 + Math.random() * 12).toFixed(0);
+      if (sn === 'winter') h += '<i class="flake" style="left:' + left + '%;width:' + size + 'px;height:' + size + 'px;animation-duration:' + dur + 's;animation-delay:' + del + 's;--sway:' + ((Math.random() * 60) - 30).toFixed(0) + 'px"></i>';
+      else if (sn === 'spring') h += '<i class="petal" style="left:' + left + '%;animation-duration:' + dur + 's;animation-delay:' + del + 's;--sway:' + ((Math.random() * 120) - 40).toFixed(0) + 'px"></i>';
+      else h += '<i class="bat" style="top:' + (5 + Math.random() * 55).toFixed(0) + '%;animation-duration:' + (14 + Math.random() * 12).toFixed(1) + 's;animation-delay:' + del + 's;font-size:' + (16 + Math.random() * 18).toFixed(0) + 'px">' + (i % 3 === 0 ? '🎃' : '🦇') + '</i>';
+    }
+    box.innerHTML = h;
+  }
+
   /* ---------- Members ---------- */
   async function viewMembers() {
     const ps = await q(sb.from('profiles').select('id,display_name,pronouns,play_role,about,house,avatar_url,is_owner').order('display_name'));
@@ -1273,6 +1463,10 @@
       else if (!PAGES.some((p) => p.k === r)) view = { html: '<div class="paper narrow"><h1>Page not found</h1><p>That page seems to have wandered off. <a href="#/">Back home</a>.</p></div>' };
       else if (!can(r)) view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login. Ask them if you think that is a mistake.</p></div>' };
       else if (r === 'common') view = await viewCommon();
+      else if (r === 'commonroom') view = await viewCommonRoom();
+      else if (r === 'map') view = await viewMap();
+      else if (r === 'relations') view = await viewBonds();
+      else if (r === 'spellbook') view = await viewSpells();
       else if (r === 'register') view = await viewRegister();
       else if (r === 'quests') view = await viewQuests();
       else if (r === 'library') {
@@ -1298,6 +1492,7 @@
     serpCtx = view.ctx || null;
     $('#app').innerHTML = view.html;
     if (view.after) view.after();
+    ping(placeOf(r));
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
@@ -1434,6 +1629,54 @@
           break;
         }
 
+        case 'cr-house': crHouse = d.house; route(); break;
+        case 'add-post':
+          openEditor({ title: 'Post to the common room', fields: [{ k: 'body', l: 'Your message', t: 'textarea', rows: 6, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }], values: {}, onSave: async (v) => {
+            await q(sb.from('house_posts').insert({ house: d.house, body: v.body, images: v.images })); toast('Posted ✓'); route();
+          } });
+          break;
+        case 'del-post':
+          if (confirm('Take this post down?')) { await q(sb.from('house_posts').delete().eq('id', d.id)); route(); }
+          break;
+        case 'pin-post':
+          await q(sb.from('house_posts').update({ pinned: !!d.pin }).eq('id', d.id)); route(); break;
+        case 'bond-filter': bondFilter = d.kind || ''; route(); break;
+        case 'add-bond': {
+          const ctx = serpCtx, own = me.is_owner ? ctx.cs : ctx.mine;
+          if (!own.length) { toast('Make a character first, on your page.'); break; }
+          const label = (c) => c.name + ' #' + c.id, idOf = (t) => Number(String(t).split('#').pop());
+          openEditor({ title: 'Add a bond', fields: [
+              { k: 'a', l: 'First character', t: 'select', o: own.map(label) }, { k: 'kind', l: 'Bond', t: 'select', o: Object.keys(BOND_KINDS) },
+              { k: 'b', l: 'Second character', t: 'select', o: ctx.cs.map(label) }, { k: 'note', l: 'A note (optional)', t: 'text' }],
+            values: { kind: 'Friend' }, onSave: async (v) => {
+              if (idOf(v.a) === idOf(v.b)) throw new Error('Choose two different characters.');
+              await q(sb.from('relationships').insert({ a: idOf(v.a), b: idOf(v.b), kind: v.kind, note: v.note || '' })); toast('Bond added ✓'); route();
+            } });
+          break;
+        }
+        case 'del-bond':
+          if (confirm('Remove this bond?')) { await q(sb.from('relationships').delete().eq('id', d.id)); route(); }
+          break;
+        case 'sb-tab': sbKind = d.kind; route(); break;
+        case 'add-spell': case 'edit-spell': {
+          const editing = d.action === 'edit-spell';
+          const x = editing ? serpCtx.spells.find((y) => String(y.id) === d.id) : { kind: sbKind, difficulty: 'Beginner', shared: true };
+          openEditor({ title: editing ? 'Edit page' : 'Write a page', fields: SPELL_FIELDS(x.kind),
+            values: Object.assign({}, x, { sharedText: x.shared === false ? 'Only me' : 'Anyone' }), onSave: async (v) => {
+              const row = { name: v.name, kind: v.kind, incantation: v.incantation, category: v.category, difficulty: v.difficulty, effect: v.effect, ingredients: v.ingredients, body: v.body, shared: v.sharedText !== 'Only me' };
+              if (editing) await q(sb.from('spells').update(row).eq('id', d.id)); else await q(sb.from('spells').insert(row));
+              sbKind = v.kind; toast('Saved ✓'); route();
+            } });
+          break;
+        }
+        case 'del-spell':
+          if (confirm('Tear this page out?')) { await q(sb.from('spells').delete().eq('id', d.id)); route(); }
+          break;
+        case 'season-cycle': {
+          const next = SEASONS[(SEASONS.indexOf(getSeasonPref()) + 1) % SEASONS.length];
+          try { localStorage.setItem('season', next); } catch (e) { /* ignore */ }
+          applySeason(); el.textContent = seasonLabel(); break;
+        }
         case 'add-diary': case 'edit-diary': {
           const editing = d.action === 'edit-diary';
           const e0 = editing ? serpCtx.diary.find((x) => String(x.id) === d.id) : { title: '', body: '', images: [] };
@@ -1568,7 +1811,7 @@
      Session handling
   ================================================================= */
   async function handleSession(session) {
-    if (!session) { clearInterval(owlTimer); authMode = 'signin'; envelopeSeen = false; renderAuth(); return; }
+    if (!session) { clearInterval(owlTimer); clearInterval(pingTimer); authMode = 'signin'; envelopeSeen = false; renderAuth(); return; }
     if (me && me.id === session.user.id) return;   // token refresh, nothing to do
     if (flourish) { const f = flourish; flourish = null; await f; }
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
@@ -1581,6 +1824,8 @@
     }
     document.body.classList.remove('night', 'serpent');
     applyTheme(true);
+    applySeason();
+    clearInterval(pingTimer); pingTimer = setInterval(() => ping(), 30000);
     renderHeader();
     if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/' + firstPage();
     else route();
