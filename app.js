@@ -1492,7 +1492,7 @@
               <span class="g-name">${esc(x.name)}</span>
               ${x.incantation ? '<span class="g-words">' + esc(x.incantation) + (x.pronunciation ? ' <small>(' + esc(x.pronunciation) + ')</small>' : '') + '</span>' : ''}
               ${x.effect ? '<span class="g-effect">' + esc(x.effect) + '</span>' : ''}
-              <span class="g-tags">${x.year_required ? '<span class="pill">Year ' + x.year_required + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}${x.origin === 'Custom' ? '<span class="pill custom">✦ Custom</span>' : ''}${bm >= 0 ? '<span class="pill mastery">' + MASTERY_ICON[MASTERY[bm]] + ' ' + MASTERY[bm] + '</span>' : ''}</span>
+              <span class="g-tags">${x.year_required ? '<span class="pill">Year ' + x.year_required + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}${x.origin === 'Custom' ? '<span class="pill custom">✦ RP original</span>' : ''}${bm >= 0 ? '<span class="pill mastery">' + MASTERY_ICON[MASTERY[bm]] + ' ' + MASTERY[bm] + '</span>' : ''}</span>
             </a><button type="button" class="bm-btn${marked.has(x.id) ? ' on' : ''}" data-action="spell-bookmark" data-id="${x.id}" aria-label="${marked.has(x.id) ? 'Remove bookmark' : 'Bookmark this spell'}" title="Bookmark">${marked.has(x.id) ? '🔖' : '🏷️'}</button></div>`; }).join('')}</div></section>`).join('');
     };
     const chip = (attrs, on, label) => '<button type="button" class="chip-f' + (on ? ' on' : '') + '" ' + attrs + '>' + label + '</button>';
@@ -1507,7 +1507,7 @@
         <div class="g-selects">
           <label class="teacher-pick"><span>Subject</span><select id="gSubj"><option value="">Any</option>${SUBJECTS.map((s) => '<option' + (gf.subj === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('')}</select></label>
           <label class="teacher-pick"><span>Learnable by</span><select id="gYear"><option value="">Any year</option>${YEARS.map((y) => '<option value="' + y + '"' + (gf.year === String(y) ? ' selected' : '') + '>Year ' + y + '</option>').join('')}</select></label>
-          ${chip('data-g="origin" data-val=""', !gf.origin, 'Canon + custom')}${chip('data-g="origin" data-val="Canon"', gf.origin === 'Canon', 'Canon')}${chip('data-g="origin" data-val="Custom"', gf.origin === 'Custom', '✦ Custom')}
+          ${chip('data-g="origin" data-val=""', !gf.origin, 'Canon + RP original')}${chip('data-g="origin" data-val="Canon"', gf.origin === 'Canon', 'Canon')}${chip('data-g="origin" data-val="Custom"', gf.origin === 'Custom', '✦ RP original')}
           ${chip('data-g="marks"', gf.marks, '🔖 Bookmarked' + (marked.size ? ' (' + marked.size + ')' : ''))}${mine.length ? chip('data-g="mine"', gf.mine, '👑 My spell list') : ''}
         </div></div>
       <div id="gList">${draw()}</div>`,
@@ -1538,11 +1538,11 @@
     if (mine.length) { try { mastery = await q(sb.from('spell_mastery').select('character_id,level').eq('spell_id', x.id)); } catch (e) { mastery = []; } }
     const isMarked = bm.length > 0, canEdit = x.author_id === me.id || x.shared || me.is_owner, canDel = x.author_id === me.id || me.is_owner;
     const sec = (t, v, ico) => v ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
-    const facts = [['Classification', gCat(x)], ['Required year', x.year_required ? 'Year ' + x.year_required : 'Any year'], ['Associated subject', x.subject], ['Difficulty', x.difficulty], ['Origin', x.origin === 'Custom' ? 'Custom to our roleplay' : 'Canon']].filter((r) => r[1]);
+    const facts = [['Classification', gCat(x)], ['Required year', x.year_required ? 'Year ' + x.year_required : 'Any year'], ['Associated subject', x.subject], ['Difficulty', x.difficulty], ['Origin', x.origin === 'Custom' ? 'Made up for our roleplay' : 'Canon']].filter((r) => r[1]);
     return { html: `
       <p class="crumbs"><a href="#/grimoire">The Grimoire</a> › ${esc(gCat(x))}</p>
       <article class="paper spell-page">
-        <p class="kicker">${GRIM_ICON[gCat(x)] || '✨'} ${esc(gCat(x))}${x.origin === 'Custom' ? ' · <span class="pill custom">✦ Custom spell</span>' : ''}</p>
+        <p class="kicker">${GRIM_ICON[gCat(x)] || '✨'} ${esc(gCat(x))}${x.origin === 'Custom' ? ' · <span class="pill custom">✦ RP original spell</span>' : ''}</p>
         <h1>${esc(x.name)}</h1>
         ${x.incantation ? '<p class="spell-words">' + esc(x.incantation) + '</p>' : ''}${x.pronunciation ? '<p class="muted spell-pron">Pronounced: ' + esc(x.pronunciation) + '</p>' : ''}
         <dl class="ds-facts">${facts.map((r) => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('')}</dl>
@@ -1579,7 +1579,7 @@
     { k: 'yearText', l: 'Required academic year', t: 'select', o: ['Any year'].concat(YEARS.map((y) => 'Year ' + y)) },
     { k: 'subject', l: 'Associated subject', t: 'select', o: ['(none)'].concat(SUBJECTS) },
     { k: 'difficulty', l: 'Difficulty', t: 'select', o: DIFFS },
-    { k: 'origin', l: 'Canon or custom', t: 'select', o: ['Canon', 'Custom'] },
+    { k: 'originText', l: 'Canon or RP original', t: 'select', o: ['Canon', 'RP original (made up for our roleplay)'] },
     { k: 'description', l: 'Description', t: 'textarea', rows: 3 },
     { k: 'effect', l: 'Magical effect', t: 'textarea', rows: 2 },
     { k: 'body', l: 'How to cast it (wand movement, stance)', t: 'textarea', rows: 3 },
@@ -2553,9 +2553,9 @@
           const x = editing ? serpCtx.spells.find((y) => String(y.id) === d.id) : { difficulty: 'Beginner', origin: 'Canon', shared: true, category: GRIM_CATS[0] };
           const cats = GRIM_CATS.concat(editing && x.category && GRIM_CATS.indexOf(x.category) < 0 ? [x.category] : []);
           openEditor({ title: editing ? 'Edit spell' : 'Write a spell', fields: GRIM_FIELDS(cats),
-            values: Object.assign({}, x, { yearText: x.year_required ? 'Year ' + x.year_required : 'Any year', subject: x.subject || '(none)', sharedText: x.shared === false ? 'Only me' : 'Anyone' }), onSave: async (v) => {
+            values: Object.assign({}, x, { yearText: x.year_required ? 'Year ' + x.year_required : 'Any year', originText: x.origin === 'Custom' ? 'RP original (made up for our roleplay)' : 'Canon', subject: x.subject || '(none)', sharedText: x.shared === false ? 'Only me' : 'Anyone' }), onSave: async (v) => {
               const row = { kind: 'Spell', name: String(v.name).trim(), incantation: v.incantation || '', pronunciation: v.pronunciation || '', category: v.category, year_required: /^Year (\d)$/.test(v.yearText) ? Number(v.yearText.slice(5)) : null,
-                subject: v.subject === '(none)' ? '' : v.subject, difficulty: v.difficulty, origin: v.origin === 'Custom' ? 'Custom' : 'Canon', description: v.description || '', effect: v.effect || '', body: v.body || '', limitations: v.limitations || '', history: v.history || '', notes: v.notes || '', shared: v.sharedText !== 'Only me' };
+                subject: v.subject === '(none)' ? '' : v.subject, difficulty: v.difficulty, origin: /^RP/.test(v.originText) ? 'Custom' : 'Canon', description: v.description || '', effect: v.effect || '', body: v.body || '', limitations: v.limitations || '', history: v.history || '', notes: v.notes || '', shared: v.sharedText !== 'Only me' };
               if (editing) await q(sb.from('spells').update(row).eq('id', d.id)); else await q(sb.from('spells').insert(row));
               toast('Saved ✓'); keepY = window.scrollY; route();
             } });
