@@ -45,7 +45,8 @@
     { k: 'common', label: 'The Landing', icon: '🛋️', blurb: 'The front door of the notebook.' },
     { k: 'lessons', label: 'Lessons', icon: '🎓', blurb: 'Lesson plans for the professors.' },
     { k: 'library', label: 'Library', icon: '📚', blurb: 'Reference notes and house rules.' },
-    { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' }
+    { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' },
+    { k: 'serpents', label: 'The Serpents Hour', icon: '🐍', blurb: 'Secret society. Members only.' }
   ];
 
   let toastTimer;
@@ -105,6 +106,7 @@
   ================================================================= */
   let me = null;           // my profile row
   let routeTok = 0;
+  let serpCtx = null;
   let authMode = 'signin';
 
   const can = (page) => !!me && (me.is_owner || (me.pages || []).indexOf(page) >= 0);
@@ -116,6 +118,7 @@
     if (p && p.avatar_url) return '<img class="avatar ' + ring + ' ' + (cls || '') + '" src="' + esc(p.avatar_url) + '" alt="" loading="lazy">';
     return '<span class="avatar ph ' + ring + ' ' + (cls || '') + '" aria-hidden="true">' + esc(name.trim().charAt(0).toUpperCase()) + '</span>';
   }
+  const ownerTag = (p) => (p && p.is_owner) ? '<span class="pill owner-tag">👑 Owner</span>' : '';
   const housePill = (h) => '<span class="pill house-' + slug(h) + '">' + esc(h) + '</span>';
 
   /* =================================================================
@@ -158,6 +161,7 @@
   function renderAuth() {
     me = null;
     showChrome(false);
+    document.body.classList.remove('serpent');
     document.body.classList.add('night');
     const signup = authMode === 'signup';
     $('#app').innerHTML = `
@@ -225,7 +229,7 @@
       <details class="menu">
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
         <div class="menu-pop">
-          <div class="menu-head">${esc(me.display_name)} ${housePill(me.house)}</div>
+          <div class="menu-head">${esc(me.display_name)} ${housePill(me.house)} ${ownerTag(me)}</div>
           <a href="#/profile">Edit profile and picture</a>
           <a href="#/profile/password">Change password</a>
           ${me.is_owner ? '<a href="#/admin">Owner admin</a>' : ''}
@@ -263,9 +267,10 @@
     const notes = [
       can('lessons') && { href: '#/lessons', ico: '📖', title: 'Lessons', text: 'Every plan, ready to teach. Star the ones you love.', count: plural(ls.length, 'plan') },
       can('library') && { href: '#/library', ico: '📚', title: 'Library', text: 'Rules, maps, recipes and traditions, all in one place.', count: plural(lib.length, 'page') },
-      can('members') && { href: '#/members', ico: '🎩', title: 'Members', text: 'See who plays here and which house they belong to.', count: plural(ms.length, 'member') }
+      can('members') && { href: '#/members', ico: '🎩', title: 'Members', text: 'See who plays here and which house they belong to.', count: plural(ms.length, 'member') },
+      can('serpents') && { href: '#/serpents', ico: '🐍', title: 'The Serpents Hour', text: 'Speak softly. The society is waiting.', count: 'Members only', cls: 'sticky-serpent' }
     ].filter(Boolean).map((t, i) => `
-      <a class="sticky sticky-${i % 3}" href="${t.href}"><span class="tape" aria-hidden="true"></span>
+      <a class="sticky sticky-${i % 3} ${t.cls || ''}" href="${t.href}"><span class="tape" aria-hidden="true"></span>
         <span class="sticky-ico">${t.ico}</span><h3>${t.title}</h3><p>${t.text}</p><span class="sticky-count">${t.count}</span></a>`).join('');
 
     const recent = ls.slice(0, 4).map((l) => `
@@ -645,14 +650,92 @@
       <p><a href="#/library/${e.id}">← Back to the page</a></p>` };
   }
 
+  /* ---------- The Serpents Hour ---------- */
+  const SERPENT_ART = `
+    <svg class="serpent-art" viewBox="0 0 220 300" width="220" height="300" aria-hidden="true">
+      <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ddc84"/><stop offset="1" stop-color="#0d5a38"/></linearGradient>
+        <pattern id="sc" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 7a7 7 0 0 1 14 0" fill="none" stroke="#0a3d27" stroke-width="2"/></pattern></defs>
+      <path d="M150 292C40 280 20 230 110 214S200 160 100 140 26 84 120 62" fill="none" stroke="url(#sg)" stroke-width="30" stroke-linecap="round"/>
+      <path d="M150 292C40 280 20 230 110 214S200 160 100 140 26 84 120 62" fill="none" stroke="url(#sc)" stroke-width="30" stroke-linecap="round" opacity=".7"/>
+      <path d="M150 292C40 280 20 230 110 214S200 160 100 140 26 84 120 62" fill="none" stroke="#9af0c0" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 12" opacity=".7"/>
+      <ellipse cx="128" cy="44" rx="30" ry="24" fill="url(#sg)"/><ellipse cx="128" cy="44" rx="30" ry="24" fill="url(#sc)" opacity=".7"/>
+      <ellipse cx="118" cy="38" rx="5.5" ry="8" fill="#f2e14a"/><ellipse cx="140" cy="38" rx="5.5" ry="8" fill="#f2e14a"/>
+      <ellipse cx="118" cy="38" rx="1.6" ry="7" fill="#06140d"/><ellipse cx="140" cy="38" rx="1.6" ry="7" fill="#06140d"/>
+      <path d="M129 66v26M129 92l-8 12M129 92l8 12" stroke="#e0476c" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </svg>`;
+
+  const RANK_FIELDS = [
+    { k: 'name', l: 'Rank name', t: 'text', req: true },
+    { k: 'level', l: 'Level (1 = highest)', t: 'text', req: true },
+    { k: 'blurb', l: 'What this rank means', t: 'textarea', rows: 3 },
+    { k: 'color', l: 'Tag colour (hex, e.g. #2fbf71)', t: 'text' }
+  ];
+
+  async function viewSerpents() {
+    const [ranks, roster, posts, st, people] = await Promise.all([
+      q(sb.from('serpent_ranks').select('*').order('level').order('name')),
+      q(sb.from('serpent_roster').select('*, player:profiles!player_id(display_name)').order('name')),
+      q(sb.from('serpent_posts').select('id,title,body,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('created_at', { ascending: false })),
+      q(sb.from('serpent_settings').select('*').eq('id', 1).single()).catch(() => ({ motto: '', code: '' })),
+      me.is_owner ? q(sb.from('profiles').select('id,display_name').order('display_name')) : []
+    ]);
+    const own = me.is_owner;
+    const safeColor = (c) => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#2fbf71';
+    const tag = (r) => '<span class="rank-tag" style="--rc:' + safeColor(r.color) + '">' + esc(r.name) + '</span>';
+    const chip = (c, r) => `
+      <div class="chip"><span class="chip-name">${esc(c.name)}</span>${r ? tag(r) : '<span class="rank-tag" style="--rc:#6f8f7f">Unranked</span>'}
+        ${c.player ? '<small>played by ' + esc(c.player.display_name) + '</small>' : ''}
+        ${c.notes ? '<p>' + esc(c.notes) + '</p>' : ''}
+        ${own ? '<span class="chip-tools"><button class="btn tiny" data-action="edit-serp-char" data-id="' + c.id + '">Edit</button><button class="btn tiny danger" data-action="del-serp-char" data-id="' + c.id + '">Remove</button></span>' : ''}</div>`;
+
+    const tiers = ranks.map((r) => {
+      const members = roster.filter((c) => c.rank_id === r.id);
+      return `<section class="tier" style="--rc:${safeColor(r.color)}">
+        <header class="tier-head"><span class="tier-level">${esc(r.level)}</span><div><h3>${esc(r.name)}</h3>${r.blurb ? '<p>' + esc(r.blurb) + '</p>' : ''}</div>
+          ${own ? '<span class="chip-tools"><button class="btn tiny" data-action="edit-rank" data-id="' + r.id + '">Edit</button><button class="btn tiny danger" data-action="del-rank" data-id="' + r.id + '">Delete</button></span>' : ''}</header>
+        <div class="chips">${members.length ? members.map((c) => chip(c, r)).join('') : '<p class="quiet">No one holds this rank yet.</p>'}</div></section>`;
+    }).join('');
+    const unranked = roster.filter((c) => !ranks.some((r) => r.id === c.rank_id));
+    const unrankedHtml = unranked.length ? `<section class="tier" style="--rc:#6f8f7f"><header class="tier-head"><span class="tier-level">?</span><div><h3>Unranked</h3></div></header><div class="chips">${unranked.map((c) => chip(c, null)).join('')}</div></section>` : '';
+
+    const whispers = posts.length ? posts.map((p) => `
+      <article class="whisper"><header><span class="byline">${avatar(p.author, 'xs')} ${esc(p.author ? p.author.display_name : 'Someone')}</span><span class="when">${fmtDate(p.created_at)}</span></header>
+        <h3>${esc(p.title)}</h3><div class="body">${md(p.body)}</div>
+        ${(p.author_id === me.id || own) ? '<button class="btn tiny danger" data-action="del-whisper" data-id="' + p.id + '">Delete</button>' : ''}</article>`).join('')
+      : '<p class="quiet">The hall is silent. Leave the first whisper.</p>';
+
+    return {
+      html: `
+        <section class="serp-hero">
+          <div class="serp-hero-text"><p class="serp-eyebrow">Hogwarts · Members only</p>
+            <h1>The Serpents Hour</h1>
+            <p class="motto">“${esc(st.motto || 'Silence is our oldest spell.')}”</p>
+            ${own ? '<button class="btn small" data-action="edit-motto">Change motto</button>' : ''}</div>
+          ${SERPENT_ART}
+        </section>
+
+        <section class="serp-section"><div class="serp-head"><h2>The Hierarchy</h2>
+          ${own ? '<div><button class="btn small" data-action="add-rank">＋ Add a rank</button> <button class="btn small" data-action="add-serp-char">＋ Add a character</button></div>' : ''}</div>
+          <p class="quiet">Ranks and character tags that only exist inside the Hour.</p>
+          <div class="tiers">${tiers || '<p class="quiet">No ranks yet.</p>'}${unrankedHtml}</div></section>
+
+        <section class="serp-section"><div class="serp-head"><h2>The Code</h2>${own ? '<button class="btn small" data-action="edit-code">Edit the Code</button>' : ''}</div>
+          <div class="code-box body">${md(st.code || '')}</div></section>
+
+        <section class="serp-section"><div class="serp-head"><h2>Whispers</h2><button class="btn small" data-action="add-whisper">＋ Leave a whisper</button></div>
+          <div class="whispers">${whispers}</div></section>`,
+      ctx: { ranks, roster, people, st }
+    };
+  }
+
   /* ---------- Members ---------- */
   async function viewMembers() {
-    const ps = await q(sb.from('profiles').select('id,display_name,pronouns,play_role,about,house,avatar_url').order('display_name'));
+    const ps = await q(sb.from('profiles').select('id,display_name,pronouns,play_role,about,house,avatar_url,is_owner').order('display_name'));
     return { html: `
       <header class="page-head"><h1>👥 Members</h1><p class="muted">${ps.length === 1 ? '1 person plays' : ps.length + ' people play'} here.</p></header>
       <div class="grid">${ps.map((p) => `
         <article class="card member">${avatar(p, 'lg')}<div class="member-info"><h3>${esc(p.display_name)}</h3>
-          <p class="meta">${esc(p.play_role)}${p.pronouns ? ' · ' + esc(p.pronouns) : ''}</p>${housePill(p.house)}
+          <p class="meta">${esc(p.play_role)}${p.pronouns ? ' · ' + esc(p.pronouns) : ''}</p>${housePill(p.house)} ${ownerTag(p)}
           ${p.about ? '<p>' + esc(p.about) + '</p>' : ''}</div><div class="mini-banner">${houseBanner(p.house, 36)}</div></article>`).join('')}</div>` };
   }
 
@@ -662,7 +745,7 @@
     return {
       html: `
         <header class="profile-head">${avatar(me, 'xl')}<div><p class="eyebrow">Your profile</p><h1>${esc(me.display_name)}</h1>
-          <p class="muted">${esc(me.house)} · signs in as <code>${esc(me.username)}</code></p></div><div class="mini-banner push">${houseBanner(me.house, 54)}</div></header>
+          <p class="muted">${esc(me.house)} · signs in as <code>${esc(me.username)}</code> ${ownerTag(me)}</p></div><div class="mini-banner push">${houseBanner(me.house, 54)}</div></header>
         <div class="two-col">
           <div>
             <form class="card pad" id="profileForm">
@@ -818,10 +901,9 @@
         <section class="card pad"><h2>Members</h2>
           ${ps.map((p) => `
             <div class="admin-row" data-id="${p.id}">
-              <div class="who">${avatar(p, 'sm')}<div><b>${esc(p.display_name)}</b><br><span class="muted small">@${esc(p.username)}</span></div></div>
+              <div class="who">${avatar(p, 'sm')}<div><b>${esc(p.display_name)}</b><br><span class="muted small">@${esc(p.username)}</span> ${ownerTag(p)}</div></div>
               <label class="field mini"><span>House</span><select data-field="house">${HOUSES.map((h) => '<option' + (h === p.house ? ' selected' : '') + '>' + h + '</option>').join('')}</select></label>
               <div class="checks"><span class="lbl">Pages they can see</span>${pageChecks(p.pages || [], 'data-page')}</div>
-              <label class="check owner-check"><input type="checkbox" data-field="owner" ${p.is_owner ? 'checked' : ''} ${p.id === me.id ? 'disabled' : ''}> Owner (sees everything, can edit everything)</label>
             </div>`).join('')}
           <p class="muted small">Owners see every page whatever is ticked. To delete an account or reset a forgotten password, use Supabase → Authentication → Users.</p>
         </section>
@@ -862,6 +944,7 @@
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const r = parts[0] || firstPage();
     setNav(r === 'profile' || r === 'admin' ? '' : r);
+    document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
     let view;
     try {
@@ -880,6 +963,7 @@
         else view = await viewEntry(parts[1]);
       }
       else if (r === 'members') view = await viewMembers();
+      else if (r === 'serpents') view = await viewSerpents();
       else if (r === 'lessons') {
         if (!parts[1]) view = await viewLessons();
         else if (parts[1] === 'new') view = await viewLessonForm(null);
@@ -891,6 +975,7 @@
       view = { html: '<div class="paper narrow"><h1>Hmm, that did not load</h1><p>' + esc(errMsg(err)) + '</p><p><a href="#/">Back home</a></p></div>' };
     }
     if (tok !== routeTok) return;
+    serpCtx = view.ctx || null;
     $('#app').innerHTML = view.html;
     if (view.after) view.after();
     window.scrollTo(0, 0);
@@ -920,6 +1005,61 @@
         case 'delete-lesson':
           if (confirm('Delete this lesson plan for good?')) { await q(sb.from('lessons').delete().eq('id', d.id)); toast('Lesson deleted'); location.hash = '#/lessons'; }
           break;
+        case 'add-rank':
+          openEditor({ title: 'Add a rank', fields: RANK_FIELDS, values: { level: String(((serpCtx && serpCtx.ranks.length) || 0) + 1), color: '#2fbf71' }, onSave: async (v) => {
+            await q(sb.from('serpent_ranks').insert({ name: v.name, level: parseInt(v.level, 10) || 1, blurb: v.blurb, color: v.color })); toast('Rank added ✓'); route();
+          } });
+          break;
+        case 'edit-rank': {
+          const r = serpCtx.ranks.find((x) => String(x.id) === d.id);
+          openEditor({ title: 'Edit rank', fields: RANK_FIELDS, values: r, onSave: async (v) => {
+            await q(sb.from('serpent_ranks').update({ name: v.name, level: parseInt(v.level, 10) || 1, blurb: v.blurb, color: v.color }).eq('id', d.id)); toast('Saved ✓'); route();
+          } });
+          break;
+        }
+        case 'del-rank':
+          if (confirm('Delete this rank? Characters holding it become Unranked.')) { await q(sb.from('serpent_ranks').delete().eq('id', d.id)); route(); }
+          break;
+        case 'add-serp-char': case 'edit-serp-char': {
+          const ctx = serpCtx, editing = d.action === 'edit-serp-char';
+          const c = editing ? ctx.roster.find((x) => String(x.id) === d.id) : { name: '', notes: '' };
+          const rankNames = ['(Unranked)'].concat(ctx.ranks.map((r) => r.name));
+          const playerNames = ['(No one)'].concat(ctx.people.map((p) => p.display_name));
+          const curRank = c.rank_id ? (ctx.ranks.find((r) => r.id === c.rank_id) || {}).name : '(Unranked)';
+          const curPlayer = c.player_id ? (ctx.people.find((p) => p.id === c.player_id) || {}).display_name : '(No one)';
+          openEditor({ title: editing ? 'Edit character' : 'Add a character',
+            fields: [{ k: 'name', l: 'Character name', t: 'text', req: true }, { k: 'rank', l: 'Rank (their tag)', t: 'select', o: rankNames },
+              { k: 'player', l: 'Played by', t: 'select', o: playerNames }, { k: 'notes', l: 'Notes', t: 'textarea', rows: 4 }],
+            values: { name: c.name, rank: curRank, player: curPlayer, notes: c.notes }, onSave: async (v) => {
+              const rk = ctx.ranks.find((r) => r.name === v.rank), pl = ctx.people.find((p) => p.display_name === v.player);
+              const row = { name: v.name, notes: v.notes, rank_id: rk ? rk.id : null, player_id: pl ? pl.id : null };
+              if (editing) await q(sb.from('serpent_roster').update(row).eq('id', d.id)); else await q(sb.from('serpent_roster').insert(row));
+              toast('Saved ✓'); route();
+            } });
+          break;
+        }
+        case 'del-serp-char':
+          if (confirm('Remove this character from the Hour?')) { await q(sb.from('serpent_roster').delete().eq('id', d.id)); route(); }
+          break;
+        case 'edit-motto':
+          openEditor({ title: 'Change the motto', fields: [{ k: 'motto', l: 'Motto', t: 'text', req: true }], values: { motto: serpCtx.st.motto }, onSave: async (v) => {
+            await q(sb.from('serpent_settings').update({ motto: v.motto }).eq('id', 1)); toast('Saved ✓'); route();
+          } });
+          break;
+        case 'edit-code':
+          openEditor({ title: 'Edit the Code', fields: [{ k: 'code', l: 'The Code', t: 'textarea', rows: 12, help: '## heading · - list · **bold** · > quote' }], values: { code: serpCtx.st.code }, onSave: async (v) => {
+            await q(sb.from('serpent_settings').update({ code: v.code }).eq('id', 1)); toast('Saved ✓'); route();
+          } });
+          break;
+        case 'add-whisper':
+          openEditor({ title: 'Leave a whisper', fields: [{ k: 'title', l: 'Title', t: 'text', req: true }, { k: 'body', l: 'Your message', t: 'textarea', rows: 8, req: true }], values: {}, onSave: async (v) => {
+            await q(sb.from('serpent_posts').insert({ title: v.title, body: v.body })); toast('Whisper left ✓'); route();
+          } });
+          break;
+        case 'del-whisper':
+          if (confirm('Delete this whisper?')) { await q(sb.from('serpent_posts').delete().eq('id', d.id)); route(); }
+          break;
+
         case 'delete-entry':
           if (confirm('Delete this Library page for good?')) { await q(sb.from('library').delete().eq('id', d.id)); toast('Page deleted'); location.hash = '#/library'; }
           break;
@@ -1039,8 +1179,7 @@
     if (!row || !me || !me.is_owner) return;
     const patch = {
       house: row.querySelector('[data-field="house"]').value,
-      pages: Array.from(row.querySelectorAll('[data-page]:checked')).map((c) => c.getAttribute('data-page')),
-      is_owner: row.querySelector('[data-field="owner"]').checked
+      pages: Array.from(row.querySelectorAll('[data-page]:checked')).map((c) => c.getAttribute('data-page'))
     };
     try { await q(sb.from('profiles').update(patch).eq('id', row.dataset.id)); toast('Saved ✓'); }
     catch (err) { toast(errMsg(err)); }
@@ -1060,7 +1199,7 @@
       $('#app').innerHTML = '<div class="paper narrow"><h1>Almost…</h1><p>You are signed in, but your profile could not be found. Ask the owner for help.</p><p class="muted small">' + esc(errMsg(err)) + '</p><button class="btn" data-action="sign-out">Sign out</button></div>';
       return;
     }
-    document.body.classList.remove('night');
+    document.body.classList.remove('night', 'serpent');
     renderHeader();
     if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/' + firstPage();
     else route();
