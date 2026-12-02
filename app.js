@@ -387,6 +387,7 @@
           <button class="linklike" data-action="season-cycle">${seasonLabel()}</button>
           <button class="linklike" data-action="toggle-theme">${themeLabel()}</button>
           <button class="linklike" data-action="toggle-sound">${Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off'}</button>
+          <button class="linklike" data-action="toggle-loadfx">${loadFxOn() ? '✨ Loading magic: on' : '✨ Loading magic: off'}</button>
           <button class="linklike" data-action="sign-out">Sign out</button>
         </div>
       </details>`;
@@ -2291,6 +2292,34 @@
   /* =================================================================
      Router
   ================================================================= */
+  /* ---------- Magical loading screens (shown only while a page really is loading) ---------- */
+  const LOAD_FX = {
+    lessons: ['🪶', ['Sharpening the quills…', 'Fetching the lesson plans…', 'Dusting the blackboard…']],
+    library: ['📚', ['Dusting the shelves…', 'Fetching a ladder for the top shelf…', 'Shushing the portraits…']],
+    faculty: ['🏛️', ['Opening the staffroom door…']],
+    grimoire: ['📖', ['Turning the pages of the Grimoire…', 'Whispering the old words…', 'Waving a wand over the index…']],
+    spellbook: ['📖', ['Turning the pages of the Grimoire…']],
+    apothecary: ['🧪', ['Stirring the cauldron…', 'Counting the ingredients…', 'Checking the cupboard…']],
+    character: ['🪪', ['Unrolling your dossier…', 'Sharpening the pen…']],
+    members: ['👥', ['Calling the roll…']],
+    member: ['👥', ['Calling the roll…']],
+    diaries: ['📌', ['Unlocking the diary cabinet…']],
+    diary: ['📔', ['Opening the diary…']],
+    commonroom: ['🕯️', ['Stoking the fire…', 'Plumping the cushions…']],
+    relations: ['🕸️', ['Untangling the threads…']],
+    map: ['🗺️', ['Unfolding the map…', 'Tapping the parchment…']],
+    serpents: ['🐍', ['Listening for the password…']],
+    common: ['🏰', ['Lighting the candles…']],
+    profile: ['📜', ['Finding your passport…']],
+    admin: ['🗝️', ['Fetching the keys…']]
+  };
+  const loadFxOn = () => { try { return localStorage.getItem('loadfx') !== 'off'; } catch (e) { return true; } };
+  function loadingHtml(r) {
+    const f = LOAD_FX[r] || ['🕯️', ['Lighting the candles…']];
+    if (!loadFxOn()) return '<div class="loadmagic lm-still" role="status"><p>Loading…</p></div>';
+    return '<div class="loadmagic" role="status" aria-live="polite"><div class="lm-wand" aria-hidden="true"><span class="lm-icon">' + f[0] + '</span><i></i><i></i><i></i><i></i><i></i></div><p>' + f[1][Math.floor(Math.random() * f[1].length)] + '</p></div>';
+  }
+
   async function route() {
     if (!me) return;
     const tok = ++routeTok;
@@ -2299,7 +2328,7 @@
     setNav(r === 'profile' || r === 'admin' ? '' : r === 'spellbook' ? (sbKind === 'Potion' ? 'apothecary' : 'grimoire') : (r === 'member') ? 'members' : (r === 'diary') ? (can('diaries') ? 'diaries' : 'members') : r);
     document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
     document.body.classList.remove('w-rain', 'w-thunder', 'w-mist'); { const wb = document.querySelector('.weather'); if (wb) wb.innerHTML = ''; }
-    $('#app').innerHTML = '<p class="empty">Loading…</p>';
+    $('#app').innerHTML = loadingHtml(r);
     let view;
     try {
       if (r === 'profile') view = await viewProfile(parts[1]);
@@ -2693,6 +2722,11 @@
         case 'del-badge':
           if (confirm('Remove this badge?')) { await q(sb.from('badges').delete().eq('id', d.id)); route(); }
           break;
+        case 'toggle-loadfx': {
+          const on = !loadFxOn();
+          try { localStorage.setItem('loadfx', on ? 'on' : 'off'); } catch (e) { /* ignore */ }
+          el.textContent = on ? '✨ Loading magic: on' : '✨ Loading magic: off'; break;
+        }
         case 'season-cycle': {
           const next = SEASONS[(SEASONS.indexOf(getSeasonPref()) + 1) % SEASONS.length];
           try { localStorage.setItem('season', next); } catch (e) { /* ignore */ }
@@ -2836,7 +2870,7 @@
     if (!session) { clearInterval(owlTimer); clearInterval(pingTimer); authMode = 'signin'; envelopeSeen = false; renderAuth(); return; }
     if (me && me.id === session.user.id) return;   // token refresh, nothing to do
     if (flourish) { const f = flourish; flourish = null; await f; }
-    $('#app').innerHTML = '<p class="empty">Loading…</p>';
+    $('#app').innerHTML = loadingHtml('common');
     try {
       me = await q(sb.from('profiles').select('*').eq('id', session.user.id).single());
     } catch (err) {
