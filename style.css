@@ -869,3 +869,32 @@ body.tn .fc .flame { box-shadow: 0 0 calc(26px * var(--s)) calc(9px * var(--s)) 
 @media (max-width: 700px) { .fc:nth-child(even) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .fc, .fc .flame { animation: none; } }
 body.tn .fc .flame { box-shadow: 0 0 calc(26px * var(--s)) calc(9px * var(--s)) rgba(255, 190, 90, .65); }
+
+/* ===== Diary: small previews on the board, open like a book ===== */
+a.pin-card { display: block; text-decoration: none; max-height: 330px; overflow: hidden; cursor: pointer; }
+.pin-card h3 { overflow-wrap: anywhere; }
+.pin-excerpt { margin: 6px 0 8px; font-size: .92rem; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.pin-thumb { position: relative; display: block; width: 100%; height: 96px; margin-top: 6px; overflow: hidden; background: #fff; padding: 5px; box-shadow: 0 2px 6px rgba(0,0,0,.25); transform: rotate(-1.2deg); }
+.pin-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pin-thumb em { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.6); color: #fff; font-style: normal; font-size: .75rem; padding: 1px 8px; border-radius: 999px; }
+.pin-open { display: block; margin-top: 4px; font-family: 'Caveat', cursive; font-size: 1.2rem; color: #b04676; }
+.book { position: relative; max-width: 980px; margin: 8px auto 0; padding: 30px clamp(18px, 5vw, 56px) 22px; background: linear-gradient(90deg, #f6ead2 0%, #fffaf0 6%, #fffdf6 48%, #efe0c4 50%, #fffdf6 52%, #fffaf0 94%, #f6ead2 100%); border: 10px solid #7a3b4f; border-radius: 10px 22px 22px 10px; box-shadow: 0 14px 34px rgba(80, 30, 50, .35), inset 0 0 40px rgba(150, 100, 60, .18); color: #4a2f40; --ink: #4a2f40; --muted: #8a6a80; }
+.book::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 34px; margin-left: -17px; background: linear-gradient(90deg, transparent, rgba(110, 70, 40, .16), transparent); pointer-events: none; }
+.book-head { text-align: center; margin-bottom: 18px; }
+.book-from { font-family: 'Caveat', cursive; font-size: 1.3rem; margin: 0; color: #8a6a80; }
+.book-head h1 { color: #6b2d5c; margin: 0; overflow-wrap: anywhere; }
+.book-date { font-family: 'Caveat', cursive; font-size: 1.25rem; margin: 2px 0 0; color: #8a6a80; }
+.book-pages { background: repeating-linear-gradient(transparent 0 27px, rgba(150, 120, 180, .18) 27px 28px); }
+.book-text { column-count: 2; column-gap: 64px; column-rule: 1px solid rgba(120, 80, 60, .12); font-family: 'Caveat', 'Nunito', cursive; font-size: 1.32rem; line-height: 28px; overflow-wrap: anywhere; color: #3d2535; }
+.book-text p { margin: 0 0 28px; } .book-text h2, .book-text h3 { font-family: 'Caveat', cursive; margin: 0 0 4px; }
+@media (max-width: 760px) { .book-text { column-count: 1; } .book::before { display: none; } }
+.book-pics { margin-top: 22px; justify-content: center; }
+.book-pics .polaroid img { width: 150px; height: 150px; }
+.book-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; padding-top: 12px; border-top: 1px dashed rgba(120, 80, 60, .3); }
+.book-tools { text-align: center; margin: 14px 0 0; }
+body.tn:not(.serpent) .book { background: linear-gradient(90deg, #efe2c8 0%, #fff9ec 6%, #fffbf0 48%, #e8d8ba 50%, #fffbf0 52%, #fff9ec 94%, #efe2c8 100%); }
+body.tn:not(.serpent) .book *:not(.btn):not(.btn *) { color: inherit; }
+body.tn:not(.serpent) .book .book-text, body.tn:not(.serpent) .book .book-text * { color: #3d2535; }
+body.tn:not(.serpent) .book .book-head h1 { color: #6b2d5c; }
+body.tn:not(.serpent) .book .book-from, body.tn:not(.serpent) .book .book-date { color: #8a6a80; }
+body.tn:not(.serpent) .book .btn.ghost { color: #4a2f40; border-color: #b9a0b0; }

@@ -999,15 +999,40 @@
         ${can ? '<div class="editbar"><button class="btn tiny" data-action="edit-char" data-id="' + c.id + '">Edit</button><button class="btn tiny danger" data-action="del-char" data-id="' + c.id + '">Delete</button></div>' : ''}
       </div></article>`;
   }
-  function pinCard(d, mine) {
+  const excerpt = (t, n) => { const x = String(t || '').replace(/[#>*_`|]|\[|\]|---/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, '') + '…' : x; };
+  function pinCard(d) {
     const tilt = (((Number(d.id) * 37) % 7) - 3) * 0.7;
     const pins = ['#d9467d', '#2f9e6b', '#e0a423', '#5b6bd6'][Number(d.id) % 4];
-    const pics = (d.images || []).map((u, i) => '<a class="polaroid" style="--r:' + ((((i * 5 + Number(d.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
-    return `<article class="pin-card" style="--tilt:${tilt}deg;--pin:${pins}"><span class="pin" aria-hidden="true"></span>
-      <p class="pin-date">${fmtDate(d.created_at)}</p>${d.title ? '<h3>' + esc(d.title) + '</h3>' : ''}
-      <div class="body">${md(d.body)}</div>${pics ? '<div class="polaroids">' + pics + '</div>' : ''}
-      ${(mine || me.is_owner) ? '<div class="editbar">' + (mine ? '<button class="btn tiny" data-action="edit-diary" data-id="' + d.id + '">Edit</button>' : '') + '<button class="btn tiny danger" data-action="del-diary" data-id="' + d.id + '">Delete</button></div>' : ''}
-    </article>`;
+    const first = (d.images || [])[0];
+    return `<a class="pin-card" href="#/diary/${d.id}" style="--tilt:${tilt}deg;--pin:${pins}"><span class="pin" aria-hidden="true"></span>
+      <p class="pin-date">${fmtDate(d.created_at)}</p><h3>${esc(d.title || 'Untitled page')}</h3>
+      ${first ? '<span class="pin-thumb"><img src="' + esc(first) + '" alt="" loading="lazy">' + ((d.images || []).length > 1 ? '<em>+' + ((d.images || []).length - 1) + '</em>' : '') + '</span>' : ''}
+      <p class="pin-excerpt">${esc(excerpt(d.body, 110))}</p>
+      <span class="pin-open">Open the page →</span></a>`;
+  }
+  async function viewDiary(id) {
+    const e = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,avatar_url,house)').eq('id', id).single());
+    const all = await q(sb.from('diary_entries').select('id,title,created_at').eq('owner_id', e.owner_id).order('created_at', { ascending: false }));
+    const i = all.findIndex((x) => String(x.id) === String(e.id));
+    const newer = i > 0 ? all[i - 1] : null, older = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
+    const mine = e.owner_id === me.id;
+    const pics = (e.images || []).map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
+    const who = e.owner ? e.owner.display_name : 'someone';
+    return { html: `
+      <p class="crumbs">${can('members') ? '<a href="#/members">Members</a> › ' : ''}<a href="#/member/${e.owner_id}">${esc(who)}</a> › Diary</p>
+      <article class="book">
+        <header class="book-head"><p class="book-from">From the diary of ${esc(who)}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${fmtDate(e.created_at)}</p></header>
+        <div class="book-pages"><div class="book-text body">${md(e.body)}</div></div>
+        ${pics ? '<div class="polaroids book-pics">' + pics + '</div>' : ''}
+        <footer class="book-foot">
+          ${older ? '<a class="btn small ghost" href="#/diary/' + older.id + '">← Earlier page</a>' : '<span></span>'}
+          <a class="btn small ghost" href="#/member/${e.owner_id}">Back to the board</a>
+          ${newer ? '<a class="btn small ghost" href="#/diary/' + newer.id + '">Later page →</a>' : '<span></span>'}
+        </footer>
+      </article>
+      ${(mine || me.is_owner) ? '<p class="book-tools">' + (mine ? '<button class="btn small" data-action="edit-diary" data-id="' + e.id + '">Edit this page</button> ' : '') + '<button class="btn small danger" data-action="del-diary" data-id="' + e.id + '" data-owner="' + e.owner_id + '">Delete</button></p>' : ''}`,
+      ctx: { diary: [e] },
+      after() { Sound.flip(); } };
   }
   async function viewMember(id) {
     const [p, chars, diary] = await Promise.all([
@@ -1029,7 +1054,7 @@
         <div class="sheets">${chars.length ? chars.map((c) => sheetCard(c, mine)).join('') : '<p class="empty">No characters yet.</p>'}</div></section>
 
       <section class="mp-section"><div class="mp-title"><h2>📌 Diary</h2>${mine ? '<button class="btn small" data-action="add-diary">＋ Write a diary entry</button>' : ''}</div>
-        <div class="corkboard">${diary.length ? diary.map((d) => pinCard(d, mine)).join('') : '<p class="cork-empty">The board is empty. Pin the first page of the diary.</p>'}</div></section>`,
+        <div class="corkboard">${diary.length ? diary.map((d) => pinCard(d)).join('') : '<p class="cork-empty">The board is empty. Pin the first page of the diary.</p>'}</div></section>`,
       ctx: { diary } };
   }
 
@@ -1233,13 +1258,14 @@
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const r = parts[0] || firstPage();
-    setNav(r === 'profile' || r === 'admin' ? '' : r === 'member' ? 'members' : r);
+    setNav(r === 'profile' || r === 'admin' ? '' : (r === 'member' || r === 'diary') ? 'members' : r);
     document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
     let view;
     try {
       if (r === 'profile') view = await viewProfile(parts[1]);
       else if (r === 'member' && (can('members') || parts[1] === me.id)) view = await viewMember(parts[1]);
+      else if (r === 'diary') view = await viewDiary(parts[1]);
       else if (r === 'admin') view = await viewAdmin();
       else if (!PAGES.some((p) => p.k === r)) view = { html: '<div class="paper narrow"><h1>Page not found</h1><p>That page seems to have wandered off. <a href="#/">Back home</a>.</p></div>' };
       else if (!can(r)) view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login. Ask them if you think that is a mistake.</p></div>' };
@@ -1418,7 +1444,7 @@
           break;
         }
         case 'del-diary':
-          if (confirm('Take this entry down from the board?')) { await q(sb.from('diary_entries').delete().eq('id', d.id)); route(); }
+          if (confirm('Take this entry down from the board?')) { await q(sb.from('diary_entries').delete().eq('id', d.id)); if (d.owner) location.hash = '#/member/' + d.owner; else route(); }
           break;
         case 'add-char': case 'add-mychar':
           openEditor({ title: 'Add a character', fields: CHAR_FIELDS, values: { play_role: 'Student', house: 'Unsorted', blood_status: 'Unknown', images: [] }, onSave: async (v) => {
