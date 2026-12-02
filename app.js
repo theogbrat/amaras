@@ -7,6 +7,12 @@
   const CFG = window.NOTEBOOK_CONFIG || {};
   const $ = (s, r) => (r || document).querySelector(s);
 
+  /* Day / night theme */
+  const getTheme = () => { try { return localStorage.getItem('theme') === 'night' ? 'night' : 'day'; } catch (e) { return 'day'; } };
+  const themeLabel = () => getTheme() === 'night' ? '☀️ Switch to day' : '🌙 Switch to night';
+  function applyTheme(on) { document.body.classList.toggle('tn', !!on && getTheme() === 'night'); }
+  function setTheme(t) { try { localStorage.setItem('theme', t); } catch (e) { /* ignore */ } applyTheme(true); }
+
   /* Paper sounds, made in the browser (no audio files needed) */
   const Sound = (() => {
     let ctx = null, lastFlip = 0;
@@ -211,8 +217,8 @@
     if (!inp) return;
     const k = inp.getAttribute('data-pics'), f = edFields.find((x) => x.k === k);
     const files = Array.from(inp.files); inp.value = '';
-    const room = 12 - edPics[k].length;
-    if (files.length > room) toast('Only 12 pictures fit.');
+    const cap = f.max || 12, room = cap - edPics[k].length;
+    if (files.length > room) toast('Only ' + cap + (cap === 1 ? ' picture fits' : ' pictures fit') + ' here.');
     for (const file of files.slice(0, Math.max(room, 0))) {
       if (!/^image\//.test(file.type) || file.size > 5 * 1024 * 1024) { toast('"' + file.name + '" skipped: pictures only, under 5 MB.'); continue; }
       try {
@@ -232,7 +238,7 @@
 
   let envelopeSeen = false;
   function renderAuth() {
-    me = null;
+    me = null; document.body.classList.remove('tn');
     showChrome(false);
     document.body.classList.remove('serpent');
     const signup = authMode === 'signup';
@@ -340,9 +346,11 @@
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
         <div class="menu-pop">
           <div class="menu-head">${esc(me.display_name)} ${housePill(me.house)} ${ownerTag(me)}</div>
+          <a href="#/member/${me.id}">My page: characters and diary</a>
           <a href="#/profile">Edit profile and picture</a>
           <a href="#/profile/password">Change password</a>
           ${me.is_owner ? '<a href="#/admin">Owner admin</a>' : ''}
+          <button class="linklike" data-action="toggle-theme">${themeLabel()}</button>
           <button class="linklike" data-action="toggle-sound">${Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off'}</button>
           <button class="linklike" data-action="sign-out">Sign out</button>
         </div>
@@ -467,7 +475,7 @@
 
   async function viewLessons() {
     const [ls, stars] = await Promise.all([
-      q(sb.from('lessons').select('id,subject,year,title,shared,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('created_at', { ascending: false })),
+      q(sb.from('lessons').select('id,subject,year,title,body,shared,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('created_at', { ascending: false })),
       q(sb.from('lesson_stars').select('lesson_id,user_id'))
     ]);
     const counts = {};
@@ -477,7 +485,8 @@
 
     const shelves = () => {
       const list = ls.filter((l) =>
-        (!lf.subject || l.subject === lf.subject) && (!lf.year || String(l.year) === lf.year) && (!lf.teacher || l.author_id === lf.teacher));
+        (!lf.subject || l.subject === lf.subject) && (!lf.year || String(l.year) === lf.year) && (!lf.teacher || l.author_id === lf.teacher) &&
+        (!lf.q || (l.title + ' ' + l.subject + ' ' + (l.author ? l.author.display_name : '') + ' ' + l.body).toLowerCase().indexOf(lf.q) >= 0));
       if (!list.length) return '<p class="empty">No lesson plans match. Clear a filter, or write one!</p>';
       const groups = {};
       list.forEach((l) => { (groups[l.subject] = groups[l.subject] || []).push(l); });
@@ -499,6 +508,7 @@
         <header class="page-head row"><div><h1>Lessons</h1><p class="muted">Pick a subject to browse its plans.</p></div>
           <a class="btn pinkgrad" href="#/lessons/new">＋ New lesson plan</a></header>
         <div class="filter-panel" id="lessonFilters">
+          <input id="lessonSearch" class="search-box" type="search" placeholder="🔍 Search lessons by title, teacher or text…" aria-label="Search lessons" value="${esc(lf.qraw || '')}">
           <div class="chip-row">${chips('subject', [['', 'All subjects']].concat(SUBJECTS.map((x) => [x, (SUBJECT_ICON[x] || '') + ' ' + x])), lf.subject)}</div>
           <div class="chip-row">${chips('year', [['', 'Any year']].concat(YEARS.map((y) => [String(y), 'Year ' + y])), lf.year)}</div>
           <label class="teacher-pick"><span>Taught by</span><select id="teacherSel"><option value="">Anyone</option>${Object.keys(teachers).map((id) => '<option value="' + esc(id) + '"' + (lf.teacher === id ? ' selected' : '') + '>' + esc(teachers[id]) + '</option>').join('')}</select></label>
@@ -512,6 +522,7 @@
           b.parentNode.querySelectorAll('.chip-f').forEach((x) => x.classList.toggle('on', x === b));
           $('#shelves').innerHTML = shelves();
         });
+        $('#lessonSearch').addEventListener('input', (e) => { lf.qraw = e.target.value; lf.q = e.target.value.trim().toLowerCase(); $('#shelves').innerHTML = shelves(); });
         $('#teacherSel').addEventListener('change', (e) => { lf.teacher = e.target.value; $('#shelves').innerHTML = shelves(); });
       }
     };
@@ -635,13 +646,22 @@
   }
 
   /* ---------- Register ---------- */
+  const BLOOD = ['Unknown', 'Pure-blood', 'Half-blood', 'Muggle-born', 'Squib'];
   const CHAR_FIELDS = [
     { k: 'name', l: 'Character name', t: 'text', req: true },
+    { k: 'images', l: 'Picture', t: 'images', bucket: 'profile-images', max: 1 },
     { k: 'play_role', l: 'Role', t: 'select', o: CHAR_ROLES },
     { k: 'house', l: 'House', t: 'select', o: HOUSES },
     { k: 'year', l: 'Year (if a student)', t: 'text' },
-    { k: 'notes', l: 'Notes', t: 'textarea', rows: 5 }
+    { k: 'age', l: 'Age', t: 'text' },
+    { k: 'birthday', l: 'Birthday', t: 'text' },
+    { k: 'blood_status', l: 'Blood status', t: 'select', o: BLOOD },
+    { k: 'wand', l: 'Wand (wood, core, length)', t: 'text' },
+    { k: 'patronus', l: 'Patronus', t: 'text' },
+    { k: 'appearance', l: 'Appearance', t: 'textarea', rows: 3 },
+    { k: 'notes', l: 'Backstory and notes', t: 'textarea', rows: 6 }
   ];
+  const charRow = (v) => ({ name: v.name, play_role: v.play_role, house: v.house, year: v.year, age: v.age, birthday: v.birthday, blood_status: v.blood_status, wand: v.wand, patronus: v.patronus, appearance: v.appearance, notes: v.notes, image_url: (v.images && v.images[0]) || '' });
   const canEditChar = (c) => c.owner_id === me.id || me.is_owner;
 
   async function viewRegister() {
@@ -695,15 +715,16 @@
   const canEditEntry = (e) => e.author_id === me.id || e.shared || me.is_owner;
   const canDeleteEntry = (e) => e.author_id === me.id || me.is_owner;
 
+  let libQ = '';
   async function viewLibrary() {
-    const es = await q(sb.from('library').select('id,title,category,shared,images,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('title'));
-    const shelves = {};
-    es.forEach((e) => { const k = (e.category || '').trim() || 'General'; (shelves[k] = shelves[k] || []).push(e); });
-    const names = Object.keys(shelves).sort((x, y) => x.localeCompare(y));
-    return { html: `
-      <header class="page-head row"><div><h1>📚 Library</h1><p class="muted">Rules, maps, recipes and traditions.</p></div>
-        <a class="btn pinkgrad" href="#/library/new">＋ New library page</a></header>
-      ${names.length ? names.map((n) => `
+    const es = await q(sb.from('library').select('id,title,category,body,shared,images,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('title'));
+    const draw = () => {
+      const t = libQ.trim().toLowerCase();
+      const list = es.filter((e) => !t || (e.title + ' ' + (e.category || '') + ' ' + (e.author ? e.author.display_name : '') + ' ' + e.body).toLowerCase().indexOf(t) >= 0);
+      const shelves = {};
+      list.forEach((e) => { const k = (e.category || '').trim() || 'General'; (shelves[k] = shelves[k] || []).push(e); });
+      const names = Object.keys(shelves).sort((x, y) => x.localeCompare(y));
+      return names.length ? names.map((n) => `
         <section><h2 class="section-title">${esc(n)}</h2>
           <div class="lesson-cards">${shelves[n].map((e) => `
             <a class="lcard" href="#/library/${e.id}">
@@ -711,7 +732,14 @@
               <span class="byline">${avatar(e.author, 'xs')} ${esc(e.author ? e.author.display_name : 'Someone')}</span>
               <span class="badges">${e.shared ? '<span class="pill">Shared</span>' : ''}${(e.images || []).length ? '<span class="pill gold">' + plural(e.images.length, 'picture') + '</span>' : ''}</span>
             </a>`).join('')}</div></section>`).join('')
-        : '<p class="empty">Nothing here yet. Start the first page!</p>'}` };
+        : '<p class="empty">' + (t ? 'Nothing matches that search.' : 'Nothing here yet. Start the first page!') + '</p>';
+    };
+    return { html: `
+      <header class="page-head row"><div><h1>📚 Library</h1><p class="muted">Rules, maps, recipes and traditions.</p></div>
+        <a class="btn pinkgrad" href="#/library/new">＋ New library page</a></header>
+      <div class="filter-panel"><input id="libSearch" class="search-box" type="search" placeholder="🔍 Search the Library by title, shelf or text…" aria-label="Search the Library" value="${esc(libQ)}"></div>
+      <div id="libList">${draw()}</div>`,
+      after() { $('#libSearch').addEventListener('input', (e) => { libQ = e.target.value; $('#libList').innerHTML = draw(); }); } };
   }
 
   async function viewEntry(id) {
@@ -845,6 +873,35 @@
   ];
 
   async function viewSerpents() {
+    let gate = null;
+    try { const g = await sb.rpc('serpent_gate_info'); gate = g.error ? null : g.data; } catch (e) { gate = null; }
+    if (gate && gate.on && !gate.unlocked) {
+      return { html: `
+        <section class="serp-lock">
+          ${SERPENT_ART}
+          <h1>The door is sealed</h1>
+          <p class="quiet">Only those who know may enter.</p>
+          <form id="gateForm" autocomplete="off">
+            <p class="gate-q">${esc(gate.question || 'Speak the word.')}</p>
+            <input id="gateAns" name="ans" type="text" placeholder="Your answer…" autocomplete="off" required>
+            <p id="gateMsg" class="form-msg" role="alert"></p>
+            <button class="btn" type="submit">Speak</button>
+          </form>
+        </section>`,
+        after() {
+          $('#gateAns').focus();
+          $('#gateForm').addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const msg = $('#gateMsg'), btn = ev.target.querySelector('button'); msg.textContent = ''; btn.disabled = true;
+            try {
+              const r = await sb.rpc('serpent_try_unlock', { ans: $('#gateAns').value });
+              if (r.error) throw r.error;
+              if (r.data === true) { toast('The door opens…'); route(); }
+              else { msg.textContent = 'The serpents do not know you. Try again.'; btn.disabled = false; }
+            } catch (err) { msg.textContent = errMsg(err); btn.disabled = false; }
+          });
+        } };
+    }
     const [ranks, roster, posts, st, people, notices] = await Promise.all([
       q(sb.from('serpent_ranks').select('*').order('level').order('name')),
       q(sb.from('serpent_roster').select('*, player:profiles!player_id(display_name)').order('name')),
@@ -891,7 +948,7 @@
           <div class="serp-hero-text"><p class="serp-eyebrow">Hogwarts · Members only</p>
             <h1>The Serpents Hour</h1>
             <p class="motto">“${esc(st.motto || 'Silence is our oldest spell.')}”</p>
-            ${own ? '<button class="btn small" data-action="edit-motto">Change motto</button>' : ''}</div>
+            ${own ? '<button class="btn small" data-action="edit-motto">Change motto</button> <button class="btn small" data-action="edit-gate">' + (gate && gate.on ? '🔒 Secret question' : '🔓 Set a secret question') + '</button>' : ''}</div>
           ${SERPENT_ART}
         </section>
 
@@ -909,7 +966,7 @@
 
         <section class="serp-section"><div class="serp-head"><h2>Whispers</h2><button class="btn small" data-action="add-whisper">＋ Leave a whisper</button></div>
           <div class="whispers">${whispers}</div></section>`,
-      ctx: { ranks, roster, people, st, notices }
+      ctx: { ranks, roster, people, st, notices, gate }
     };
   }
 
@@ -919,14 +976,66 @@
     return { html: `
       <header class="page-head"><h1>👥 Members</h1><p class="muted">${ps.length === 1 ? '1 person plays' : ps.length + ' people play'} here.</p></header>
       <div class="grid">${ps.map((p) => `
-        <article class="card member">${avatar(p, 'lg')}<div class="member-info"><h3>${esc(p.display_name)}</h3>
+        <article class="card member">${avatar(p, 'lg')}<div class="member-info"><h3><a class="plain-link" href="#/member/${p.id}">${esc(p.display_name)}</a></h3>
           <p class="meta">${esc(p.play_role)}${p.pronouns ? ' · ' + esc(p.pronouns) : ''}</p>${housePill(p.house)} ${ownerTag(p)}
-          ${p.about ? '<p>' + esc(p.about) + '</p>' : ''}</div><div class="mini-banner">${houseBanner(p.house, 36)}</div></article>`).join('')}</div>` };
+          ${p.about ? '<p>' + esc(p.about) + '</p>' : ''}<a class="small" href="#/member/${p.id}">Visit their page →</a></div><div class="mini-banner">${houseBanner(p.house, 36)}</div></article>`).join('')}</div>` };
+  }
+
+  /* ---------- A member's own page: character sheets + diary bulletin board ---------- */
+  const dash = (v) => v ? esc(v) : '<span class="muted">—</span>';
+  function sheetCard(c, mine) {
+    const can = mine || me.is_owner;
+    return `<article class="sheet">
+      <div class="sheet-pic">${c.image_url ? '<img src="' + esc(c.image_url) + '" alt="" loading="lazy">' : '<span>' + esc((c.name || '?').charAt(0).toUpperCase()) + '</span>'}</div>
+      <div class="sheet-main">
+        <div class="card-top"><h3>${esc(c.name)}</h3>${housePill(c.house)}</div>
+        <p class="meta">${esc(c.play_role)}${c.year ? ' · ' + esc(c.year) : ''}</p>
+        <dl class="facts">
+          <div><dt>Age</dt><dd>${dash(c.age)}</dd></div><div><dt>Birthday</dt><dd>${dash(c.birthday)}</dd></div>
+          <div><dt>Blood status</dt><dd>${dash(c.blood_status && c.blood_status !== 'Unknown' ? c.blood_status : '')}</dd></div>
+          <div><dt>Wand</dt><dd>${dash(c.wand)}</dd></div><div><dt>Patronus</dt><dd>${dash(c.patronus)}</dd></div>
+        </dl>
+        ${c.appearance ? '<p class="sheet-line"><b>Appearance.</b> ' + esc(c.appearance) + '</p>' : ''}
+        ${c.notes ? '<details class="sheet-story"><summary>Backstory</summary><div class="body">' + md(c.notes) + '</div></details>' : ''}
+        ${can ? '<div class="editbar"><button class="btn tiny" data-action="edit-char" data-id="' + c.id + '">Edit</button><button class="btn tiny danger" data-action="del-char" data-id="' + c.id + '">Delete</button></div>' : ''}
+      </div></article>`;
+  }
+  function pinCard(d, mine) {
+    const tilt = (((Number(d.id) * 37) % 7) - 3) * 0.7;
+    const pins = ['#d9467d', '#2f9e6b', '#e0a423', '#5b6bd6'][Number(d.id) % 4];
+    const pics = (d.images || []).map((u, i) => '<a class="polaroid" style="--r:' + ((((i * 5 + Number(d.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
+    return `<article class="pin-card" style="--tilt:${tilt}deg;--pin:${pins}"><span class="pin" aria-hidden="true"></span>
+      <p class="pin-date">${fmtDate(d.created_at)}</p>${d.title ? '<h3>' + esc(d.title) + '</h3>' : ''}
+      <div class="body">${md(d.body)}</div>${pics ? '<div class="polaroids">' + pics + '</div>' : ''}
+      ${(mine || me.is_owner) ? '<div class="editbar">' + (mine ? '<button class="btn tiny" data-action="edit-diary" data-id="' + d.id + '">Edit</button>' : '') + '<button class="btn tiny danger" data-action="del-diary" data-id="' + d.id + '">Delete</button></div>' : ''}
+    </article>`;
+  }
+  async function viewMember(id) {
+    const [p, chars, diary] = await Promise.all([
+      q(sb.from('profiles').select('id,display_name,pronouns,play_role,about,house,avatar_url,is_owner').eq('id', id).single()),
+      q(sb.from('characters').select('*').eq('owner_id', id).order('name')),
+      q(sb.from('diary_entries').select('*').eq('owner_id', id).order('created_at', { ascending: false })).catch(() => [])
+    ]);
+    const mine = p.id === me.id;
+    return { html: `
+      <p class="crumbs">${can('members') ? '<a href="#/members">Members</a> › ' : ''}${esc(p.display_name)}</p>
+      <section class="mp-head">${avatar(p, 'xl')}
+        <div class="mp-info"><h1>${esc(p.display_name)} ${ownerTag(p)}</h1>
+          <p class="meta">${esc(p.play_role)}${p.pronouns ? ' · ' + esc(p.pronouns) : ''}</p>${housePill(p.house)}
+          ${p.about ? '<p class="mp-about">' + esc(p.about) + '</p>' : ''}
+          ${mine ? '<p><a class="btn small ghost" href="#/profile">Edit my profile</a></p>' : ''}</div>
+        <div class="mini-banner">${houseBanner(p.house, 70)}</div></section>
+
+      <section class="mp-section"><div class="mp-title"><h2>🪪 Character sheets</h2>${mine ? '<button class="btn small" data-action="add-mychar">＋ Add a character</button>' : ''}</div>
+        <div class="sheets">${chars.length ? chars.map((c) => sheetCard(c, mine)).join('') : '<p class="empty">No characters yet.</p>'}</div></section>
+
+      <section class="mp-section"><div class="mp-title"><h2>📌 Diary</h2>${mine ? '<button class="btn small" data-action="add-diary">＋ Write a diary entry</button>' : ''}</div>
+        <div class="corkboard">${diary.length ? diary.map((d) => pinCard(d, mine)).join('') : '<p class="cork-empty">The board is empty. Pin the first page of the diary.</p>'}</div></section>`,
+      ctx: { diary } };
   }
 
   /* ---------- Profile ---------- */
   async function viewProfile(part) {
-    const chars = await q(sb.from('characters').select('*').eq('owner_id', me.id).order('name'));
     return {
       html: `
         <section class="passport">
@@ -950,14 +1059,8 @@
             <div class="pp-save"><button class="btn" type="submit">Save passport</button><p class="muted small" id="saveState">Changes save automatically.</p></div>
           </form>
         </section>
-        <details class="fold" open><summary>Your characters</summary>
-          <div class="fold-body">
-            ${chars.length ? '<ul class="plain">' + chars.map((c) => '<li><b>' + esc(c.name) + '</b> <span class="muted">' + esc(c.play_role) + '</span> ' + housePill(c.house) +
-              ' <button class="btn tiny" data-action="edit-mychar" data-id="' + c.id + '">Edit</button> <button class="btn tiny danger" data-action="del-mychar" data-id="' + c.id + '">Delete</button></li>').join('') + '</ul>'
-              : '<p class="muted">No characters yet.</p>'}
-            <button class="btn small ghost" data-action="add-mychar">＋ Add a character</button>
-          </div>
-        </details>
+        <section class="fold-link"><div><b>Your characters and diary</b><br><small class="muted">Character sheets and your diary bulletin board live on your own page.</small></div>
+          <a class="btn small" href="#/member/${me.id}">Open my page →</a></section>
         <details class="fold" id="password"><summary>Change password</summary>
           <form class="fold-body" id="passwordForm">
             <label class="field"><span>Current password</span><input type="password" name="cur" autocomplete="current-password" required></label>
@@ -1131,12 +1234,13 @@
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const r = parts[0] || firstPage();
-    setNav(r === 'profile' || r === 'admin' ? '' : r);
+    setNav(r === 'profile' || r === 'admin' ? '' : r === 'member' ? 'members' : r);
     document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
     let view;
     try {
       if (r === 'profile') view = await viewProfile(parts[1]);
+      else if (r === 'member' && (can('members') || parts[1] === me.id)) view = await viewMember(parts[1]);
       else if (r === 'admin') view = await viewAdmin();
       else if (!PAGES.some((p) => p.k === r)) view = { html: '<div class="paper narrow"><h1>Page not found</h1><p>That page seems to have wandered off. <a href="#/">Back home</a>.</p></div>' };
       else if (!can(r)) view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login. Ask them if you think that is a mistake.</p></div>' };
@@ -1181,6 +1285,9 @@
     const d = el.dataset;
     try {
       switch (d.action) {
+        case 'toggle-theme': {
+          setTheme(getTheme() === 'night' ? 'day' : 'night'); el.textContent = themeLabel(); break;
+        }
         case 'toggle-sound': {
           Sound.setOn(!Sound.isOn());
           el.textContent = Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off';
@@ -1234,6 +1341,16 @@
         }
         case 'del-serp-char':
           if (confirm('Remove this character from the Hour?')) { await q(sb.from('serpent_roster').delete().eq('id', d.id)); route(); }
+          break;
+        case 'edit-gate':
+          openEditor({ title: 'Secret question for the door', fields: [
+              { k: 'question', l: 'The question people must answer', t: 'text', help: 'e.g. "What did the first Serpent swear on?"' },
+              { k: 'answer', l: 'The answer', t: 'text', help: 'Not case sensitive. Leave the answer BLANK to remove the lock. Saving makes everyone answer again.' }],
+            values: { question: (serpCtx.gate && serpCtx.gate.question) || '', answer: '' }, onSave: async (v) => {
+              const r = await sb.rpc('serpent_set_gate', { q: v.question, a: v.answer });
+              if (r.error) throw r.error;
+              toast(String(v.answer).trim() ? 'Door locked ✓' : 'Lock removed ✓'); route();
+            } });
           break;
         case 'edit-motto':
           openEditor({ title: 'Change the motto', fields: [{ k: 'motto', l: 'Motto', t: 'text', req: true }], values: { motto: serpCtx.st.motto }, onSave: async (v) => {
@@ -1289,16 +1406,31 @@
           break;
         }
 
+        case 'add-diary': case 'edit-diary': {
+          const editing = d.action === 'edit-diary';
+          const e0 = editing ? serpCtx.diary.find((x) => String(x.id) === d.id) : { title: '', body: '', images: [] };
+          openEditor({ title: editing ? 'Edit diary entry' : 'New diary entry',
+            fields: [{ k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }],
+            values: e0, onSave: async (v) => {
+              const row = { title: v.title || '', body: v.body, images: v.images };
+              if (editing) await q(sb.from('diary_entries').update(row).eq('id', d.id)); else await q(sb.from('diary_entries').insert(row));
+              toast('Pinned ✓'); route();
+            } });
+          break;
+        }
+        case 'del-diary':
+          if (confirm('Take this entry down from the board?')) { await q(sb.from('diary_entries').delete().eq('id', d.id)); route(); }
+          break;
         case 'add-char': case 'add-mychar':
-          openEditor({ title: 'Add a character', fields: CHAR_FIELDS, values: { play_role: 'Student', house: 'Unsorted' }, onSave: async (v) => {
-            await q(sb.from('characters').insert({ name: v.name, play_role: v.play_role, house: v.house, year: v.year, notes: v.notes }));
+          openEditor({ title: 'Add a character', fields: CHAR_FIELDS, values: { play_role: 'Student', house: 'Unsorted', blood_status: 'Unknown', images: [] }, onSave: async (v) => {
+            await q(sb.from('characters').insert(charRow(v)));
             toast('Character added ✓'); route();
           } });
           break;
         case 'edit-char': case 'edit-mychar': {
           const c = await q(sb.from('characters').select('*').eq('id', d.id).single());
-          openEditor({ title: 'Edit character', fields: CHAR_FIELDS, values: c, onSave: async (v) => {
-            await q(sb.from('characters').update({ name: v.name, play_role: v.play_role, house: v.house, year: v.year, notes: v.notes }).eq('id', d.id));
+          openEditor({ title: 'Edit character', fields: CHAR_FIELDS, values: Object.assign({}, c, { images: c.image_url ? [c.image_url] : [] }), onSave: async (v) => {
+            await q(sb.from('characters').update(charRow(v)).eq('id', d.id));
             toast('Saved ✓'); route();
           } });
           break;
@@ -1420,6 +1552,7 @@
       return;
     }
     document.body.classList.remove('night', 'serpent');
+    applyTheme(true);
     renderHeader();
     if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/' + firstPage();
     else route();
