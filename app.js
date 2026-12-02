@@ -204,9 +204,11 @@
             <circle cx="50" cy="50" r="44" fill="none" stroke="#f08cb8" stroke-width="5" stroke-dasharray="3 5"/>
             <circle cx="50" cy="50" r="31" fill="none" stroke="#ff9fc4" stroke-width="3"/>
             <text x="50" y="63" text-anchor="middle" font-family="Lora, serif" font-weight="700" font-size="36" fill="#ffd1e3">H</text></svg></div>
+          <div class="letter-body">
           <p class="eyebrow">Hogwarts School of Witchcraft and Wizardry</p>
           <h1>The Hogwarts Athenaeum</h1>
-          <p class="muted">A cosy corner for lessons and friends. ${signup ? 'Make your login below.' : 'Whisper the password to come in.'}</p>
+          <p class="letter-dear">Dear friend,</p>
+          <p class="muted">We are pleased to let you in. ${signup ? 'Please make your login below.' : 'Please sign your name and whisper the password.'}</p>
           <form id="authForm" autocomplete="on">
             <label class="field"><span>Login name</span><input id="au_user" name="username" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="letters, numbers, _"></label>
             <label class="field"><span>Password</span><input id="au_pass" name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="8"></label>
@@ -219,9 +221,24 @@
           <p class="muted small">${signup
             ? 'Already have a login? <button class="linkbtn" data-action="auth-mode" data-mode="signin">Sign in</button>'
             : 'No login yet? Ask the owner to make one for you. <button class="linkbtn" data-action="auth-mode" data-mode="signup">I have an invite code</button>'}</p>
+          </div>
         </div>
       </div>`;
     $('#authForm').addEventListener('submit', onAuthSubmit);
+  }
+
+  /* After a successful sign-in the letter is signed, then flies away. */
+  let flourish = null;
+  function playFlourish(name) {
+    const letter = document.querySelector('.letter');
+    const calm = !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!letter || calm) return null;
+    letter.classList.add('signing');
+    const box = document.createElement('div');
+    box.className = 'signoff';
+    box.innerHTML = '<p class="yours">Yours in mischief,</p><p class="sig">' + esc(name) + '</p><p class="managed">Mischief managed.</p>';
+    letter.appendChild(box);
+    return new Promise((res) => setTimeout(() => { letter.classList.add('flyaway'); setTimeout(res, 800); }, 2600));
   }
 
   async function onAuthSubmit(e) {
@@ -244,9 +261,11 @@
           throw new Error('Could not make that login. Supabase said: "' + m + '"' + (error.code ? ' (' + error.code + ')' : ''));
         }
         if (!data.session) throw new Error('Login made, but the owner needs to switch off "Confirm email" in Supabase. See SETUP.md.');
+        flourish = playFlourish(username);
       } else {
         const { error } = await sb.auth.signInWithPassword({ email: toEmail(username), password });
         if (error) throw new Error('That login name and password did not match.');
+        flourish = playFlourish(username);
       }
     } catch (err) { msg.textContent = errMsg(err); btn.disabled = false; }
   }
@@ -1268,6 +1287,7 @@
   async function handleSession(session) {
     if (!session) { authMode = 'signin'; renderAuth(); return; }
     if (me && me.id === session.user.id) return;   // token refresh, nothing to do
+    if (flourish) { const f = flourish; flourish = null; await f; }
     $('#app').innerHTML = '<p class="empty">Loading…</p>';
     try {
       me = await q(sb.from('profiles').select('*').eq('id', session.user.id).single());
