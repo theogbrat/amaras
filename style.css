@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,700;1,500&family=Nunito:wght@400;600;700&family=Caveat:wght@500;700&family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Pinyon+Script&display=swap");
 :root {
   --bg: #fff3f8; --bg2: #ffe6f1; --card: #ffffff; --ink: #5b3a52; --muted: #9b7a90;
   --pink: #f4a6c6; --pink-deep: #d9679b; --lav: #cdb8ff; --lav-soft: #efe6ff; --gold: #f6d58a;
@@ -289,7 +290,7 @@ main { padding-top: 40px; }
 .lcard:hover, .card:hover { box-shadow: 0 14px 34px rgba(217, 103, 155, .26); }
 .lesson-cards { background: rgba(255, 255, 255, .6); border-color: #f4c3da; }
 blockquote.say { background: #fff0f8; border-left-color: var(--rose); }
-.foot { font-family: 'Caveat', cursive; font-size: 1.15rem; color: var(--plum); }
+.foot { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.15rem; color: var(--plum); }
 .avatar { box-shadow: 0 0 0 3px rgba(255, 255, 255, .9), 0 3px 10px rgba(217, 103, 155, .25); }
 
 /* floating candles + sleepy moon on every page */
@@ -314,7 +315,7 @@ main, .foot { position: relative; z-index: 1; }
 .hero-text .eyebrow { margin: 0 0 6px; }
 .hero-text h1 { font-size: clamp(1.9rem, 4.6vw, 3rem); margin-bottom: 8px; }
 .accent { color: var(--pink-deep); }
-.flavour { font-family: 'Caveat', cursive; font-size: 1.45rem; line-height: 1.3; color: var(--plum); margin: 0 0 14px; max-width: 34em; }
+.flavour { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.45rem; line-height: 1.3; color: var(--plum); margin: 0 0 14px; max-width: 34em; }
 .news-pill-unused { display: inline-block; background: #fff; border: 2px solid #f4c3da; border-radius: 999px; padding: 6px 16px; font-weight: 700; font-size: .92rem; }
 .gold-cards { display: flex; gap: 14px; }
 .gold-card {
@@ -384,7 +385,7 @@ main, .foot { position: relative; z-index: 1; }
 .greet-text { max-width: 640px; }
 .greet-text h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); margin: 0 0 6px; }
 .banner-hang { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: -10px; transform-origin: top center; animation: sway 6s ease-in-out infinite; }
-.banner-label { font-family: 'Caveat', cursive; font-size: 1.3rem; color: var(--plum); }
+.banner-label { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.3rem; color: var(--plum); }
 
 .sticky-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 26px; padding: 18px 4px 8px; }
 .sticky { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 28px 22px 20px; text-decoration: none; color: var(--ink); border-radius: 6px 6px 22px 6px; box-shadow: 0 10px 22px rgba(154, 90, 124, .2), 0 2px 0 rgba(255, 255, 255, .6) inset; transition: transform .2s, box-shadow .2s; }
@@ -591,7 +592,7 @@ body.serpent .avatar { border-color: #2fbf71; background: #0f3a28; color: #6df0a
 .post-pics img { width: 150px; height: 150px; object-fit: cover; border-radius: 12px; border: 1px solid #2a7a55; display: block; }
 .chip { border-left: 4px solid var(--cc, #2fbf71); }
 .chip .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--cc, #2fbf71); margin-right: 8px; box-shadow: 0 0 8px var(--cc, #2fbf71); }
-.code-name { font-family: 'Caveat', cursive; font-size: 1.25rem; color: var(--cc, #7ff0b0); line-height: 1; }
+.code-name { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.25rem; color: var(--cc, #7ff0b0); line-height: 1; }
 body.serpent #editor input[type=file] { color: inherit; }
 dialog input[type=color] { width: 64px; height: 38px; padding: 2px; border-radius: 10px; cursor: pointer; }
 
@@ -599,7 +600,7 @@ dialog input[type=color] { width: 64px; height: 38px; padding: 2px; border-radiu
 .letter-flap { transform-origin: top center; animation: flapOpen .8s .5s ease-in forwards; z-index: 3; }
 .seal { z-index: 4; animation: sealCrack .5s .3s ease-in forwards; }
 .letter-body { animation: inkIn .7s 1.5s ease both; }
-.letter-dear { font-family: 'Caveat', cursive; font-size: 1.6rem; margin: 10px 0 0; color: var(--plum); }
+.letter-dear { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.6rem; margin: 10px 0 0; color: var(--plum); }
 .letter .eyebrow { font-family: 'Cinzel', serif; letter-spacing: .08em; }
 @keyframes flapOpen { 0% { transform: rotateX(0); opacity: 1; } 60% { opacity: 1; } 100% { transform: rotateX(180deg); opacity: 0; } }
 @keyframes sealCrack { 0% { transform: translateX(-50%) scale(1); opacity: 1; } 100% { transform: translateX(-50%) scale(1.5) rotate(18deg); opacity: 0; } }
@@ -608,8 +609,8 @@ dialog input[type=color] { width: 64px; height: 38px; padding: 2px; border-radiu
 .letter { min-height: 0; }
 .letter.signing .letter-body { opacity: 0; transition: opacity .5s; pointer-events: none; height: 0; overflow: hidden; }
 .signoff { text-align: center; padding: 40px 0 30px; }
-.signoff .yours { font-family: 'Caveat', cursive; font-size: 1.7rem; color: var(--plum); margin: 0; opacity: 0; animation: inkIn .6s .5s forwards; }
-.signoff .sig { font-family: 'Caveat', cursive; font-weight: 700; font-size: 3.2rem; color: #6b2d5c; margin: 6px auto 12px; width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; animation: signWrite 1.2s 1s steps(18, end) forwards; }
+.signoff .yours { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.7rem; color: var(--plum); margin: 0; opacity: 0; animation: inkIn .6s .5s forwards; }
+.signoff .sig { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-weight: 700; font-size: 3.2rem; color: #6b2d5c; margin: 6px auto 12px; width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; animation: signWrite 1.2s 1s steps(18, end) forwards; }
 .signoff .managed { font-family: 'Cinzel', serif; letter-spacing: .12em; color: var(--pink-deep); margin: 0; opacity: 0; animation: inkIn .6s 2.1s forwards; }
 @keyframes signWrite { to { width: 100%; } }
 .letter.flyaway { animation: flyAway .8s ease-in forwards; }
@@ -627,7 +628,7 @@ dialog input[type=color] { width: 64px; height: 38px; padding: 2px; border-radiu
 .env-front.r { clip-path: polygon(100% 0, 48% 56%, 100% 100%); background: #efdfbb; }
 .env-front.b { clip-path: polygon(0 100%, 50% 44%, 100% 100%); background: #f7ebd0; border-radius: 0 0 6px 6px; }
 .env-flap { position: absolute; left: 0; right: 0; top: 0; height: 58%; background: linear-gradient(170deg, #f7ebd0, #e7d3ab); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top center; z-index: 5; animation: flapOpen2 .6s .65s ease-in forwards; }
-.env-address { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font-family: 'Caveat', cursive; font-size: 1.6rem; line-height: 1.05; color: #1f6b46; z-index: 4; }
+.env-address { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.6rem; line-height: 1.05; color: #1f6b46; z-index: 4; }
 .env-address small { font-size: 1.15rem; }
 .env-seal { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); z-index: 6; filter: drop-shadow(0 4px 4px rgba(60, 0, 0, .45)); animation: waxCrack .35s .5s ease-in forwards; }
 .letter { animation: letterExpand .7s 1.7s cubic-bezier(.2, .8, .3, 1) both; padding-top: 36px; }
@@ -645,7 +646,7 @@ dialog input[type=color] { width: 64px; height: 38px; padding: 2px; border-radiu
 .env-seal { border: 0; background: none; padding: 0; cursor: pointer; pointer-events: auto; animation: sealPulse 1.8s ease-in-out infinite; }
 .env-seal:hover { transform: translate(-50%, -50%) scale(1.08); }
 .env-seal:focus-visible { outline: 3px solid #e8b84a; outline-offset: 4px; border-radius: 50%; }
-.env-hint { position: absolute; left: 0; right: 0; bottom: -46px; text-align: center; margin: 0; font-family: 'Caveat', cursive; font-size: 1.5rem; color: var(--plum); animation: hintBob 1.8s ease-in-out infinite; }
+.env-hint { position: absolute; left: 0; right: 0; bottom: -46px; text-align: center; margin: 0; font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.5rem; color: var(--plum); animation: hintBob 1.8s ease-in-out infinite; }
 .letter { animation: none; opacity: 0; visibility: hidden; pointer-events: none; }
 @keyframes sealPulse { 0%, 100% { filter: drop-shadow(0 4px 4px rgba(60,0,0,.45)) drop-shadow(0 0 0 rgba(232,184,74,0)); } 50% { filter: drop-shadow(0 4px 4px rgba(60,0,0,.45)) drop-shadow(0 0 14px rgba(232,184,74,.95)); } }
 @keyframes hintBob { 0%, 100% { transform: translateY(0); opacity: .75; } 50% { transform: translateY(4px); opacity: 1; } }
@@ -663,7 +664,7 @@ dialog input[type=color] { width: 64px; height: 38px; padding: 2px; border-radiu
 @media (prefers-reduced-motion: reduce) { .env-seal, .env-hint { animation: none; } }
 
 /* Landing quote */
-.wiz-quote { font-family: 'Caveat', cursive; font-size: 1.55rem; line-height: 1.25; color: var(--plum); margin: 4px 0 14px; max-width: 560px; min-height: 2.5em; opacity: 0; transition: opacity .5s; }
+.wiz-quote { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.55rem; line-height: 1.25; color: var(--plum); margin: 4px 0 14px; max-width: 560px; min-height: 2.5em; opacity: 0; transition: opacity .5s; }
 .wiz-quote.in { opacity: 1; }
 .wiz-quote::before { content: '✦ '; color: var(--pink-deep); }
 
@@ -727,14 +728,14 @@ body.serpent .owl-item { color: #d4f6e2; border-color: #123d2a; } body.serpent .
 .pin-card:hover { transform: rotate(0) scale(1.02); z-index: 2; }
 .pin-card:nth-child(3n+2) { background: #ffe6f0; } .pin-card:nth-child(3n) { background: #e9f1ff; }
 .pin { position: absolute; top: -9px; left: 50%; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff9, transparent 45%), var(--pin, #d9467d); box-shadow: 0 4px 5px rgba(0, 0, 0, .4); }
-.pin-date { margin: 0; font-family: 'Caveat', cursive; font-size: 1.1rem; color: var(--muted); }
-.pin-card h3 { font-family: 'Caveat', cursive; font-size: 1.7rem; margin: 0 0 4px; }
+.pin-date { margin: 0; font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.1rem; color: var(--muted); }
+.pin-card h3 { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.7rem; margin: 0 0 4px; }
 .pin-card .body { font-size: .95rem; overflow-wrap: anywhere; }
 .polaroids { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .polaroid { background: #fff; padding: 6px 6px 18px; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); transform: rotate(var(--r, 0deg)); transition: transform .15s; }
 .polaroid:hover { transform: rotate(0) scale(1.06); }
 .polaroid img { width: 104px; height: 104px; object-fit: cover; display: block; }
-.cork-empty { grid-column: 1 / -1; text-align: center; font-family: 'Caveat', cursive; font-size: 1.5rem; color: #fff7e6; margin: 10px 0; }
+.cork-empty { grid-column: 1 / -1; text-align: center; font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.5rem; color: #fff7e6; margin: 10px 0; }
 .fold-link { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 16px; padding: 14px 20px; background: #fff; border: 2px solid #f4c3da; border-radius: 18px; }
 
 /* search boxes */
@@ -877,16 +878,16 @@ a.pin-card { display: block; text-decoration: none; max-height: 330px; overflow:
 .pin-thumb { position: relative; display: block; width: 100%; height: 96px; margin-top: 6px; overflow: hidden; background: #fff; padding: 5px; box-shadow: 0 2px 6px rgba(0,0,0,.25); transform: rotate(-1.2deg); }
 .pin-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pin-thumb em { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.6); color: #fff; font-style: normal; font-size: .75rem; padding: 1px 8px; border-radius: 999px; }
-.pin-open { display: block; margin-top: 4px; font-family: 'Caveat', cursive; font-size: 1.2rem; color: #b04676; }
+.pin-open { display: block; margin-top: 4px; font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.2rem; color: #b04676; }
 .book { position: relative; max-width: 980px; margin: 8px auto 0; padding: 30px clamp(18px, 5vw, 56px) 22px; background: linear-gradient(90deg, #f6ead2 0%, #fffaf0 6%, #fffdf6 48%, #efe0c4 50%, #fffdf6 52%, #fffaf0 94%, #f6ead2 100%); border: 10px solid #7a3b4f; border-radius: 10px 22px 22px 10px; box-shadow: 0 14px 34px rgba(80, 30, 50, .35), inset 0 0 40px rgba(150, 100, 60, .18); color: #4a2f40; --ink: #4a2f40; --muted: #8a6a80; }
 .book::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 34px; margin-left: -17px; background: linear-gradient(90deg, transparent, rgba(110, 70, 40, .16), transparent); pointer-events: none; }
 .book-head { text-align: center; margin-bottom: 18px; }
-.book-from { font-family: 'Caveat', cursive; font-size: 1.3rem; margin: 0; color: #8a6a80; }
+.book-from { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.3rem; margin: 0; color: #8a6a80; }
 .book-head h1 { color: #6b2d5c; margin: 0; overflow-wrap: anywhere; }
-.book-date { font-family: 'Caveat', cursive; font-size: 1.25rem; margin: 2px 0 0; color: #8a6a80; }
+.book-date { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.25rem; margin: 2px 0 0; color: #8a6a80; }
 .book-pages { background: repeating-linear-gradient(transparent 0 27px, rgba(150, 120, 180, .18) 27px 28px); }
-.book-text { column-count: 2; column-gap: 64px; column-rule: 1px solid rgba(120, 80, 60, .12); font-family: 'Caveat', 'Nunito', cursive; font-size: 1.32rem; line-height: 28px; overflow-wrap: anywhere; color: #3d2535; }
-.book-text p { margin: 0 0 28px; } .book-text h2, .book-text h3 { font-family: 'Caveat', cursive; margin: 0 0 4px; }
+.book-text { column-count: 2; column-gap: 64px; column-rule: 1px solid rgba(120, 80, 60, .12); font-family: 'Caveat', 'Snell Roundhand', 'Segoe Script', cursive; font-size: 1.32rem; line-height: 28px; overflow-wrap: anywhere; color: #3d2535; }
+.book-text p { margin: 0 0 28px; } .book-text h2, .book-text h3 { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; margin: 0 0 4px; }
 @media (max-width: 760px) { .book-text { column-count: 1; } .book::before { display: none; } }
 .book-pics { margin-top: 22px; justify-content: center; }
 .book-pics .polaroid img { width: 150px; height: 150px; }
@@ -905,7 +906,7 @@ body.tn:not(.serpent) .book .btn.ghost { color: #4a2f40; border-color: #b9a0b0; 
 .book-text .book-from, .book-text .book-date { line-height: 1.2; }
 
 /* ===== Common rooms ===== */
-.cr-hero { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 24px 28px; border-radius: 22px; color: var(--hb); background: radial-gradient(500px 220px at 85% 40%, rgba(255, 190, 90, .35), transparent 70%), linear-gradient(135deg, var(--ha), #1b0f12); box-shadow: var(--shadow); margin-bottom: 14px; }
+.cr-hero { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 24px 28px; border-radius: 22px; color: var(--hb); background: radial-gradient(500px 220px at 85% 40%, rgba(255, 190, 90, .35), transparent 70%), linear-gradient(135deg, var(--ha), color-mix(in srgb, var(--ha) 72%, #000)); box-shadow: var(--shadow); margin-bottom: 14px; }
 .cr-hero h1 { color: var(--hb); margin: 0; } .cr-hero .eyebrow { color: var(--hb); opacity: .8; } .cr-sub { margin: 4px 0 0; opacity: .9; }
 .cr-crest { filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
 .cr-tabs { margin-bottom: 10px; }
@@ -918,18 +919,18 @@ body.tn:not(.serpent) .book .btn.ghost { color: #4a2f40; border-color: #b9a0b0; 
 /* ===== Marauder's Map ===== */
 .maraud { max-width: 980px; margin: 0 auto; }
 .m-fold { text-align: center; padding: 70px 24px; background: linear-gradient(135deg, #e8d3a8, #f6e8c8 50%, #dcc18c); border: 3px solid #8b6a3e; border-radius: 6px; box-shadow: 0 10px 28px rgba(80, 50, 20, .4), inset 0 0 50px rgba(120, 80, 30, .35); }
-.m-swear { font-family: 'Caveat', cursive; font-size: clamp(1.6rem, 4vw, 2.4rem); color: #5a3b1c; margin: 0 0 22px; overflow: hidden; white-space: nowrap; width: 0; max-width: 100%; margin-inline: auto; animation: signWrite 3s steps(40, end) .3s forwards; }
+.m-swear { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: clamp(1.6rem, 4vw, 2.4rem); color: #5a3b1c; margin: 0 0 22px; overflow: hidden; white-space: nowrap; width: 0; max-width: 100%; margin-inline: auto; animation: signWrite 3s steps(40, end) .3s forwards; }
 .m-map { padding: 20px; background: linear-gradient(135deg, #e8d3a8, #f6e8c8 50%, #dcc18c); border: 3px solid #8b6a3e; border-radius: 6px; box-shadow: 0 10px 28px rgba(80, 50, 20, .4), inset 0 0 60px rgba(120, 80, 30, .35); text-align: center; animation: inkIn .8s both; }
-.m-title { font-family: 'Caveat', cursive; font-size: 2.6rem; color: #4a2f16; margin: 0 0 10px; }
+.m-title { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 2.6rem; color: #4a2f16; margin: 0 0 10px; }
 .m-board { position: relative; height: 520px; margin: 0 auto 14px; background: repeating-linear-gradient(45deg, transparent 0 18px, rgba(120, 80, 30, .05) 18px 19px); border: 2px dashed rgba(90, 60, 30, .5); border-radius: 8px; }
 .m-room { position: absolute; transform: translate(-50%, -50%); min-width: 120px; padding: 8px 10px; text-align: center; border: 2px solid rgba(90, 60, 30, .55); border-radius: 10px 4px 12px 4px; background: rgba(255, 245, 220, .45); }
 .m-room.busy { background: rgba(255, 224, 150, .7); box-shadow: 0 0 14px rgba(150, 100, 30, .5); }
-.m-name { display: block; font-family: 'Caveat', cursive; font-size: 1.15rem; color: #5a3b1c; line-height: 1.1; }
+.m-name { display: block; font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.15rem; color: #5a3b1c; line-height: 1.1; }
 .m-foot { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; animation: tread 2.2s ease-in-out infinite; animation-delay: calc(var(--i) * .4s); }
-.m-foot b { font-family: 'Caveat', cursive; font-size: 1.15rem; color: #2f1d0c; }
+.m-foot b { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.15rem; color: #2f1d0c; }
 .m-foot .steps { display: inline-block; transform: rotate(-20deg); filter: sepia(1) saturate(2) brightness(.45); }
 @keyframes tread { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
-.m-empty { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; font-family: 'Caveat', cursive; font-size: 1.3rem; color: #6b4a28; }
+.m-empty { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.3rem; color: #6b4a28; }
 @media (max-width: 760px) { .m-board { height: 640px; } .m-room { min-width: 90px; padding: 4px 6px; } .m-name { font-size: .95rem; } }
 
 /* ===== Bonds ===== */
@@ -949,10 +950,10 @@ body.tn:not(.serpent) .book .btn.ghost { color: #4a2f40; border-color: #b9a0b0; 
 .sb-page { background: linear-gradient(180deg, #fffdf6, #fbf1dc); border: 2px solid #d9c2a0; border-radius: 4px 16px 16px 4px; border-left: 10px solid #7a3b4f; box-shadow: var(--shadow); padding: 12px 16px; color: #4a2f40; --ink: #4a2f40; --muted: #8a6a80; }
 .sb-page summary { list-style: none; cursor: pointer; display: grid; gap: 4px; justify-content: stretch; }
 .sb-page summary::-webkit-details-marker { display: none; } .sb-page summary::before, .sb-page summary::after { content: none !important; }
-.sb-name { font-family: 'Caveat', cursive; font-size: 1.8rem; line-height: 1; color: #6b2d5c; }
+.sb-name { font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.8rem; line-height: 1; color: #6b2d5c; }
 .sb-words { font-style: italic; font-family: 'Lora', serif; color: #8a4a6a; }
 .sb-tags { display: flex; gap: 6px; flex-wrap: wrap; } .sb-effect { font-size: .92rem; }
-.sb-more { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cdb48f; } .sb-more h4 { margin: 6px 0 2px; font-family: 'Caveat', cursive; font-size: 1.3rem; color: #7a3b4f; }
+.sb-more { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cdb48f; } .sb-more h4 { margin: 6px 0 2px; font-family: 'Caveat', 'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', cursive; font-size: 1.3rem; color: #7a3b4f; }
 
 /* ===== Seasons ===== */
 .season { position: fixed; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
@@ -969,7 +970,7 @@ body.s-winter::after { content: ''; position: fixed; left: 0; right: 0; top: 0; 
 
 /* ===== Illuminated-manuscript skin (my own look) ===== */
 :root { --paper: #fbf1de; --paper2: #f4e3c2; --wine: #7a2a45; --wine-deep: #55192f; --gold: #c9a24a; --ink: #3b2230; --muted: #7d5d70; --pink: #d98aa3; --pink-deep: #9a3a58; --line: #e0c9a8; }
-body:not(.serpent) { font-family: 'EB Garamond', Georgia, serif; font-size: 1.12rem; line-height: 1.55; background: radial-gradient(1200px 700px at 20% 0%, #fff4e4, transparent 60%), radial-gradient(900px 600px at 100% 100%, #f3d6dd, transparent 60%), linear-gradient(180deg, #f8e6d6, #f3d9d2) fixed; }
+body:not(.serpent) { font-family: 'EB Garamond', Georgia, serif; font-size: 1.12rem; line-height: 1.55; background: radial-gradient(1200px 700px at 20% 0%, #fde9c8, transparent 60%), radial-gradient(900px 600px at 100% 100%, #f2cdb0, transparent 60%), linear-gradient(180deg, #f4dcbb, #efcfb2) fixed; }
 body:not(.serpent) h1,
 body:not(.serpent) h2,
 body:not(.serpent) h3,
@@ -1062,3 +1063,10 @@ body:not(.serpent) .top .menu summary *, body:not(.serpent) .top .owl summary * 
 .m-board { overflow: hidden; }
 .m-room { max-width: 44%; }
 @media (max-width: 760px) { .m-room { min-width: 0; max-width: 40%; } .m-name { font-size: .85rem; } }
+
+/* common-room banner text stays readable on the dark house gradient */
+body:not(.serpent) .cr-hero h1 { color: var(--hb); text-shadow: 0 1px 6px rgba(0,0,0,.25); }
+body:not(.serpent) .cr-hero .eyebrow, body:not(.serpent) .cr-hero .cr-sub { color: var(--hb); opacity: .95; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+body:not(.serpent) .cr-hero h1::after { display: none; }
+/* candles glow a little brighter on the warmer paper */
+.fc { filter: drop-shadow(0 0 14px rgba(255, 190, 80, .75)); }
