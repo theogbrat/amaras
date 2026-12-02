@@ -42,7 +42,7 @@
   }
 
   const PAGES = [
-    { k: 'common', label: 'The Landing', icon: '🛋️', blurb: 'The front door of the notebook.' },
+    { k: 'common', label: 'The Landing', icon: '🏰', blurb: 'The front door of the notebook.' },
     { k: 'lessons', label: 'Lessons', icon: '🎓', blurb: 'Lesson plans for the professors.' },
     { k: 'library', label: 'Library', icon: '📚', blurb: 'Reference notes and house rules.' },
     { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' },
@@ -156,21 +156,22 @@
   /* =================================================================
      Auth screen
   ================================================================= */
-  function showChrome(on) { $('#top').hidden = !on; }
+  function showChrome(on) { $('#top').hidden = !on; document.body.classList.toggle('has-side', !!on); }
 
   function renderAuth() {
     me = null;
     showChrome(false);
     document.body.classList.remove('serpent');
-    document.body.classList.add('night');
     const signup = authMode === 'signup';
     $('#app').innerHTML = `
-      <div class="night-deco" aria-hidden="true">
-        <div class="candle c1"><i></i></div><div class="candle c2"><i></i></div><div class="candle c3"><i></i></div>
-        <div class="moon"><svg viewBox="0 0 100 100" width="100%" height="100%"><path d="M62 6a44 44 0 1 0 32 72A36 36 0 1 1 62 6z" fill="#fde9a8"/></svg></div>
-      </div>
+      <div class="auth-bunting" aria-hidden="true"></div>
       <div class="auth-wrap">
-        <div class="paper narrow auth-card">
+        <div class="paper narrow auth-card letter">
+          <div class="letter-flap" aria-hidden="true"></div>
+          <div class="seal" aria-hidden="true"><svg viewBox="0 0 100 100" width="84" height="84"><circle cx="50" cy="50" r="44" fill="#d9467d"/>
+            <circle cx="50" cy="50" r="44" fill="none" stroke="#f08cb8" stroke-width="5" stroke-dasharray="3 5"/>
+            <circle cx="50" cy="50" r="31" fill="none" stroke="#ff9fc4" stroke-width="3"/>
+            <text x="50" y="63" text-anchor="middle" font-family="Lora, serif" font-weight="700" font-size="36" fill="#ffd1e3">H</text></svg></div>
           <p class="eyebrow">Hogwarts School of Witchcraft and Wizardry</p>
           <h1>The Hogwarts Athenaeum</h1>
           <p class="muted">A cosy corner for lessons and friends. ${signup ? 'Make your login below.' : 'Whisper the password to come in.'}</p>
@@ -224,7 +225,7 @@
   function renderHeader() {
     showChrome(true);
     $('#nav').innerHTML = PAGES.filter((p) => can(p.k)).map((p) =>
-      '<a href="#/' + p.k + '" data-route="' + p.k + '">' + p.label + '</a>').join('');
+      '<a href="#/' + p.k + '" data-route="' + p.k + '"><span class="nav-ico" aria-hidden="true">' + p.icon + '</span><span>' + p.label + '</span></a>').join('');
     $('#userMenu').innerHTML = `
       <details class="menu">
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
@@ -293,6 +294,8 @@
 
   /* ---------- Lessons ---------- */
   const lf = { subject: '', year: '', teacher: '' };
+  const SHELF_COLORS = ['#f08cb8', '#b79af0', '#f2c26b', '#7fc8b2', '#8fb4f0', '#f0a07a', '#c9a0dc', '#9ccf7c', '#e98aa0', '#7fb8d8'];
+  const shelfColor = (subject) => SHELF_COLORS[Math.max(0, SUBJECTS.indexOf(subject)) % SHELF_COLORS.length];
 
   async function viewLessons() {
     const [ls, stars] = await Promise.all([
@@ -300,46 +303,48 @@
       q(sb.from('lesson_stars').select('lesson_id,user_id'))
     ]);
     const counts = {};
-    stars.forEach((s) => { counts[s.lesson_id] = (counts[s.lesson_id] || 0) + 1; });
+    stars.forEach((x) => { counts[x.lesson_id] = (counts[x.lesson_id] || 0) + 1; });
     const teachers = {};
     ls.forEach((l) => { if (l.author_id && l.author) teachers[l.author_id] = l.author.display_name; });
 
-    const cards = () => {
+    const shelves = () => {
       const list = ls.filter((l) =>
         (!lf.subject || l.subject === lf.subject) && (!lf.year || String(l.year) === lf.year) && (!lf.teacher || l.author_id === lf.teacher));
-      if (!list.length) return '<p class="empty">No lesson plans match. Try "All subjects" or write one!</p>';
-      return list.map((l) => `
-        <a class="lcard" href="#/lessons/${l.id}">
-          <span class="kicker">${esc(l.subject)} · Year ${l.year}</span>
-          <h3>${esc(l.title)}</h3>
-          <span class="byline">${avatar(l.author, 'xs')} ${esc(l.author ? l.author.display_name : 'Someone')}</span>
-          <span class="badges">${l.shared ? '<span class="pill">Shared</span>' : ''}${counts[l.id] ? '<span class="pill gold">' + plural(counts[l.id], 'star') + '</span>' : ''}</span>
-        </a>`).join('');
+      if (!list.length) return '<p class="empty">No lesson plans match. Clear a filter, or write one!</p>';
+      const groups = {};
+      list.forEach((l) => { (groups[l.subject] = groups[l.subject] || []).push(l); });
+      const order = SUBJECTS.concat(Object.keys(groups).filter((k) => SUBJECTS.indexOf(k) < 0)).filter((k) => groups[k]);
+      return order.map((subj) => `
+        <section class="shelf" style="--sc:${shelfColor(subj)}">
+          <h2><span class="shelf-ico">${SUBJECT_ICON[subj] || '📖'}</span> ${esc(subj)} <small>${plural(groups[subj].length, 'plan')}</small></h2>
+          <div class="spines">${groups[subj].slice().sort((x, y) => x.year - y.year).map((l) => `
+            <a class="spine" href="#/lessons/${l.id}"><span class="spine-year">Y${l.year}</span>
+              <span class="spine-main"><b>${esc(l.title)}</b><small>${avatar(l.author, 'xs')} ${esc(l.author ? l.author.display_name : 'Someone')}</small></span>
+              <span class="spine-badges">${l.shared ? '<span class="pill">Shared</span>' : ''}${counts[l.id] ? '<span class="pill gold">★ ' + counts[l.id] + '</span>' : ''}</span></a>`).join('')}</div>
+        </section>`).join('');
     };
-    const opt = (val, label, cur) => '<option value="' + esc(val) + '"' + (String(cur) === String(val) ? ' selected' : '') + '>' + esc(label) + '</option>';
+    const chips = (name, items, cur) => items.map((it) =>
+      '<button type="button" class="chip-f' + (String(cur) === String(it[0]) ? ' on' : '') + '" data-filter="' + name + '" data-val="' + esc(it[0]) + '">' + esc(it[1]) + '</button>').join('');
 
     return {
       html: `
-        <header class="page-head row"><h1>Lessons</h1><a class="btn pinkgrad" href="#/lessons/new">＋ New lesson plan</a></header>
-        <div class="note"><span class="note-ico">🧪</span><div>
-          <b>Lesson plans.</b> Step-by-step plans for each class, with pictures, that any professor can pick up and teach.
-          <br><span class="muted">Filter by subject, year or teacher. Tap the star on a plan you like.</span></div></div>
-        <form class="filters" id="lessonFilters">
-          <label class="field"><span>Subject</span><select name="subject"><option value="">All subjects</option>${SUBJECTS.map((s) => opt(s, s, lf.subject)).join('')}</select></label>
-          <label class="field"><span>Year</span><select name="year"><option value="">Any year</option>${YEARS.map((y) => opt(y, 'Year ' + y, lf.year)).join('')}</select></label>
-          <label class="field"><span>Teacher</span><select name="teacher"><option value="">Anyone</option>${Object.keys(teachers).map((id) => opt(id, teachers[id], lf.teacher)).join('')}</select></label>
-          <button class="btn ghost" type="submit">Show</button>
-        </form>
-        <div class="lesson-cards" id="lessonCards">${cards()}</div>`,
+        <header class="page-head row"><div><h1>Lessons</h1><p class="muted">Pick a subject to browse its plans.</p></div>
+          <a class="btn pinkgrad" href="#/lessons/new">＋ New lesson plan</a></header>
+        <div class="filter-panel" id="lessonFilters">
+          <div class="chip-row">${chips('subject', [['', 'All subjects']].concat(SUBJECTS.map((x) => [x, (SUBJECT_ICON[x] || '') + ' ' + x])), lf.subject)}</div>
+          <div class="chip-row">${chips('year', [['', 'Any year']].concat(YEARS.map((y) => [String(y), 'Year ' + y])), lf.year)}</div>
+          <label class="teacher-pick"><span>Taught by</span><select id="teacherSel"><option value="">Anyone</option>${Object.keys(teachers).map((id) => '<option value="' + esc(id) + '"' + (lf.teacher === id ? ' selected' : '') + '>' + esc(teachers[id]) + '</option>').join('')}</select></label>
+        </div>
+        <div id="shelves">${shelves()}</div>`,
       after() {
-        const form = $('#lessonFilters');
-        const apply = () => {
-          const fd = new FormData(form);
-          lf.subject = fd.get('subject') || ''; lf.year = fd.get('year') || ''; lf.teacher = fd.get('teacher') || '';
-          $('#lessonCards').innerHTML = cards();
-        };
-        form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
-        form.addEventListener('change', apply);
+        const panel = $('#lessonFilters');
+        panel.addEventListener('click', (e) => {
+          const b = e.target.closest('.chip-f'); if (!b) return;
+          lf[b.getAttribute('data-filter')] = b.getAttribute('data-val');
+          b.parentNode.querySelectorAll('.chip-f').forEach((x) => x.classList.toggle('on', x === b));
+          $('#shelves').innerHTML = shelves();
+        });
+        $('#teacherSel').addEventListener('change', (e) => { lf.teacher = e.target.value; $('#shelves').innerHTML = shelves(); });
       }
     };
   }
@@ -744,42 +749,44 @@
     const chars = await q(sb.from('characters').select('*').eq('owner_id', me.id).order('name'));
     return {
       html: `
-        <header class="profile-head">${avatar(me, 'xl')}<div><p class="eyebrow">Your profile</p><h1>${esc(me.display_name)}</h1>
-          <p class="muted">${esc(me.house)} · signs in as <code>${esc(me.username)}</code> ${ownerTag(me)}</p></div><div class="mini-banner push">${houseBanner(me.house, 54)}</div></header>
-        <div class="two-col">
-          <div>
-            <form class="card pad" id="profileForm">
-              <h2>About you</h2>
-              <div class="pic-row">${avatar(me, 'lg')}
-                <div class="pic-controls"><span class="lbl">Profile picture</span>
-                  <label class="btn ghost small filebtn">Choose a picture<input type="file" id="picFile" accept="image/*" hidden></label>
-                  <small class="muted">After you pick one, drag and zoom it so your face sits in the circle.</small>
-                  ${me.avatar_url ? '<button type="button" class="btn small danger" data-action="remove-pic">Remove my picture</button>' : ''}
-                </div></div>
-              <label class="field"><span>Display name</span><input name="display_name" required maxlength="40" value="${esc(me.display_name)}"></label>
-              <label class="field"><span>Pronouns</span><input name="pronouns" maxlength="40" placeholder="she/her, he/him, they/them" value="${esc(me.pronouns)}"></label>
-              <label class="field"><span>The role you mostly play</span><select name="play_role">${ROLES.map((r) => '<option' + (r === me.play_role ? ' selected' : '') + '>' + r + '</option>').join('')}</select></label>
-              <label class="field"><span>A little about you</span><textarea name="about" rows="5" maxlength="1000">${esc(me.about)}</textarea></label>
-              <button class="btn wide" type="submit">Save my profile</button>
-              <p class="muted small" id="saveState">Everything you type here saves by itself.<br>Only the owner can move you to another house.</p>
-            </form>
+        <section class="passport">
+          <header class="pp-cover"><span>The Hogwarts Athenaeum</span><b>MEMBER PASSPORT</b></header>
+          <form id="profileForm" class="pp-body">
+            <div class="pp-photo">${avatar(me, 'xl')}
+              <label class="btn ghost small filebtn">Change photo<input type="file" id="picFile" accept="image/*" hidden></label>
+              ${me.avatar_url ? '<button type="button" class="btn small danger" data-action="remove-pic">Remove photo</button>' : ''}
+              <small class="muted">Pick a picture, then drag and zoom to centre your face.</small>
+            </div>
+            <div class="pp-fields">
+              <label class="field"><span>Name</span><input name="display_name" required maxlength="40" value="${esc(me.display_name)}"></label>
+              <div class="form-row">
+                <label class="field"><span>Pronouns</span><input name="pronouns" maxlength="40" placeholder="she/her, he/him, they/them" value="${esc(me.pronouns)}"></label>
+                <label class="field"><span>Role you play</span><select name="play_role">${ROLES.map((r) => '<option' + (r === me.play_role ? ' selected' : '') + '>' + r + '</option>').join('')}</select></label>
+              </div>
+              <div class="pp-house"><div class="pp-banner">${houseBanner(me.house, 46)}</div>
+                <div><span class="lbl">House</span><b>${esc(me.house)}</b> ${ownerTag(me)}<br><small class="muted">Set by the owner · signs in as <code>${esc(me.username)}</code></small></div></div>
+            </div>
+            <label class="field pp-about"><span>About you</span><textarea name="about" rows="4" maxlength="1000">${esc(me.about)}</textarea></label>
+            <div class="pp-save"><button class="btn" type="submit">Save passport</button><p class="muted small" id="saveState">Changes save automatically.</p></div>
+          </form>
+        </section>
+        <details class="fold" open><summary>Your characters</summary>
+          <div class="fold-body">
+            ${chars.length ? '<ul class="plain">' + chars.map((c) => '<li><b>' + esc(c.name) + '</b> <span class="muted">' + esc(c.play_role) + '</span> ' + housePill(c.house) +
+              ' <button class="btn tiny" data-action="edit-mychar" data-id="' + c.id + '">Edit</button> <button class="btn tiny danger" data-action="del-mychar" data-id="' + c.id + '">Delete</button></li>').join('') + '</ul>'
+              : '<p class="muted">No characters yet.</p>'}
+            <button class="btn small ghost" data-action="add-mychar">＋ Add a character</button>
           </div>
-          <div>
-            <section class="card pad"><h2>Your characters</h2>
-              ${chars.length ? '<ul class="plain">' + chars.map((c) => '<li><b>' + esc(c.name) + '</b> <span class="muted">' + esc(c.play_role) + '</span> ' + housePill(c.house) +
-                ' <button class="btn tiny" data-action="edit-mychar" data-id="' + c.id + '">Edit</button> <button class="btn tiny danger" data-action="del-mychar" data-id="' + c.id + '">Delete</button></li>').join('') + '</ul>'
-                : '<p class="muted">No characters yet.</p>'}
-              <button class="btn small ghost" data-action="add-mychar">＋ Add a character</button>
-            </section>
-            <form class="card pad" id="passwordForm"><h2 id="password">Change password</h2>
-              <label class="field"><span>Current password</span><input type="password" name="cur" autocomplete="current-password" required></label>
-              <label class="field"><span>New password</span><input type="password" name="n1" autocomplete="new-password" minlength="8" required></label>
-              <label class="field"><span>New password again</span><input type="password" name="n2" autocomplete="new-password" minlength="8" required></label>
-              <p id="pwMsg" class="form-msg" role="alert"></p>
-              <button class="btn wide" type="submit">Change password</button>
-            </form>
-          </div>
-        </div>`,
+        </details>
+        <details class="fold" id="password"><summary>Change password</summary>
+          <form class="fold-body" id="passwordForm">
+            <label class="field"><span>Current password</span><input type="password" name="cur" autocomplete="current-password" required></label>
+            <label class="field"><span>New password</span><input type="password" name="n1" autocomplete="new-password" minlength="8" required></label>
+            <label class="field"><span>New password again</span><input type="password" name="n2" autocomplete="new-password" minlength="8" required></label>
+            <p id="pwMsg" class="form-msg" role="alert"></p>
+            <button class="btn" type="submit">Change password</button>
+          </form>
+        </details>`,
       after() {
         const form = $('#profileForm');
         let timer;
@@ -819,7 +826,7 @@
             e.target.reset(); toast('Password changed ✓');
           } catch (err) { msg.textContent = errMsg(err); }
         });
-        if (part === 'password') { const h = $('#password'); if (h && h.scrollIntoView) h.scrollIntoView(); }
+        if (part === 'password') { const h = $('#password'); if (h) { h.open = true; if (h.scrollIntoView) h.scrollIntoView(); } }
       }
     };
   }
