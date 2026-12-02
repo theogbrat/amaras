@@ -1250,3 +1250,26 @@ body:not(.serpent) .ds-hero h1::after { display: none; }
 @media (max-width: 700px) { .ds-hero-in { padding: 18px; } .ds-portrait { width: 120px; height: 152px; } .tl-when { width: 80px; } .ds-sec { padding: 16px; } }
 .ng-head > a { padding-right: 48px !important; }
 @media (max-width: 899px) { .ng-head > a { padding-right: 26px !important; } }
+.owl-head strong { color: #55192f; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.25rem; }
+body.tn:not(.serpent) .owl-head strong { color: var(--ink); }
+
+/* ===== Phase 2: Faculty Wing (lessons + library) ===== */
+.pill.draft { background: #f7e0e6; color: #8c1f3a; border: 1px dashed #8c1f3a; }
+.les-sec { margin: 22px 0; padding: 16px 20px; border: 1px solid rgba(122, 42, 69, .28); border-radius: 6px; background: rgba(255, 250, 238, .7); }
+.les-sec > h2 { margin: 0 0 8px; font-size: 1.35rem; }
+.les-obj { border-left: 5px solid #c9a24a; } .les-hw { border-left: 5px solid #7a2a45; background: #fff4e0; }
+.hp-q { margin: 0 0 8px; border: 1px solid rgba(122, 42, 69, .3); border-radius: 6px; background: #fffaf0; }
+.hp-q summary { cursor: pointer; padding: 10px 14px; } .hp-q .body { padding: 0 16px 12px; }
+.hp-row { display: grid; grid-template-columns: 1.4fr 1.4fr 70px auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+@media (max-width: 700px) { .hp-row { grid-template-columns: 1fr 1fr; } }
+.lcard-wrap { position: relative; display: flex; } .lcard-wrap .lcard { flex: 1; }
+.bm-btn { position: absolute; top: 8px; right: 8px; z-index: 2; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(122, 42, 69, .35); background: #fffaf0; font-size: 1.05rem; cursor: pointer; opacity: .75; }
+.bm-btn:hover, .bm-btn.on { opacity: 1; background: #fff0c9; border-color: #c9a24a; }
+#libChips { margin-top: 10px; }
+.section-title small { font-size: .85rem; font-family: 'EB Garamond', serif; margin-left: 6px; }
+@media (min-width: 900px) {
+  body.has-side #owl { top: 28px; }
+  body.has-side .owl summary { width: 40px; height: 40px; }
+  body.has-side #app { padding-top: 78px; }
+  .ng-head > a { padding-right: 56px !important; font-size: 1.05rem; }
+}

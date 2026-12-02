@@ -71,8 +71,7 @@
   const q = (p) => Promise.resolve(p).then((r) => { if (r.error) throw r.error; return r.data; });
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
-  const SUBJECTS = ['Astronomy', 'Care of Magical Creatures', 'Charms', 'Defence Against the Dark Arts', 'Divination',
-    'Flying', 'Herbology', 'History of Magic', 'Potions', 'Transfiguration'];
+  const SUBJECTS = ['Potions', 'Astronomy', 'History of Magic', 'Defence Against the Dark Arts', 'Charms', 'Transfiguration', 'Herbology', 'Beasts', 'Flying', 'Muggle Studies', 'Divination', 'Care of Magical Creatures'];
   const YEARS = [1, 2, 3, 4, 5, 6, 7];
   const HOUSES = ['Unsorted', 'Gryffindor', 'Hufflepuff', 'Ravenclaw', 'Slytherin'];
   const ROLES = ['Not saying', 'Student', 'Graduate', 'Staff', 'Professor'];
@@ -99,6 +98,7 @@
     { k: 'common', label: 'The Landing', icon: '🏰', blurb: 'The front door of the notebook.' },
     { k: 'lessons', label: 'Lessons', icon: '🎓', blurb: 'Lesson plans for the professors.' },
     { k: 'library', label: 'Library', icon: '📚', blurb: 'Reference notes and house rules.' },
+    { k: 'restricted', label: 'Restricted Section', icon: '🗝️', blurb: 'Lets them read Library pages shelved in the Restricted Section.' },
     { k: 'spellbook', label: 'Grimoire & Apothecary', icon: '📖', blurb: 'The spell compendium and the potions section.' },
     { k: 'members', label: 'Members', icon: '👥', blurb: 'Who plays here.' },
     { k: 'diaries', label: 'Diary Board', icon: '📌', blurb: 'Everyone\'s diary pages on one board.' },
@@ -458,7 +458,7 @@
      Views. Each returns { html, after? }
   ================================================================= */
   const SUBJECT_ICON = { 'Astronomy': '🔭', 'Care of Magical Creatures': '🦉', 'Charms': '✨', 'Defence Against the Dark Arts': '🛡️',
-    'Divination': '🔮', 'Flying': '🧹', 'Herbology': '🌿', 'History of Magic': '📜', 'Potions': '🧪', 'Transfiguration': '🪄' };
+    'Divination': '🔮', 'Flying': '🧹', 'Beasts': '🐉', 'Muggle Studies': '☎️', 'Herbology': '🌿', 'History of Magic': '📜', 'Potions': '🧪', 'Transfiguration': '🪄' };
 
   const WIZ_QUOTES = ["The staircases are moving again. Hold the banister and trust them.", "Somewhere a first-year is lost, and a portrait is giving terrible directions.", "A good wand chooses you, and a good lesson plan chooses its own page.", "Tonight's forecast: pumpkin juice with a chance of detention.", "Every great spell begins with a steady wrist and a stubborn heart.", "The Great Hall ceiling is showing stars again. Take a moment to look up.", "If in doubt, ask the librarian. If still in doubt, ask nicely.", "Courage is a quiet thing. Sometimes it is simply turning up to class.", "The ghosts are gossiping on the third floor. Listen carefully.", "Kindness is the most underrated charm in the whole castle.", "A cauldron stirred with care brews more than a potion.", "The castle remembers everyone who ever called it home.", "Wit beyond measure is a fine thing, but so is a full set of notes.", "Mind the Whomping Willow, and bring a spare quill.", "The owls have been busy. Someone is about to get good news.", "Cunning is only a virtue when you use it kindly.", "Another evening, another candle floating where it shouldn't.", "Loyalty is the best spell nobody ever has to cast twice.", "The Forbidden Forest is calling, and the answer is still no.", "Make a wish on the first star over the Astronomy Tower.", "Remember: the best magic is usually the kind you share.", "Rumour has it a secret passage opened behind the tapestry.", "Patience, practice, and a little pixie dust. That is the whole curriculum.", "Somewhere in the dungeons, a potion is bubbling a very happy colour.", "Even the Sorting Hat has a good day and a bad day.", "A quiet corner, a warm tea and a stack of parchment. Perfect.", "The moving portraits approve of your effort today.", "Brave, clever, loyal or cunning, there is a seat for you at the table.", "No one ever finished the Hogwarts library. Pace yourself.", "The lake is calm, the squid is sleeping, the lessons are waiting."];
   let quoteTimer = null;
@@ -783,24 +783,27 @@
   }
 
   /* ---------- Lessons ---------- */
-  const lf = { subject: '', year: '', teacher: '' };
+  const lf = { subject: '', year: '', teacher: '', view: '' };
   const SHELF_COLORS = ['#f08cb8', '#b79af0', '#f2c26b', '#7fc8b2', '#8fb4f0', '#f0a07a', '#c9a0dc', '#9ccf7c', '#e98aa0', '#7fb8d8'];
   const shelfColor = (subject) => SHELF_COLORS[Math.max(0, SUBJECTS.indexOf(subject)) % SHELF_COLORS.length];
 
   async function viewLessons() {
     const [ls, stars] = await Promise.all([
-      q(sb.from('lessons').select('id,subject,year,title,body,shared,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('created_at', { ascending: false })),
+      q(sb.from('lessons').select('id,subject,year,title,body,shared,author_id,created_at,professor,objectives,status,author:profiles!author_id(display_name,avatar_url,house)').order('created_at', { ascending: false })),
       q(sb.from('lesson_stars').select('lesson_id,user_id'))
     ]);
     const counts = {};
     stars.forEach((x) => { counts[x.lesson_id] = (counts[x.lesson_id] || 0) + 1; });
     const teachers = {};
-    ls.forEach((l) => { if (l.author_id && l.author) teachers[l.author_id] = l.author.display_name; });
+    ls.forEach((l) => { if (l.author_id && l.author) teachers[l.author_id] = l.professor || l.author.display_name; });
+    const teacherOf = (l) => l.professor || (l.author ? l.author.display_name : 'Someone');
+    const myStars = new Set(stars.filter((x) => x.user_id === me.id).map((x) => x.lesson_id));
 
     const shelves = () => {
       const list = ls.filter((l) =>
         (!lf.subject || l.subject === lf.subject) && (!lf.year || String(l.year) === lf.year) && (!lf.teacher || l.author_id === lf.teacher) &&
-        (!lf.q || (l.title + ' ' + l.subject + ' ' + (l.author ? l.author.display_name : '') + ' ' + l.body).toLowerCase().indexOf(lf.q) >= 0));
+        (lf.view === 'draft' ? l.status === 'draft' : lf.view === 'fav' ? myStars.has(l.id) : true) &&
+        (!lf.q || (l.title + ' ' + l.subject + ' ' + teacherOf(l) + ' ' + (l.objectives || '') + ' ' + l.body).toLowerCase().indexOf(lf.q) >= 0));
       if (!list.length) return '<p class="empty">No lesson plans match. Clear a filter, or write one!</p>';
       const groups = {};
       list.forEach((l) => { (groups[l.subject] = groups[l.subject] || []).push(l); });
@@ -810,8 +813,8 @@
           <h2><span class="shelf-ico">${SUBJECT_ICON[subj] || '📖'}</span> ${esc(subj)} <small>${plural(groups[subj].length, 'plan')}</small></h2>
           <div class="spines">${groups[subj].slice().sort((x, y) => x.year - y.year).map((l) => `
             <a class="spine" href="#/lessons/${l.id}"><span class="spine-year">Y${l.year}</span>
-              <span class="spine-main"><b>${esc(l.title)}</b><small>${avatar(l.author, 'xs')} ${esc(l.author ? l.author.display_name : 'Someone')}</small></span>
-              <span class="spine-badges">${l.shared ? '<span class="pill">Shared</span>' : ''}${counts[l.id] ? '<span class="pill gold">★ ' + counts[l.id] + '</span>' : ''}</span></a>`).join('')}</div>
+              <span class="spine-main"><b>${esc(l.title)}</b><small>${avatar(l.author, 'xs')} ${esc(teacherOf(l))}</small></span>
+              <span class="spine-badges">${l.status === 'draft' ? '<span class="pill draft">Draft</span>' : ''}${l.shared ? '<span class="pill">Shared</span>' : ''}${counts[l.id] ? '<span class="pill gold">★ ' + counts[l.id] + '</span>' : ''}</span></a>`).join('')}</div>
         </section>`).join('');
     };
     const chips = (name, items, cur) => items.map((it) =>
@@ -819,12 +822,13 @@
 
     return {
       html: `
-        <header class="page-head row"><div><h1>Lessons</h1><p class="muted">Pick a subject to browse its plans.</p></div>
+        <header class="page-head row"><div><p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › Lessons</p><h1>Lessons</h1><p class="muted">Pick a subject to browse its plans.</p></div>
           <a class="btn pinkgrad" href="#/lessons/new">＋ New lesson plan</a></header>
         <div class="filter-panel" id="lessonFilters">
           <input id="lessonSearch" class="search-box" type="search" placeholder="🔍 Search lessons by title, teacher or text…" aria-label="Search lessons" value="${esc(lf.qraw || '')}">
           <div class="chip-row">${chips('subject', [['', 'All subjects']].concat(SUBJECTS.map((x) => [x, (SUBJECT_ICON[x] || '') + ' ' + x])), lf.subject)}</div>
           <div class="chip-row">${chips('year', [['', 'Any year']].concat(YEARS.map((y) => [String(y), 'Year ' + y])), lf.year)}</div>
+          <div class="chip-row">${chips('view', [['', 'All lessons'], ['fav', '★ My favourites'], ['draft', '✎ Drafts']], lf.view)}</div>
           <label class="teacher-pick"><span>Taught by</span><select id="teacherSel"><option value="">Anyone</option>${Object.keys(teachers).map((id) => '<option value="' + esc(id) + '"' + (lf.teacher === id ? ' selected' : '') + '>' + esc(teachers[id]) + '</option>').join('')}</select></label>
         </div>
         <div id="shelves">${shelves()}</div>`,
@@ -849,14 +853,19 @@
     const canEdit = l.author_id === me.id || l.shared || me.is_owner;
     const canDelete = l.author_id === me.id || me.is_owner;
     return { html: `
-      <p class="crumbs"><a href="#/lessons">Lessons</a> › ${esc(l.subject)}</p>
+      <p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › <a href="#/lessons">Lessons</a> › ${esc(l.subject)}</p>
       <article class="paper">
-        <p class="kicker"><a href="#/lessons">${esc(l.subject)}</a> · Year ${l.year}</p>
+        <p class="kicker"><a href="#/lessons">${esc(l.subject)}</a> · Year ${l.year}${l.status === 'draft' ? ' · <span class="pill draft">Draft: only you can see this</span>' : ''}</p>
         <h1>${esc(l.title)}</h1>
-        <p class="byline big">${avatar(l.author, 'sm')} <span>By ${esc(l.author ? l.author.display_name : 'someone')}, ${fmtDate(l.created_at)}
+        <p class="byline big">${avatar(l.author, 'sm')} <span>${l.professor ? 'Professor ' + esc(l.professor) + ' · ' : ''}Written by ${esc(l.author ? l.author.display_name : 'someone')}, ${fmtDate(l.created_at)}
           ${l.shared ? ' · <span class="pill">Shared</span> <span class="muted small">Any member can edit it.</span>' : ''}</span></p>
-        <div class="body">${md(l.body)}</div>
+        ${l.objectives ? '<section class="les-sec les-obj"><h2>🎯 Lesson objectives</h2><div class="body">' + md(l.objectives) + '</div></section>' : ''}
+        <section class="les-sec"><h2>📜 The lesson</h2><div class="body">${md(l.body)}</div></section>
+        ${l.discussion ? '<section class="les-sec"><h2>💬 Discussion questions</h2><div class="body">' + md(l.discussion) + '</div></section>' : ''}
+        ${(Array.isArray(l.house_points) && l.house_points.length) ? '<section class="les-sec"><h2>🏆 House-point questions</h2>' + l.house_points.map((h, n) => '<details class="hp-q"><summary><b>Q' + (n + 1) + '.</b> ' + esc(h.q) + ' <span class="pill gold">+' + esc(String(h.p || 0)) + ' points</span></summary><div class="body">' + md(h.a || '') + '</div></details>').join('') + '</section>' : ''}
+        ${l.homework ? '<section class="les-sec les-hw"><h2>📚 Homework</h2><div class="body">' + md(l.homework) + '</div></section>' : ''}
         <div class="lesson-actions">
+          ${l.status === 'draft' && (l.author_id === me.id || me.is_owner) ? '<button class="btn" data-action="publish-lesson" data-id="' + l.id + '">📣 Publish this lesson</button>' : ''}
           <button class="btn ${starred ? 'on' : 'ghost'}" data-action="star" data-id="${l.id}">${starred ? '★ Starred' : '☆ Star this plan'} (${stars.length})</button>
           ${canEdit ? '<a class="btn ghost" href="#/lessons/' + l.id + '/edit">Edit</a>' : ''}
           <a class="btn ghost" href="#/lessons/${l.id}/history">History</a>
@@ -867,15 +876,8 @@
       <p><a href="#/lessons">← Back to all lessons</a></p>` };
   }
 
-  const LESSON_TEMPLATE = `## Intro
+  const LESSON_TEMPLATE = `## Introduction
 > "Good evening, class. Today we are going to talk about..."
-
-## Questions
-**Q1:** "Your first question?"
-||Answer goes here (click to reveal).||
-
-**Q2:** "Your second question?"
-||Another answer.||
 
 ## Practical (if time allows)
 - Pair up and try...
@@ -883,33 +885,46 @@
 ## Closing
 > "For next class, please..."`;
 
+  const hpRow = (h) => '<div class="hp-row"><input name="hp_q" maxlength="200" placeholder="Question" value="' + esc((h && h.q) || '') + '"><input name="hp_a" maxlength="300" placeholder="Answer" value="' + esc((h && h.a) || '') + '"><input name="hp_p" type="number" min="0" max="100" value="' + esc(String(h && h.p != null ? h.p : 10)) + '" aria-label="House points"><button type="button" class="btn tiny danger" data-hp="del" aria-label="Remove question">✕</button></div>';
   async function viewLessonForm(id) {
-    let l = { subject: SUBJECTS[0], year: 1, title: '', body: LESSON_TEMPLATE, shared: false };
+    let l = { subject: SUBJECTS[0], year: 1, title: '', body: LESSON_TEMPLATE, shared: false, professor: me.display_name, objectives: '', discussion: '', house_points: [], homework: '', status: 'published' };
     if (id) {
       l = await q(sb.from('lessons').select('*').eq('id', id).single());
       if (!(l.author_id === me.id || l.shared || me.is_owner)) return { html: '<div class="paper narrow"><h1>Not your lesson</h1><p>Only the author can edit this one, unless it is marked as shared.</p><p><a href="#/lessons/' + id + '">Back</a></p></div>' };
     }
     return {
       html: `
-        <p class="crumbs"><a href="#/lessons">Lessons</a> › ${id ? 'Edit' : 'New lesson plan'}</p>
+        <p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › <a href="#/lessons">Lessons</a> › ${id ? 'Edit' : 'New lesson plan'}</p>
         <form class="paper" id="lessonForm">
           <h1>${id ? 'Edit lesson plan' : 'New lesson plan'}</h1>
           <div class="form-row">
             <label class="field"><span>Subject</span><select name="subject">${SUBJECTS.map((s) => '<option' + (s === l.subject ? ' selected' : '') + '>' + esc(s) + '</option>').join('')}</select></label>
             <label class="field"><span>Year</span><select name="year">${YEARS.map((y) => '<option value="' + y + '"' + (y === l.year ? ' selected' : '') + '>Year ' + y + '</option>').join('')}</select></label>
           </div>
-          <label class="field"><span>Title</span><input name="title" required maxlength="120" value="${esc(l.title)}"></label>
-          <label class="field"><span>Lesson plan</span>
+          <div class="form-row">
+            <label class="field"><span>Professor</span><input name="professor" maxlength="60" value="${esc(l.professor || '')}" placeholder="Who teaches it?"></label>
+            <label class="field"><span>Status</span><select name="status"><option value="published"${l.status !== 'draft' ? ' selected' : ''}>Published (members can see it)</option><option value="draft"${l.status === 'draft' ? ' selected' : ''}>Draft (only I can see it)</option></select></label>
+          </div>
+          <label class="field"><span>Lesson title</span><input name="title" required maxlength="120" value="${esc(l.title)}"></label>
+          <label class="field"><span>Lesson objectives</span><textarea name="objectives" rows="3" placeholder="By the end of the lesson, students will…">${esc(l.objectives || '')}</textarea></label>
+          <label class="field"><span>Lesson content</span>
             <textarea name="body" id="lessonBody" rows="18">${esc(l.body)}</textarea>
             <small>## heading · - bullet · &gt; professor dialogue · ||hidden answer|| · **bold** · *italic* · --- line</small></label>
+          <label class="field"><span>Discussion questions</span><textarea name="discussion" rows="4" placeholder="- What would happen if…?">${esc(l.discussion || '')}</textarea></label>
+          <fieldset class="pics"><legend>🏆 House-point questions</legend>
+            <div id="hpRows">${(l.house_points || []).map((h) => hpRow(h)).join('')}</div>
+            <button type="button" class="btn small ghost" id="hpAdd">＋ Add a question</button></fieldset>
+          <label class="field"><span>Homework</span><textarea name="homework" rows="3" placeholder="A foot of parchment on…">${esc(l.homework || '')}</textarea></label>
           <div class="form-row">
             <label class="btn ghost small filebtn">🖼 Add a picture<input type="file" id="lessonPic" accept="image/*" hidden></label>
             <label class="check"><input type="checkbox" name="shared" ${l.shared ? 'checked' : ''}> Shared: any member can edit this plan</label>
           </div>
           <p id="lessonMsg" class="form-msg" role="alert"></p>
-          <div class="dialog-actions"><a class="btn ghost" href="#/lessons${id ? '/' + id : ''}">Cancel</a><button class="btn" type="submit">${id ? 'Save changes' : 'Publish lesson plan'}</button></div>
+          <div class="dialog-actions"><a class="btn ghost" href="#/lessons${id ? '/' + id : ''}">Cancel</a><button class="btn" type="submit">${id ? 'Save changes' : 'Save lesson plan'}</button></div>
         </form>`,
       after() {
+        $('#hpAdd').addEventListener('click', () => { $('#hpRows').insertAdjacentHTML('beforeend', hpRow(null)); });
+        $('#hpRows').addEventListener('click', (ev) => { const b = ev.target.closest('[data-hp="del"]'); if (b) b.closest('.hp-row').remove(); });
         $('#lessonPic').addEventListener('change', async (e) => {
           const f = e.target.files[0]; e.target.value = '';
           if (!f) return;
@@ -928,7 +943,9 @@
         $('#lessonForm').addEventListener('submit', async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target), msg = $('#lessonMsg');
-          const payload = { subject: fd.get('subject'), year: Number(fd.get('year')), title: String(fd.get('title')).trim(), body: fd.get('body') || '', shared: fd.get('shared') === 'on' };
+          const hp = Array.from(document.querySelectorAll('#hpRows .hp-row')).map((r) => ({ q: r.querySelector('[name=hp_q]').value.trim(), a: r.querySelector('[name=hp_a]').value.trim(), p: Number(r.querySelector('[name=hp_p]').value) || 0 })).filter((h) => h.q);
+          const payload = { subject: fd.get('subject'), year: Number(fd.get('year')), title: String(fd.get('title')).trim(), body: fd.get('body') || '', shared: fd.get('shared') === 'on',
+            professor: String(fd.get('professor') || '').trim(), status: fd.get('status') === 'draft' ? 'draft' : 'published', objectives: fd.get('objectives') || '', discussion: fd.get('discussion') || '', house_points: hp, homework: fd.get('homework') || '' };
           try {
             let newId = id;
             if (id) await q(sb.from('lessons').update(payload).eq('id', id));
@@ -1029,46 +1046,69 @@
   const canEditEntry = (e) => e.author_id === me.id || e.shared || me.is_owner;
   const canDeleteEntry = (e) => e.author_id === me.id || me.is_owner;
 
-  let libQ = '';
+  const LIB_CATS = ['Academic resources', 'Hogwarts history', 'Wizarding law', 'Magical creatures', 'School rules', 'Magical research', 'Historical documents', 'General reference material', 'The Restricted Section'];
+  const LIB_ICON = { 'Academic resources': '🎓', 'Hogwarts history': '🏰', 'Wizarding law': '⚖️', 'Magical creatures': '🐉', 'School rules': '📏', 'Magical research': '🔬', 'Historical documents': '📜', 'General reference material': '📚', 'The Restricted Section': '🗝️' };
+  const libCatOf = (e) => (e.category || '').trim() || 'General reference material';
+  let libQ = '', libCat = '', libMarksOnly = false;
   async function viewLibrary() {
-    const es = await q(sb.from('library').select('id,title,category,body,shared,images,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('title'));
+    const [es, marks] = await Promise.all([
+      q(sb.from('library').select('id,title,category,body,shared,images,author_id,created_at,author:profiles!author_id(display_name,avatar_url,house)').order('title')),
+      q(sb.from('library_bookmarks').select('entry_id')).catch(() => [])
+    ]);
+    const marked = new Set(marks.map((m) => m.entry_id));
+    const extra = es.map(libCatOf).filter((v, i, a) => LIB_CATS.indexOf(v) < 0 && a.indexOf(v) === i).sort();
+    const cats = LIB_CATS.filter((c) => c !== 'The Restricted Section' || can('restricted')).concat(extra);
     const draw = () => {
       const t = libQ.trim().toLowerCase();
-      const list = es.filter((e) => !t || (e.title + ' ' + (e.category || '') + ' ' + (e.author ? e.author.display_name : '') + ' ' + e.body).toLowerCase().indexOf(t) >= 0);
+      const list = es.filter((e) => (!libCat || libCatOf(e) === libCat) && (!libMarksOnly || marked.has(e.id)) &&
+        (!t || (e.title + ' ' + (e.category || '') + ' ' + (e.author ? e.author.display_name : '') + ' ' + e.body).toLowerCase().indexOf(t) >= 0));
       const shelves = {};
-      list.forEach((e) => { const k = (e.category || '').trim() || 'General'; (shelves[k] = shelves[k] || []).push(e); });
-      const names = Object.keys(shelves).sort((x, y) => x.localeCompare(y));
+      list.forEach((e) => { const k = libCatOf(e); (shelves[k] = shelves[k] || []).push(e); });
+      const names = cats.filter((c) => shelves[c]);
       return names.length ? names.map((n) => `
-        <section><h2 class="section-title">${esc(n)}</h2>
+        <section><h2 class="section-title">${LIB_ICON[n] || '📚'} ${esc(n)} <small class="muted">${plural(shelves[n].length, 'page')}</small></h2>
           <div class="lesson-cards">${shelves[n].map((e) => `
-            <a class="lcard" href="#/library/${e.id}">
+            <div class="lcard-wrap"><a class="lcard" href="#/library/${e.id}">
               <span class="kicker">${esc(n)}</span><h3>${esc(e.title)}</h3>
               <span class="byline">${avatar(e.author, 'xs')} ${esc(e.author ? e.author.display_name : 'Someone')}</span>
               <span class="badges">${e.shared ? '<span class="pill">Shared</span>' : ''}${(e.images || []).length ? '<span class="pill gold">' + plural(e.images.length, 'picture') + '</span>' : ''}</span>
-            </a>`).join('')}</div></section>`).join('')
-        : '<p class="empty">' + (t ? 'Nothing matches that search.' : 'Nothing here yet. Start the first page!') + '</p>';
+            </a><button type="button" class="bm-btn${marked.has(e.id) ? ' on' : ''}" data-action="lib-bookmark" data-id="${e.id}" aria-label="${marked.has(e.id) ? 'Remove bookmark' : 'Bookmark this page'}" title="Bookmark">${marked.has(e.id) ? '🔖' : '🏷️'}</button></div>`).join('')}</div></section>`).join('')
+        : '<p class="empty">' + (t || libCat || libMarksOnly ? 'Nothing matches. Clear a filter or search.' : 'Nothing here yet. Start the first page!') + '</p>';
     };
+    const libChips = [['', 'All shelves']].concat(cats.map((c) => [c, (LIB_ICON[c] || '📚') + ' ' + c]));
     return { html: `
-      <header class="page-head row"><div><h1>📚 Library</h1><p class="muted">Rules, maps, recipes and traditions.</p></div>
+      <header class="page-head row"><div><p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › The Library</p><h1>📚 The Library</h1><p class="muted">History, law, creatures, research and the rules of the school.</p></div>
         <a class="btn pinkgrad" href="#/library/new">＋ New library page</a></header>
-      <div class="filter-panel"><input id="libSearch" class="search-box" type="search" placeholder="🔍 Search the Library by title, shelf or text…" aria-label="Search the Library" value="${esc(libQ)}"></div>
+      <div class="filter-panel"><input id="libSearch" class="search-box" type="search" placeholder="🔍 Search the Library by title, shelf or text…" aria-label="Search the Library" value="${esc(libQ)}">
+        <div class="chip-row" id="libChips">${libChips.map((c) => '<button type="button" class="chip-f' + (libCat === c[0] ? ' on' : '') + '" data-lcat="' + esc(c[0]) + '">' + esc(c[1]) + '</button>').join('')}<button type="button" class="chip-f${libMarksOnly ? ' on' : ''}" data-lmarks="1">🔖 Bookmarked${marked.size ? ' (' + marked.size + ')' : ''}</button></div></div>
       <div id="libList">${draw()}</div>`,
-      after() { $('#libSearch').addEventListener('input', (e) => { libQ = e.target.value; $('#libList').innerHTML = draw(); }); } };
+      after() {
+        $('#libSearch').addEventListener('input', (e) => { libQ = e.target.value; $('#libList').innerHTML = draw(); });
+        $('#libChips').addEventListener('click', (ev) => {
+          const b = ev.target.closest('.chip-f'); if (!b) return;
+          if (b.hasAttribute('data-lmarks')) { libMarksOnly = !libMarksOnly; b.classList.toggle('on', libMarksOnly); }
+          else { libCat = b.getAttribute('data-lcat'); $('#libChips').querySelectorAll('[data-lcat]').forEach((x) => x.classList.toggle('on', x === b)); }
+          $('#libList').innerHTML = draw();
+        });
+      } };
   }
 
   async function viewEntry(id) {
     const e = await q(sb.from('library').select('*, author:profiles!author_id(display_name,avatar_url,house)').eq('id', id).single());
     const pics = e.images || [];
+    const bm = await q(sb.from('library_bookmarks').select('entry_id').eq('entry_id', e.id)).catch(() => []);
+    const isMarked = bm.length > 0;
     return { html: `
-      <p class="crumbs"><a href="#/library">Library</a> › ${esc(e.category || 'General')}</p>
+      <p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › <a href="#/library">The Library</a> › ${esc(libCatOf(e))}</p>
       <article class="paper">
-        <p class="kicker">${esc(e.category || 'General')}</p>
+        <p class="kicker">${LIB_ICON[libCatOf(e)] || '📚'} ${esc(libCatOf(e))}${libCatOf(e) === 'The Restricted Section' ? ' · <span class="pill draft">Restricted</span>' : ''}</p>
         <h1>${esc(e.title)}</h1>
         <p class="byline big">${avatar(e.author, 'sm')} <span>By ${esc(e.author ? e.author.display_name : 'someone')}, ${fmtDate(e.created_at)}
           ${e.shared ? ' · <span class="pill">Shared</span> <span class="muted small">Any member can edit it.</span>' : ''}</span></p>
         <div class="body">${md(e.body)}</div>
         ${pics.length ? '<div class="gallery">' + pics.map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : ''}
         <div class="lesson-actions">
+          <button class="btn ${isMarked ? 'on' : 'ghost'}" data-action="lib-bookmark" data-id="${e.id}" data-stay="1">${isMarked ? '🔖 Bookmarked' : '🏷️ Bookmark'}</button>
           ${canEditEntry(e) ? '<a class="btn ghost" href="#/library/' + e.id + '/edit">Edit</a>' : ''}
           <a class="btn ghost" href="#/library/${e.id}/history">History</a>
           <button class="btn ghost" onclick="window.print()">🖨 Print</button>
@@ -1088,12 +1128,12 @@
       .filter((v, i, a) => a.indexOf(v) === i).sort();
     return {
       html: `
-        <p class="crumbs"><a href="#/library">Library</a> › ${id ? 'Edit' : 'New library page'}</p>
+        <p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › <a href="#/library">The Library</a> › ${id ? 'Edit' : 'New library page'}</p>
         <form class="paper" id="entryForm">
           <h1>${id ? 'Edit library page' : 'New library page'}</h1>
           <div class="form-row">
-            <label class="field"><span>Section</span><input name="category" list="shelfList" maxlength="40" placeholder="e.g. Rules, Maps, Recipes" value="${esc(e.category)}">
-              <datalist id="shelfList">${shelves.map((n) => '<option value="' + esc(n) + '">').join('')}</datalist></label>
+            <label class="field"><span>Shelf</span><select name="category">${LIB_CATS.filter((c) => c !== 'The Restricted Section' || can('restricted')).concat(shelves.filter((n) => LIB_CATS.indexOf(n) < 0)).map((c) => '<option' + (c === libCatOf(e) ? ' selected' : '') + '>' + esc(c) + '</option>').join('')}</select>
+              <small>${can('restricted') ? 'Pages on “The Restricted Section” shelf are hidden from members without that access.' : 'Choose where this page belongs.'}</small></label>
             <label class="field"><span>Title</span><input name="title" required maxlength="120" value="${esc(e.title)}"></label>
           </div>
           <label class="field"><span>Page text</span><textarea name="body" rows="16">${esc(e.body)}</textarea>
@@ -1965,6 +2005,14 @@
           if (mine) await q(sb.from('lesson_stars').delete().eq('lesson_id', d.id).eq('user_id', me.id));
           else await q(sb.from('lesson_stars').insert({ lesson_id: Number(d.id) }));
           route(); break;
+        }
+        case 'publish-lesson':
+          await q(sb.from('lessons').update({ status: 'published' }).eq('id', d.id)); toast('Published ✓'); route(); break;
+        case 'lib-bookmark': {
+          const on = el.classList.contains('on') || /🔖/.test(el.textContent);
+          if (on) await q(sb.from('library_bookmarks').delete().eq('entry_id', d.id).eq('user_id', me.id));
+          else await q(sb.from('library_bookmarks').insert({ entry_id: Number(d.id) }));
+          keepY = window.scrollY; route(); break;
         }
         case 'delete-lesson':
           if (confirm('Delete this lesson plan for good?')) { await q(sb.from('lessons').delete().eq('id', d.id)); toast('Lesson deleted'); location.hash = '#/lessons'; }
