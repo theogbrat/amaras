@@ -1600,30 +1600,256 @@
     { k: 'body', l: kind === 'Potion' ? 'Method' : 'How to cast it', t: 'textarea', rows: 6 },
     { k: 'sharedText', l: 'Who can improve this page', t: 'select', o: ['Anyone', 'Only me'] }
   ];
-  async function viewSpells() {
-    const all = await q(sb.from('spells').select('*, author:profiles!author_id(display_name)').order('name'));
+  /* =================================================================
+     The Apothecary: potions, ingredients, cupboard, crafting, research
+  ================================================================= */
+  const POTION_CATS = ['Draught', 'Elixir', 'Antidote', 'Poison', 'Philtre', 'Salve', 'Tonic', 'Other'];
+  const ING_CATS = ['Plant', 'Fungus', 'Animal part', 'Mineral', 'Liquid', 'Magical creature', 'Other'];
+  const ING_ICON = { 'Plant': '🌿', 'Fungus': '🍄', 'Animal part': '🦴', 'Mineral': '💎', 'Liquid': '💧', 'Magical creature': '🦄', 'Other': '🧪' };
+  const RARITY = ['Common', 'Uncommon', 'Rare', 'Legendary'];
+  const R_STATUS = ['Idea', 'Testing', 'Failed', 'Success', 'Refined'];
+  const R_ICON = { Idea: '💡', Testing: '⚗️', Failed: '💥', Success: '✅', Refined: '✨' };
+  const af = { q: '', cat: '', rar: '', pq: '', pcat: '', rs: '' };
+  const idOf = (label) => { const m = /#(\d+)\s*$/.exec(label || ''); return m ? Number(m[1]) : null; };
+  const labelOf = (x) => x.name + ' #' + x.id;
+  const num = (v) => { const n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : NaN; };
+  const fmtN = (n) => String(Math.round(n * 100) / 100);
+
+  function apoTabs(active) {
+    const t = [['', '🧪 Potions'], ['ingredients', '🌿 Ingredients'], ['cupboard', '🧺 My cupboard'], ['journal', '📓 Research journal']];
+    return '<nav class="apo-tabs" aria-label="Apothecary sections">' + t.map((x) => '<a href="#/apothecary' + (x[0] ? '/' + x[0] : '') + '"' + (x[0] === active ? ' class="on" aria-current="page"' : '') + '>' + x[1] + '</a>').join('') + '</nav>';
+  }
+  function apoHero(sub, btn) {
+    return '<section class="hub hub-apo"><div class="hub-art" aria-hidden="true"><span>🧪</span><span>🌿</span><span>⚗️</span><span>🍄</span></div><p class="eyebrow">✦ Hogwarts · 1890</p><h1>The Apothecary</h1><p class="hub-sub">' + sub + '</p>' + (btn ? '<p>' + btn + '</p>' : '') + '</section>';
+  }
+  const notFound = (back) => ({ html: '<div class="paper narrow"><h1>Not found</h1><p><a href="#/apothecary' + back + '">Back to the Apothecary</a></p></div>' });
+  const myStock = async () => q(sb.from('ingredient_stock').select('*').eq('user_id', me.id)).catch(() => []);
+  const allIngs = async () => q(sb.from('ingredients').select('*, author:profiles!author_id(display_name)').order('name'));
+  async function saveStock(row) {
+    return q(sb.from('ingredient_stock').upsert(Object.assign({ user_id: me.id, updated_at: new Date().toISOString() }, row), { onConflict: 'user_id,ingredient_id' }));
+  }
+
+  async function viewApothecary(parts) {
+    const sec = parts[1] || '', id = parts[2];
+    if (sec === 'potion' && id) return viewPotion(id);
+    if (sec === 'ingredients') return viewIngredients();
+    if (sec === 'ingredient' && id) return viewIngredient(id);
+    if (sec === 'cupboard') return viewCupboard();
+    if (sec === 'journal') return viewJournal();
+    return viewPotions();
+  }
+
+  /* ----- potion compendium ----- */
+  async function viewPotions() {
+    const all = (await q(sb.from('spells').select('*, author:profiles!author_id(display_name)').eq('kind', 'Potion').order('name')));
+    const cats = POTION_CATS.concat(all.map((x) => (x.category || '').trim()).filter((v, i, a) => v && POTION_CATS.indexOf(v) < 0 && a.indexOf(v) === i));
     const draw = () => {
-      const t = sbQ.trim().toLowerCase();
-      const list = all.filter((x) => x.kind === 'Potion' && (!t || (x.name + ' ' + x.incantation + ' ' + x.category + ' ' + x.effect + ' ' + x.body + ' ' + x.ingredients).toLowerCase().indexOf(t) >= 0));
-      if (!list.length) return '<p class="empty">' + (t ? 'Nothing matches.' : 'No ' + sbKind.toLowerCase() + 's written up yet.') + '</p>';
-      return '<div class="sb-grid">' + list.map((x) => `
-        <details class="sb-page"><summary><span class="sb-name">${esc(x.name)}</span>
-          ${x.incantation ? '<span class="sb-words">' + esc(x.incantation) + '</span>' : ''}
-          <span class="sb-tags">${x.category ? '<span class="pill">' + esc(x.category) + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}</span>
-          ${x.effect ? '<span class="sb-effect">' + esc(x.effect) + '</span>' : ''}</summary>
-          <div class="sb-more">${x.ingredients ? '<h4>Ingredients</h4><div class="body">' + md(x.ingredients) + '</div>' : ''}${x.body ? '<h4>' + (x.kind === 'Potion' ? 'Method' : 'How to cast it') + '</h4><div class="body">' + md(x.body) + '</div>' : ''}
-            <p class="muted small">Written by ${esc(x.author ? x.author.display_name : 'someone')}</p>
-            ${(x.author_id === me.id || x.shared || me.is_owner) ? '<button class="btn tiny" data-action="edit-spell" data-id="' + x.id + '">Edit</button> ' : ''}${(x.author_id === me.id || me.is_owner) ? '<button class="btn tiny danger" data-action="del-spell" data-id="' + x.id + '">Delete</button>' : ''}</div></details>`).join('') + '</div>';
+      const t = af.pq.trim().toLowerCase();
+      const list = all.filter((x) => (!af.pcat || x.category === af.pcat) && (!t || [x.name, x.category, x.effect, x.description, x.ingredients, x.body].join(' ').toLowerCase().indexOf(t) >= 0));
+      if (!list.length) return '<p class="empty">' + (all.length ? 'No potions match. Clear the search or a filter.' : 'No potions brewed up yet. Write the first one!') + '</p>';
+      return '<div class="g-grid">' + list.map((x) => `<a class="gcard" href="#/apothecary/potion/${x.id}"><span class="g-name">${esc(x.name)}</span>${x.effect ? '<span class="g-effect">' + esc(x.effect) + '</span>' : ''}<span class="g-tags">${x.category ? '<span class="pill">' + esc(x.category) + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}${x.year_required ? '<span class="pill">Year ' + x.year_required + '</span>' : ''}${x.origin === 'Custom' ? '<span class="pill custom">✦ Custom</span>' : ''}</span></a>`).join('') + '</div>';
+    };
+    const chip = (v, label) => '<button type="button" class="chip-f' + (af.pcat === v ? ' on' : '') + '" data-pc="' + esc(v) + '">' + label + '</button>';
+    return { html: apoHero('Potions, brews and the things that go in them. Write up a recipe, check what you can make, and keep your own cupboard.', '<button class="btn" data-action="add-potion">＋ Write a potion</button>') + apoTabs('') + `
+      <div class="filter-panel"><input id="pSearch" class="search-box" type="search" placeholder="🔍 Search potions…" aria-label="Search potions" value="${esc(af.pq)}">
+        <div class="chip-row" id="pChips">${chip('', 'All')}${cats.map((c) => chip(c, esc(c))).join('')}</div></div>
+      <div id="pList">${draw()}</div>`,
+      ctx: { spells: all },
+      after() {
+        $('#pSearch').addEventListener('input', (e) => { af.pq = e.target.value; $('#pList').innerHTML = draw(); });
+        $('#pChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-pc]'); if (!b) return; af.pcat = b.getAttribute('data-pc'); document.querySelectorAll('#pChips .chip-f').forEach((x) => x.classList.toggle('on', x === b)); $('#pList').innerHTML = draw(); });
+      } };
+  }
+
+  async function viewPotion(id) {
+    let x;
+    try { x = await q(sb.from('spells').select('*, author:profiles!author_id(display_name)').eq('id', id).eq('kind', 'Potion').single()); } catch (e) { return notFound(''); }
+    const [recipe, stock, ings] = await Promise.all([
+      q(sb.from('potion_ingredients').select('id,quantity,unit,ingredient:ingredients(id,name,category,rarity)').eq('potion_id', x.id)).catch(() => []),
+      myStock(), allIngs().catch(() => [])
+    ]);
+    const have = (iid) => { const r = stock.find((s) => s.ingredient_id === iid); return r ? Number(r.qty) : 0; };
+    const canEdit = x.author_id === me.id || x.shared || me.is_owner, canDel = x.author_id === me.id || me.is_owner;
+    const sec = (t, v, ico) => v ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
+    const facts = [['Type', x.category], ['Difficulty', x.difficulty], ['Required year', x.year_required ? 'Year ' + x.year_required : ''], ['Subject', x.subject], ['Brewing time', x.brew_time], ['Origin', x.origin === 'Custom' ? 'Custom to our roleplay' : 'Canon']].filter((r) => r[1]);
+    const rec = recipe.filter((r) => r.ingredient);
+    const calc = (b) => {
+      if (!rec.length) return '<p class="muted">No structured recipe yet. ' + (canEdit ? 'Add ingredients below and the calculator will work.' : '') + '</p>';
+      const rows = rec.map((r) => { const need = Number(r.quantity) * b, h = have(r.ingredient.id); return { r, need, h, ok: h >= need }; });
+      const miss = rows.filter((r) => !r.ok);
+      return '<table class="calc"><thead><tr><th>Ingredient</th><th>Needed</th><th>In my cupboard</th><th></th></tr></thead><tbody>' + rows.map((w) => '<tr class="' + (w.ok ? 'ok' : 'short') + '"><td><a href="#/apothecary/ingredient/' + w.r.ingredient.id + '">' + esc(w.r.ingredient.name) + '</a></td><td>' + fmtN(w.need) + ' ' + esc(w.r.unit) + '</td><td>' + fmtN(w.h) + '</td><td>' + (w.ok ? '✓' : 'short by ' + fmtN(w.need - w.h)) + '</td></tr>').join('') + '</tbody></table>' +
+        (miss.length ? '<p class="calc-msg short">You are missing ' + plural(miss.length, 'ingredient') + '. <button type="button" class="btn tiny ghost" data-action="wish-missing">Add missing to my wishlist</button></p>' : '<p class="calc-msg ok">Everything is in your cupboard. 🎉</p>') +
+        '<p><button type="button" class="btn" data-action="brew-it"' + (miss.length ? ' disabled' : '') + '>⚗️ Brew it and use up the ingredients</button></p>';
     };
     return { html: `
-      <header class="page-head row"><div><h1>🧪 The Apothecary</h1><p class="muted">Potions and brews, written up by the people who know them.</p></div>
-        <button class="btn pinkgrad" data-action="add-spell">＋ Write a page</button></header>
-      
-      <div class="filter-panel"><input id="sbSearch" class="search-box" type="search" placeholder="🔍 Search the book…" aria-label="Search the book" value="${esc(sbQ)}"></div>
-      <div id="sbList">${draw()}</div>`,
-      ctx: { spells: all },
-      after() { $('#sbSearch').addEventListener('input', (e) => { sbQ = e.target.value; $('#sbList').innerHTML = draw(); }); } };
+      <p class="crumbs"><a href="#/apothecary">The Apothecary</a> › ${esc(x.category || 'Potion')}</p>
+      <article class="paper spell-page">
+        <p class="kicker">🧪 ${esc(x.category || 'Potion')}${x.origin === 'Custom' ? ' · <span class="pill custom">✦ Custom potion</span>' : ''}</p>
+        <h1>${esc(x.name)}</h1>
+        <dl class="ds-facts">${facts.map((r) => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('')}</dl>
+        ${sec('Description', x.description, '📜')}${sec('Effects', x.effect, '✨')}${sec('Side effects', x.side_effects, '⚠️')}${sec('Method', x.body, '⚗️')}${sec('Ingredient notes', x.ingredients, '🌿')}${sec('Storage', x.storage, '🏺')}${sec('History', x.history, '🏛️')}${sec('Additional notes', x.notes, '📝')}
+        <section class="les-sec" id="recipeBox"><h2>🌿 Recipe</h2>
+          ${rec.length ? '<ul class="recipe-list">' + rec.map((r) => '<li><a href="#/apothecary/ingredient/' + r.ingredient.id + '">' + esc(r.ingredient.name) + '</a> <span class="muted">' + fmtN(Number(r.quantity)) + ' ' + esc(r.unit) + '</span>' + (canEdit ? ' <button type="button" class="btn tiny ghost" data-action="del-recipe-row" data-id="' + r.id + '" aria-label="Remove ' + esc(r.ingredient.name) + '">✕</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">No ingredients listed yet.</p>'}
+          ${canEdit ? '<button type="button" class="btn tiny" data-action="add-recipe-row">＋ Add an ingredient</button>' : ''}</section>
+        <section class="les-sec" id="calcBox"><h2>🧮 Crafting calculator</h2>
+          <label class="mastery-row"><span>Batches</span><input id="batches" type="number" min="1" max="100" value="1" inputmode="numeric" style="width:90px"></label>
+          <div id="calcOut">${calc(1)}</div>
+          <p class="muted small">Quantities are compared as plain numbers, so use the same unit in the recipe and your cupboard.</p></section>
+        <p class="muted small">Written by ${esc(x.author ? x.author.display_name : 'someone')}, ${fmtDate(x.created_at)}</p>
+        <div class="lesson-actions">${canEdit ? '<button class="btn ghost" data-action="edit-potion" data-id="' + x.id + '">Edit</button>' : ''}<button class="btn ghost" onclick="window.print()">🖨 Print</button>${canDel ? '<button class="btn danger" data-action="del-gspell" data-id="' + x.id + '" data-back="#/apothecary">Delete</button>' : ''}</div>
+      </article><p><a href="#/apothecary">← Back to the Apothecary</a></p>`,
+      ctx: { spells: [x], ings, potion: x, rec },
+      after() {
+        const bi = $('#batches');
+        const getB = () => { const n = parseInt(bi.value, 10); return n >= 1 && n <= 100 ? n : 1; };
+        bi.addEventListener('input', () => { $('#calcOut').innerHTML = calc(getB()); });
+        $('#calcBox').addEventListener('click', async (ev) => {
+          const b = ev.target.closest('[data-action]'); if (!b) return;
+          const act = b.getAttribute('data-action'), n = getB();
+          try {
+            if (act === 'wish-missing') {
+              for (const r of rec) { if (have(r.ingredient.id) < Number(r.quantity) * n) { const s = stock.find((z) => z.ingredient_id === r.ingredient.id); await saveStock({ ingredient_id: r.ingredient.id, qty: s ? s.qty : 0, unit: s ? s.unit : r.unit, low_at: s ? s.low_at : 0, wanted: true }); } }
+              toast('Added to your wishlist ✓');
+            } else if (act === 'brew-it') {
+              if (!confirm('Use up the ingredients for ' + plural(n, 'batch') + ' of ' + x.name + '?')) return;
+              const res = await q(sb.rpc('craft_potion', { p_potion: x.id, p_batches: n }));
+              if (res && res.ok === false) { toast('Not enough ingredients.'); } else { toast('Brewed! Ingredients used up ✓'); keepY = window.scrollY; route(); }
+            }
+          } catch (err) { toast(errMsg(err)); }
+        });
+      } };
   }
+  const POTION_FIELDS = (cats) => [
+    { k: 'name', l: 'Potion name', t: 'text', req: true },
+    { k: 'category', l: 'Type', t: 'select', o: cats },
+    { k: 'difficulty', l: 'Difficulty', t: 'select', o: DIFFS },
+    { k: 'yearText', l: 'Required academic year', t: 'select', o: ['Any year'].concat(YEARS.map((y) => 'Year ' + y)) },
+    { k: 'origin', l: 'Canon or custom', t: 'select', o: ['Canon', 'Custom'] },
+    { k: 'brew_time', l: 'Brewing time', t: 'text' },
+    { k: 'description', l: 'Description', t: 'textarea', rows: 3 },
+    { k: 'effect', l: 'Effects', t: 'textarea', rows: 2 },
+    { k: 'side_effects', l: 'Side effects', t: 'textarea', rows: 2 },
+    { k: 'body', l: 'Method (steps)', t: 'textarea', rows: 4 },
+    { k: 'ingredients', l: 'Ingredient notes', t: 'textarea', rows: 3 },
+    { k: 'storage', l: 'Storage', t: 'textarea', rows: 2 },
+    { k: 'history', l: 'History', t: 'textarea', rows: 2 },
+    { k: 'notes', l: 'Additional notes', t: 'textarea', rows: 2 },
+    { k: 'sharedText', l: 'Who can improve this page', t: 'select', o: ['Anyone', 'Only me'] }
+  ];
+
+  /* ----- ingredient encyclopaedia ----- */
+  async function viewIngredients() {
+    const [all, stock] = await Promise.all([allIngs(), myStock()]);
+    const draw = () => {
+      const t = af.q.trim().toLowerCase();
+      const list = all.filter((x) => (!af.cat || x.category === af.cat) && (!af.rar || x.rarity === af.rar) && (!t || [x.name, x.category, x.description, x.properties, x.uses].join(' ').toLowerCase().indexOf(t) >= 0));
+      if (!list.length) return '<p class="empty">' + (all.length ? 'No ingredients match.' : 'No ingredients catalogued yet. Add the first!') + '</p>';
+      return '<div class="g-grid">' + list.map((x) => { const s = stock.find((z) => z.ingredient_id === x.id); return `<a class="gcard" href="#/apothecary/ingredient/${x.id}"><span class="g-name">${ING_ICON[x.category] || '🧪'} ${esc(x.name)}</span>${x.properties ? '<span class="g-effect">' + esc(x.properties) + '</span>' : ''}<span class="g-tags"><span class="pill">${esc(x.category)}</span><span class="pill gold">${esc(x.rarity)}</span>${s && Number(s.qty) > 0 ? '<span class="pill mastery">In cupboard: ' + fmtN(Number(s.qty)) + '</span>' : ''}${s && s.wanted ? '<span class="pill custom">Wishlist</span>' : ''}</span></a>`; }).join('') + '</div>';
+    };
+    const chip = (k, v, label) => '<button type="button" class="chip-f' + (af[k] === v ? ' on' : '') + '" data-ik="' + k + '" data-v="' + esc(v) + '">' + label + '</button>';
+    return { html: apoHero('Every herb, fungus and fragment the potion-makers use, with what it does and what to beware.', '<button class="btn" data-action="add-ingredient">＋ Add an ingredient</button>') + apoTabs('ingredients') + `
+      <div class="filter-panel"><input id="iSearch" class="search-box" type="search" placeholder="🔍 Search ingredients…" aria-label="Search ingredients" value="${esc(af.q)}">
+        <div class="chip-row" id="iChips">${chip('cat', '', 'All types')}${ING_CATS.map((c) => chip('cat', c, (ING_ICON[c] || '') + ' ' + c)).join('')}</div>
+        <div class="chip-row" id="rChips">${chip('rar', '', 'Any rarity')}${RARITY.map((c) => chip('rar', c, c)).join('')}</div></div>
+      <div id="iList">${draw()}</div>`,
+      ctx: { ings: all },
+      after() {
+        $('#iSearch').addEventListener('input', (e) => { af.q = e.target.value; $('#iList').innerHTML = draw(); });
+        const hook = (box) => $(box).addEventListener('click', (ev) => { const b = ev.target.closest('[data-ik]'); if (!b) return; af[b.getAttribute('data-ik')] = b.getAttribute('data-v'); $(box).querySelectorAll('.chip-f').forEach((x) => x.classList.toggle('on', x === b)); $('#iList').innerHTML = draw(); });
+        hook('#iChips'); hook('#rChips');
+      } };
+  }
+  const ING_FIELDS = [
+    { k: 'name', l: 'Ingredient name', t: 'text', req: true },
+    { k: 'category', l: 'Type', t: 'select', o: ING_CATS },
+    { k: 'rarity', l: 'Rarity', t: 'select', o: RARITY },
+    { k: 'description', l: 'Description', t: 'textarea', rows: 3 },
+    { k: 'properties', l: 'Magical properties', t: 'textarea', rows: 2 },
+    { k: 'uses', l: 'Common uses', t: 'textarea', rows: 2 },
+    { k: 'habitat', l: 'Where it is found', t: 'textarea', rows: 2 },
+    { k: 'hazards', l: 'Hazards and warnings', t: 'textarea', rows: 2 },
+    { k: 'substitutes', l: 'Substitutes', t: 'textarea', rows: 2 },
+    { k: 'sharedText', l: 'Who can improve this page', t: 'select', o: ['Anyone', 'Only me'] }
+  ];
+  async function viewIngredient(id) {
+    let x;
+    try { x = await q(sb.from('ingredients').select('*, author:profiles!author_id(display_name)').eq('id', id).single()); } catch (e) { return notFound('/ingredients'); }
+    const [uses, stock] = await Promise.all([
+      q(sb.from('potion_ingredients').select('quantity,unit,potion:spells(id,name)').eq('ingredient_id', x.id)).catch(() => []),
+      myStock()
+    ]);
+    const s = stock.find((z) => z.ingredient_id === x.id);
+    const canEdit = x.author_id === me.id || x.shared || me.is_owner, canDel = x.author_id === me.id || me.is_owner;
+    const sec = (t, v, ico) => v ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
+    return { html: `
+      <p class="crumbs"><a href="#/apothecary/ingredients">Ingredients</a> › ${esc(x.category)}</p>
+      <article class="paper spell-page">
+        <p class="kicker">${ING_ICON[x.category] || '🧪'} ${esc(x.category)} · <span class="pill gold">${esc(x.rarity)}</span></p>
+        <h1>${esc(x.name)}</h1>
+        ${sec('Description', x.description, '📜')}${sec('Magical properties', x.properties, '✨')}${sec('Common uses', x.uses, '⚗️')}${sec('Where it is found', x.habitat, '🗺️')}${sec('Hazards', x.hazards, '⚠️')}${sec('Substitutes', x.substitutes, '🔄')}
+        <section class="les-sec"><h2>🧪 Used in</h2>${uses.filter((u) => u.potion).length ? '<ul class="recipe-list">' + uses.filter((u) => u.potion).map((u) => '<li><a href="#/apothecary/potion/' + u.potion.id + '">' + esc(u.potion.name) + '</a> <span class="muted">' + fmtN(Number(u.quantity)) + ' ' + esc(u.unit) + '</span></li>').join('') + '</ul>' : '<p class="muted">No recipe uses it yet.</p>'}</section>
+        <section class="les-sec"><h2>🧺 In my cupboard</h2><p>${s ? 'You have <b>' + fmtN(Number(s.qty)) + '</b> ' + esc(s.unit) + (Number(s.low_at) > 0 ? ' (low when ' + fmtN(Number(s.low_at)) + ' or fewer)' : '') + '.' : 'None in your cupboard.'}${s && s.wanted ? ' On your wishlist.' : ''}</p>
+          <button class="btn tiny" data-action="edit-stock" data-id="${x.id}">${s ? 'Update my stock' : 'Add to my cupboard'}</button>
+          <button class="btn tiny ghost" data-action="toggle-wish" data-id="${x.id}">${s && s.wanted ? 'Remove from wishlist' : '＋ Wishlist'}</button></section>
+        <p class="muted small">Added by ${esc(x.author ? x.author.display_name : 'someone')}, ${fmtDate(x.created_at)}</p>
+        <div class="lesson-actions">${canEdit ? '<button class="btn ghost" data-action="edit-ingredient" data-id="' + x.id + '">Edit</button>' : ''}<button class="btn ghost" onclick="window.print()">🖨 Print</button>${canDel ? '<button class="btn danger" data-action="del-ingredient" data-id="' + x.id + '">Delete</button>' : ''}</div>
+      </article><p><a href="#/apothecary/ingredients">← Back to ingredients</a></p>`,
+      ctx: { ings: [x], stock } };
+  }
+
+  /* ----- my cupboard: stock, low stock, wishlist / gathering checklist ----- */
+  async function viewCupboard() {
+    const [ings, stock] = await Promise.all([allIngs(), myStock()]);
+    const byId = (iid) => ings.find((i) => i.id === iid);
+    const rows = stock.map((s) => Object.assign({}, s, { ing: byId(s.ingredient_id) })).filter((s) => s.ing);
+    const inStock = rows.filter((s) => Number(s.qty) > 0).sort((a, b) => a.ing.name.localeCompare(b.ing.name));
+    const low = rows.filter((s) => Number(s.low_at) > 0 && Number(s.qty) <= Number(s.low_at));
+    const wish = rows.filter((s) => s.wanted).sort((a, b) => a.ing.name.localeCompare(b.ing.name));
+    const line = (s, extra) => '<li class="cup-row"><a href="#/apothecary/ingredient/' + s.ing.id + '">' + (ING_ICON[s.ing.category] || '🧪') + ' ' + esc(s.ing.name) + '</a>' + extra + '</li>';
+    return { html: apoHero('Your own shelves: what you hold, what is running low and what you still need to gather. Only you can see this.', '<button class="btn" data-action="add-stock">＋ Add to my cupboard</button>') + apoTabs('cupboard') + `
+      <section class="paper"><h2>🧺 In my cupboard</h2>${inStock.length ? '<ul class="cup-list">' + inStock.map((s) => line(s, '<span class="cup-qty">' + fmtN(Number(s.qty)) + ' ' + esc(s.unit) + '</span><button type="button" class="btn tiny ghost" data-action="edit-stock" data-id="' + s.ing.id + '">Update</button>')).join('') + '</ul>' : '<p class="empty">Your cupboard is empty. Add something you are holding.</p>'}</section>
+      <section class="paper"><h2>⚠️ Running low</h2>${low.length ? '<ul class="cup-list">' + low.map((s) => line(s, '<span class="cup-qty short">' + fmtN(Number(s.qty)) + ' left (low at ' + fmtN(Number(s.low_at)) + ')</span><button type="button" class="btn tiny ghost" data-action="toggle-wish" data-id="' + s.ing.id + '">' + (s.wanted ? 'On wishlist' : '＋ Wishlist') + '</button>')).join('') + '</ul>' : '<p class="muted">Nothing is running low. Set a "low at" amount on an ingredient to be warned.</p>'}</section>
+      <section class="paper"><h2>📝 Wishlist and gathering checklist</h2>${wish.length ? '<ul class="cup-list">' + wish.map((s) => '<li class="cup-row"><label><input type="checkbox" data-action="gathered" data-id="' + s.ing.id + '"> ' + esc(s.ing.name) + '</label><a class="muted small" href="#/apothecary/ingredient/' + s.ing.id + '">details</a></li>').join('') + '</ul><p class="muted small">Tick an item when you have gathered it and you will be asked how much.</p>' : '<p class="muted">Nothing on your list. Add items from an ingredient page or a potion’s calculator.</p>'}</section>`,
+      ctx: { ings, stock } };
+  }
+  const STOCK_FIELDS = (opts) => [
+    opts ? { k: 'ing', l: 'Ingredient', t: 'select', o: opts } : null,
+    { k: 'qty', l: 'How much you have', t: 'text', req: true },
+    { k: 'unit', l: 'Unit (e.g. sprigs, grams, vials)', t: 'text' },
+    { k: 'low', l: 'Warn me when it falls to', t: 'text' },
+    { k: 'wantedText', l: 'On my wishlist', t: 'select', o: ['No', 'Yes'] }
+  ].filter(Boolean);
+
+  /* ----- research journal ----- */
+  async function viewJournal() {
+    const [rows, potions] = await Promise.all([
+      q(sb.from('potion_research').select('*, who:profiles!user_id(display_name), potion:spells!potion_id(id,name)').order('updated_at', { ascending: false })),
+      q(sb.from('spells').select('id,name').eq('kind', 'Potion').order('name')).catch(() => [])
+    ]);
+    const draw = () => {
+      const list = rows.filter((r) => !af.rs || r.status === af.rs);
+      if (!list.length) return '<p class="empty">' + (rows.length ? 'No entries with that status.' : 'No experiments recorded yet. Start your first!') + '</p>';
+      return '<div class="g-grid">' + list.map((r) => `<div class="gcard research"><span class="g-name">${esc(r.title)}</span><span class="g-tags"><span class="pill st-${esc(r.status.toLowerCase())}">${R_ICON[r.status]} ${esc(r.status)}</span>${r.shared ? '<span class="pill">Shared</span>' : '<span class="pill gold">🔒 Private</span>'}${r.potion ? '<a class="pill" href="#/apothecary/potion/' + r.potion.id + '">' + esc(r.potion.name) + '</a>' : ''}</span>
+        ${r.method ? '<span class="g-effect">' + esc(r.method) + '</span>' : ''}${r.results ? '<span class="g-effect"><b>Results:</b> ' + esc(r.results) + '</span>' : ''}
+        <span class="muted small">${r.user_id === me.id ? 'Mine' : esc(r.who ? r.who.display_name : 'someone')} · ${fmtDate(r.updated_at)}</span>
+        ${(r.user_id === me.id || me.is_owner) ? '<span><button class="btn tiny ghost" data-action="edit-research" data-id="' + r.id + '">Edit</button> <button class="btn tiny danger" data-action="del-research" data-id="' + r.id + '">Delete</button></span>' : ''}</div>`).join('') + '</div>';
+    };
+    return { html: apoHero('A notebook for experiments: ideas, failures, successes and refinements. Keep them private or share them with the others.', '<button class="btn" data-action="add-research">＋ New experiment</button>') + apoTabs('journal') + `
+      <div class="filter-panel"><div class="chip-row" id="rsChips"><button type="button" class="chip-f${af.rs ? '' : ' on'}" data-rs="">All</button>${R_STATUS.map((s) => '<button type="button" class="chip-f' + (af.rs === s ? ' on' : '') + '" data-rs="' + s + '">' + R_ICON[s] + ' ' + s + '</button>').join('')}</div></div>
+      <div id="rList">${draw()}</div>`,
+      ctx: { research: rows, potions },
+      after() { $('#rsChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-rs]'); if (!b) return; af.rs = b.getAttribute('data-rs'); document.querySelectorAll('#rsChips .chip-f').forEach((x) => x.classList.toggle('on', x === b)); $('#rList').innerHTML = draw(); }); } };
+  }
+  const RESEARCH_FIELDS = (potions) => [
+    { k: 'title', l: 'Experiment title', t: 'text', req: true },
+    { k: 'status', l: 'Status', t: 'select', o: R_STATUS },
+    { k: 'potionLabel', l: 'Related potion', t: 'select', o: ['(none)'].concat(potions.map(labelOf)) },
+    { k: 'ingredients', l: 'Ingredients tried', t: 'textarea', rows: 3 },
+    { k: 'method', l: 'Method', t: 'textarea', rows: 3 },
+    { k: 'results', l: 'Results', t: 'textarea', rows: 3 },
+    { k: 'notes', l: 'Notes', t: 'textarea', rows: 2 },
+    { k: 'sharedText', l: 'Who can see this', t: 'select', o: ['Only me', 'Everyone with Apothecary access'] }
+  ];
 
   /* ---------- Seasons ---------- */
   const SEASONS = ['auto', 'winter', 'christmas', 'halloween', 'spring', 'off'];
@@ -2080,7 +2306,7 @@
       else if (r === 'admin') view = await viewAdmin();
       else if (r === 'character') view = await viewCharacter(parts);
       else if (r === 'faculty') view = (can('lessons') || can('library')) ? await viewFaculty() : { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this wing for your login.</p></div>' };
-      else if (r === 'grimoire' || r === 'apothecary') { if (can('spellbook')) { if (r === 'grimoire') view = parts[1] ? await viewSpell(parts[1]) : await viewGrimoire(); else { sbKind = 'Potion'; view = await viewSpells(); } } else view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login.</p></div>' }; }
+      else if (r === 'grimoire' || r === 'apothecary') { if (can('spellbook')) { if (r === 'grimoire') view = parts[1] ? await viewSpell(parts[1]) : await viewGrimoire(); else view = await viewApothecary(parts); } else view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login.</p></div>' }; }
       else if (!PAGES.some((p) => p.k === r)) view = { html: '<div class="paper narrow"><h1>Page not found</h1><p>That page seems to have wandered off. <a href="#/">Back home</a>.</p></div>' };
       else if (!can(r)) view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login. Ask them if you think that is a mistake.</p></div>' };
       else if (r === 'common') view = await viewCommon();
@@ -2334,7 +2560,89 @@
           break;
         }
         case 'del-gspell':
-          if (confirm('Tear this spell out of the Grimoire?')) { await q(sb.from('spells').delete().eq('id', d.id)); toast('Spell removed'); location.hash = '#/grimoire'; }
+          if (confirm(d.back ? 'Remove this potion?' : 'Tear this spell out of the Grimoire?')) { await q(sb.from('spells').delete().eq('id', d.id)); toast(d.back ? 'Potion removed' : 'Spell removed'); location.hash = d.back || '#/grimoire'; }
+          break;
+        case 'add-potion': case 'edit-potion': {
+          const editing = d.action === 'edit-potion';
+          const x = editing ? serpCtx.spells.find((y) => String(y.id) === d.id) : { kind: 'Potion', difficulty: 'Beginner', origin: 'Canon', shared: true, category: POTION_CATS[0] };
+          const cats = POTION_CATS.concat(editing && x.category && POTION_CATS.indexOf(x.category) < 0 ? [x.category] : []);
+          openEditor({ title: editing ? 'Edit potion' : 'Write a potion', fields: POTION_FIELDS(cats),
+            values: Object.assign({}, x, { yearText: x.year_required ? 'Year ' + x.year_required : 'Any year', sharedText: x.shared === false ? 'Only me' : 'Anyone' }), onSave: async (v) => {
+              const row = { kind: 'Potion', name: String(v.name).trim(), category: v.category, difficulty: v.difficulty, year_required: /^Year (\d)$/.test(v.yearText) ? Number(v.yearText.slice(5)) : null, origin: v.origin === 'Custom' ? 'Custom' : 'Canon', brew_time: v.brew_time || '', description: v.description || '', effect: v.effect || '', side_effects: v.side_effects || '', body: v.body || '', ingredients: v.ingredients || '', storage: v.storage || '', history: v.history || '', notes: v.notes || '', shared: v.sharedText !== 'Only me' };
+              if (editing) await q(sb.from('spells').update(row).eq('id', d.id)); else await q(sb.from('spells').insert(row));
+              toast('Saved ✓'); keepY = window.scrollY; route();
+            } });
+          break;
+        }
+        case 'add-ingredient': case 'edit-ingredient': {
+          const editing = d.action === 'edit-ingredient';
+          const x = editing ? serpCtx.ings.find((y) => String(y.id) === d.id) : { category: ING_CATS[0], rarity: 'Common', shared: true };
+          openEditor({ title: editing ? 'Edit ingredient' : 'Add an ingredient', fields: ING_FIELDS, values: Object.assign({}, x, { sharedText: x.shared === false ? 'Only me' : 'Anyone' }), onSave: async (v) => {
+            const row = { name: String(v.name).trim(), category: v.category, rarity: v.rarity, description: v.description || '', properties: v.properties || '', uses: v.uses || '', habitat: v.habitat || '', hazards: v.hazards || '', substitutes: v.substitutes || '', shared: v.sharedText !== 'Only me' };
+            if (editing) await q(sb.from('ingredients').update(row).eq('id', d.id)); else await q(sb.from('ingredients').insert(row));
+            toast('Saved ✓'); keepY = window.scrollY; route();
+          } });
+          break;
+        }
+        case 'del-ingredient':
+          if (confirm('Remove this ingredient from the encyclopaedia?')) {
+            try { await q(sb.from('ingredients').delete().eq('id', d.id)); toast('Ingredient removed'); location.hash = '#/apothecary/ingredients'; }
+            catch (err) { toast(/foreign key|violates/i.test(errMsg(err)) ? 'A recipe still uses it. Remove it from the recipe first.' : errMsg(err)); }
+          }
+          break;
+        case 'add-recipe-row': {
+          if (!serpCtx.ings.length) { toast('Add an ingredient to the encyclopaedia first.'); break; }
+          openEditor({ title: 'Add an ingredient to the recipe', fields: [{ k: 'ing', l: 'Ingredient', t: 'select', o: serpCtx.ings.map(labelOf) }, { k: 'quantity', l: 'Quantity per batch', t: 'text', req: true }, { k: 'unit', l: 'Unit', t: 'text' }], values: { quantity: '1' }, onSave: async (v) => {
+            const n = num(v.quantity); if (!(n > 0)) throw new Error('Quantity must be a number above zero.');
+            await q(sb.from('potion_ingredients').upsert({ potion_id: serpCtx.potion.id, ingredient_id: idOf(v.ing), quantity: n, unit: v.unit || '' }, { onConflict: 'potion_id,ingredient_id' }));
+            toast('Added ✓'); keepY = window.scrollY; route();
+          } });
+          break;
+        }
+        case 'del-recipe-row':
+          await q(sb.from('potion_ingredients').delete().eq('id', d.id)); keepY = window.scrollY; route(); break;
+        case 'add-stock': case 'edit-stock': {
+          const editing = d.action === 'edit-stock';
+          const ing = editing ? serpCtx.ings.find((y) => String(y.id) === d.id) : null;
+          if (!editing && !serpCtx.ings.length) { toast('Add an ingredient to the encyclopaedia first.'); break; }
+          const s = ing ? (serpCtx.stock || []).find((z) => z.ingredient_id === ing.id) : null;
+          openEditor({ title: ing ? 'Stock: ' + ing.name : 'Add to my cupboard', fields: STOCK_FIELDS(ing ? null : serpCtx.ings.map(labelOf)),
+            values: { qty: s ? String(s.qty) : '', unit: s ? s.unit : '', low: s && Number(s.low_at) ? String(s.low_at) : '', wantedText: s && s.wanted ? 'Yes' : 'No' }, onSave: async (v) => {
+              const n = num(v.qty), low = v.low ? num(v.low) : 0; if (!(n >= 0) || !(low >= 0)) throw new Error('Amounts must be numbers, zero or more.');
+              const iid = ing ? ing.id : idOf(v.ing);
+              await saveStock({ ingredient_id: iid, qty: n, unit: v.unit || '', low_at: low, wanted: v.wantedText === 'Yes' });
+              toast('Saved ✓'); keepY = window.scrollY; route();
+            } });
+          break;
+        }
+        case 'toggle-wish': {
+          const iid = Number(d.id), s = (serpCtx.stock || []).find((z) => z.ingredient_id === iid);
+          await saveStock({ ingredient_id: iid, qty: s ? s.qty : 0, unit: s ? s.unit : '', low_at: s ? s.low_at : 0, wanted: !(s && s.wanted) });
+          keepY = window.scrollY; route(); break;
+        }
+        case 'gathered': {
+          const iid = Number(d.id), ing = serpCtx.ings.find((y) => y.id === iid), s = (serpCtx.stock || []).find((z) => z.ingredient_id === iid);
+          openEditor({ title: 'Gathered: ' + (ing ? ing.name : ''), fields: [{ k: 'qty', l: 'How much did you gather?', t: 'text', req: true }, { k: 'unit', l: 'Unit', t: 'text' }], values: { qty: '1', unit: s ? s.unit : '' }, onSave: async (v) => {
+            const n = num(v.qty); if (!(n >= 0)) throw new Error('Enter a number.');
+            await saveStock({ ingredient_id: iid, qty: (s ? Number(s.qty) : 0) + n, unit: v.unit || (s ? s.unit : ''), low_at: s ? s.low_at : 0, wanted: false });
+            toast('Added to your cupboard ✓'); keepY = window.scrollY; route();
+          } });
+          el.checked = false;
+          break;
+        }
+        case 'add-research': case 'edit-research': {
+          const editing = d.action === 'edit-research';
+          const x = editing ? serpCtx.research.find((y) => String(y.id) === d.id) : { status: 'Idea', shared: false };
+          const pl = x.potion ? labelOf(x.potion) : '(none)';
+          openEditor({ title: editing ? 'Edit experiment' : 'New experiment', fields: RESEARCH_FIELDS(serpCtx.potions), values: Object.assign({}, x, { potionLabel: pl, sharedText: x.shared ? 'Everyone with Apothecary access' : 'Only me' }), onSave: async (v) => {
+            const row = { title: String(v.title).trim(), status: v.status, potion_id: idOf(v.potionLabel), ingredients: v.ingredients || '', method: v.method || '', results: v.results || '', notes: v.notes || '', shared: v.sharedText !== 'Only me', updated_at: new Date().toISOString() };
+            if (editing) await q(sb.from('potion_research').update(row).eq('id', d.id)); else await q(sb.from('potion_research').insert(row));
+            toast('Saved ✓'); keepY = window.scrollY; route();
+          } });
+          break;
+        }
+        case 'del-research':
+          if (confirm('Delete this experiment?')) { await q(sb.from('potion_research').delete().eq('id', d.id)); keepY = window.scrollY; route(); }
           break;
         case 'del-spell':
           if (confirm('Tear this page out?')) { await q(sb.from('spells').delete().eq('id', d.id)); route(); }

@@ -1299,3 +1299,27 @@ body.tn:not(.serpent) .owl-head strong { color: var(--ink); }
 body.night .gcard { background: color-mix(in srgb, var(--card, #2a2230) 90%, #c9a24b) }
 body.night .g-words, body.night .spell-words { color: #e6c07a }
 @media (max-width: 520px) { .g-grid { grid-template-columns: 1fr } }
+
+/* ---- The Apothecary ---- */
+.apo-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px }
+.apo-tabs a { padding: 8px 16px; border-radius: 999px; text-decoration: none; font-weight: 700; font-size: .92rem; background: rgba(255, 255, 255, .55); border: 1px solid color-mix(in srgb, #2f6b4a 35%, transparent); color: #24563b }
+.apo-tabs a:hover { background: rgba(255, 255, 255, .85) }
+.apo-tabs a.on { background: #2f6b4a; color: #fff6dc; border-color: #2f6b4a }
+.hub-apo .hub-art span { opacity: .9 }
+.recipe-list, .cup-list { list-style: none; margin: 8px 0; padding: 0 }
+.recipe-list li, .cup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed color-mix(in srgb, currentColor 20%, transparent) }
+.cup-row > a:first-child { flex: 1; font-weight: 700 }
+.cup-qty { font-weight: 700; color: #24563b }
+.cup-qty.short, .calc tr.short td:last-child, .calc-msg.short { color: #a32638 }
+.calc-msg.ok, .calc tr.ok td:last-child { color: #24673a }
+.calc { width: 100%; border-collapse: collapse; margin: 10px 0 }
+.calc th { text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; opacity: .7 }
+.calc th, .calc td { padding: 7px 8px; border-bottom: 1px dashed color-mix(in srgb, currentColor 20%, transparent) }
+.btn[disabled] { opacity: .5; cursor: not-allowed }
+.gcard.research { cursor: default }
+.pill.st-idea { background: #efe0ff; color: #5a2b8a } .pill.st-testing { background: #fff1cc; color: #8a6a14 }
+.pill.st-failed { background: #ffd9d9; color: #9b2c2c } .pill.st-success { background: #dff6e8; color: #2f7a52 } .pill.st-refined { background: #d6e4ff; color: #274a8a }
+body.night .apo-tabs a { background: rgba(255, 255, 255, .08); color: #bfe6cf } body.night .apo-tabs a.on { background: #2f6b4a; color: #fff6dc }
+body.night .cup-qty { color: #9fe0b8 }
+@media (max-width: 520px) { .calc { font-size: .88rem } .calc th, .calc td { padding: 6px 4px } }
+.paper + .paper { margin-top: 18px }
