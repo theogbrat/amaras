@@ -1122,3 +1122,20 @@ body.w-mist::before { content: ''; position: fixed; inset: 0; pointer-events: no
 .m-foot small { display: block; font-size: .8rem; opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .weather, body.w-thunder::after, body.w-mist::before { display: none; } }
 .pt-starry .mp-head .btn.ghost, .pt-library .mp-head .btn.ghost { color: #f7dfa0 !important; border-color: #f7dfa0 !important; }
+
+/* ===== v5: diary hearts + full-screen reading ===== */
+.read-tools { display: flex; gap: 10px; justify-content: flex-end; margin: 0 0 10px; }
+.heart-btn .h-ico { font-size: 1.15em; }
+.heart-btn.on { background: linear-gradient(180deg, #e0476f, #b31f4a); color: #fff; border-color: #f7c6d3; }
+.pin-heart { margin-left: 8px; color: #c2285a; font-weight: 700; }
+.fs-close { display: none; }
+.book.fs { position: fixed; inset: 0; z-index: 400; margin: 0; max-width: none; border-radius: 0; overflow-y: auto; padding: 5vh 6vw 8vh; background: var(--paper, #fbf1de); }
+.book.fs .fs-close { display: inline-block; position: fixed; top: 14px; right: 18px; z-index: 5; padding: 8px 16px; border-radius: 999px; border: 1px solid #7a2a45; background: #fffaf0; color: #7a2a45; font-weight: 700; cursor: pointer; }
+.book.fs .book-pages, .book.fs .book-pics, .book.fs .book-foot { max-width: 1150px; margin-left: auto; margin-right: auto; }
+.book.fs .book-text { font-size: 1.6rem; line-height: 2.1rem; }
+.book.fs .book-text p { margin-bottom: 2.1rem; }
+.book.fs .book-head h1 { font-size: clamp(2.2rem, 4.5vw, 3.4rem); }
+@media (max-width: 760px) { .book.fs { padding: 56px 18px 40px; } .book.fs .book-text { column-count: 1; font-size: 1.4rem; } }
+body.reading { overflow: hidden; }
+.book.fs { box-shadow: none; border: 0; }
+.book.fs .book-pages, .book.fs .book-text { background-image: none; }

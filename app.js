@@ -1250,7 +1250,7 @@
       <p class="pin-date">${diaryDate(d.created_at)}</p><h3>${esc(d.title || 'Untitled page')}</h3>
       ${first ? '<span class="pin-thumb"><img src="' + esc(first) + '" alt="" loading="lazy">' + ((d.images || []).length > 1 ? '<em>+' + ((d.images || []).length - 1) + '</em>' : '') + '</span>' : ''}
       <p class="pin-excerpt">${esc(excerpt(d.body, 110))}</p>
-      <span class="pin-open">Open the page →</span></a>`;
+      <span class="pin-open">Open the page →${d.hearts ? ' <span class="pin-heart">♥ ' + d.hearts + '</span>' : ''}</span></a>`;
   }
   async function viewDiary(id) {
     const e = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,avatar_url,house)').eq('id', id).single());
@@ -1258,11 +1258,20 @@
     const i = all.findIndex((x) => String(x.id) === String(e.id));
     const newer = i > 0 ? all[i - 1] : null, older = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
     const mine = e.owner_id === me.id;
+    let hearts = [];
+    try { hearts = await q(sb.from('diary_hearts').select('user_id,who:profiles!user_id(display_name)').eq('entry_id', e.id)); } catch (er) { hearts = null; }
+    const hearted = !!(hearts && hearts.some((h) => h.user_id === me.id));
+    const heartNames = hearts ? hearts.map((h) => (h.who && h.who.display_name) || 'Someone').join(', ') : '';
     const pics = (e.images || []).map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
     const who = e.owner ? e.owner.display_name : 'someone';
     return { html: `
       <p class="crumbs">${can('members') ? '<a href="#/members">Members</a> › ' : ''}<a href="#/member/${e.owner_id}">${esc(who)}</a> › Diary</p>
-      <article class="book">
+      <div class="read-tools">
+        ${hearts ? '<button class="btn small heart-btn' + (hearted ? ' on' : '') + '" data-action="heart-diary" data-id="' + e.id + '" title="' + esc(heartNames || 'Be the first to heart this') + '" aria-pressed="' + hearted + '"><span class="h-ico">' + (hearted ? '♥' : '♡') + '</span> <span class="h-n">' + hearts.length + '</span></button>' : ''}
+        <button class="btn small ghost" data-action="diary-fs">⛶ Full screen</button>
+      </div>
+      <article class="book" id="diaryBook">
+        <button class="fs-close" data-action="diary-fs" aria-label="Close full screen">✕ Close</button>
         <div class="book-pages"><div class="book-text">
           <header class="book-head"><p class="book-from">From the diary of ${esc(who)}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${diaryDate(e.created_at)}</p></header>
           <div class="body">${md(e.body)}</div></div></div>
@@ -1284,6 +1293,12 @@
       q(sb.from('diary_entries').select('*').eq('owner_id', id).order('created_at', { ascending: false })).catch(() => []),
       q(sb.from('badges').select('*').eq('user_id', id).order('created_at')).catch(() => [])
     ]);
+    try {
+      if (diary.length) {
+        const hs = await q(sb.from('diary_hearts').select('entry_id').in('entry_id', diary.map((x) => x.id)));
+        diary.forEach((x) => { x.hearts = hs.filter((h) => h.entry_id === x.id).length; });
+      }
+    } catch (e) { /* hearts not set up yet */ }
     const mine = p.id === me.id;
     const theme = PAGE_THEMES[p.page_theme] ? p.page_theme : 'parchment';
     const hasWand = p.wand_wood || p.wand_core || p.wand_length, hasFav = p.patronus || p.fav_spell || p.fav_potion || p.fav_quote;
@@ -1591,6 +1606,9 @@
     ping(placeOf(r));
     window.scrollTo(0, 0);
   }
+  const leaveReading = () => { const bk = $('#diaryBook'); if (bk) bk.classList.remove('fs'); document.body.classList.remove('reading'); };
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.body.classList.contains('reading')) { leaveReading(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) leaveReading(); });
   window.addEventListener('hashchange', route);
 
   /* =================================================================
@@ -1768,6 +1786,23 @@
         case 'del-spell':
           if (confirm('Tear this page out?')) { await q(sb.from('spells').delete().eq('id', d.id)); route(); }
           break;
+        case 'heart-diary': {
+          const on = el.classList.contains('on');
+          if (on) await q(sb.from('diary_hearts').delete().eq('entry_id', d.id).eq('user_id', me.id));
+          else await q(sb.from('diary_hearts').insert({ entry_id: Number(d.id), user_id: me.id }));
+          const n = el.querySelector('.h-n'), ic = el.querySelector('.h-ico');
+          n.textContent = String(Math.max(0, Number(n.textContent) + (on ? -1 : 1)));
+          el.classList.toggle('on', !on); ic.textContent = on ? '♡' : '♥'; el.setAttribute('aria-pressed', String(!on));
+          if (!on) Sound.flip();
+          break;
+        }
+        case 'diary-fs': {
+          const bk = $('#diaryBook'); if (!bk) break;
+          const on = !bk.classList.contains('fs');
+          bk.classList.toggle('fs', on); document.body.classList.toggle('reading', on);
+          try { if (on && bk.requestFullscreen) await bk.requestFullscreen(); else if (!on && document.fullscreenElement) await document.exitFullscreen(); } catch (er) { /* the overlay still works */ }
+          break;
+        }
         case 'send-owl': {
           const msg = String(($('#owlMsg') || {}).value || '').trim(), when = ($('#owlWhen') || {}).value;
           if (!msg) { toast('Write the message first.'); break; }
