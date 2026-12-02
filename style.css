@@ -615,3 +615,26 @@ dialog input[type=color] { width: 64px; height: 38px; padding: 2px; border-radiu
 .letter.flyaway { animation: flyAway .8s ease-in forwards; }
 @keyframes flyAway { to { transform: translateY(-120vh) rotate(-8deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .letter, .letter-flap, .seal, .letter-body { animation: none; } .letter-flap, .seal { display: none; } }
+
+/* ===== Sign-in v3: real envelope, red wax seal, then the letter expands ===== */
+.auth-wrap { display: grid; justify-items: center; align-items: start; padding-top: 44px; }
+.auth-wrap > * { grid-area: 1 / 1; }
+.envelope { position: relative; width: min(440px, 88vw); height: min(290px, 58vw); margin-top: 140px; perspective: 900px; filter: drop-shadow(0 14px 18px rgba(120, 40, 70, .3)); animation: envExit .5s 1.7s ease-in forwards; pointer-events: none; }
+.env-back { position: absolute; inset: 0; background: #ecd9b4; border-radius: 6px; }
+.env-paper { position: absolute; left: 6%; right: 6%; top: 8%; height: 86%; background: #fffaf0; border-radius: 4px; animation: paperUp .6s 1.15s ease-out forwards; }
+.env-front { position: absolute; inset: 0; background: #f4e6c8; }
+.env-front.l { clip-path: polygon(0 0, 52% 56%, 0 100%); background: #f1e1bf; }
+.env-front.r { clip-path: polygon(100% 0, 48% 56%, 100% 100%); background: #efdfbb; }
+.env-front.b { clip-path: polygon(0 100%, 50% 44%, 100% 100%); background: #f7ebd0; border-radius: 0 0 6px 6px; }
+.env-flap { position: absolute; left: 0; right: 0; top: 0; height: 58%; background: linear-gradient(170deg, #f7ebd0, #e7d3ab); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top center; z-index: 5; animation: flapOpen2 .6s .65s ease-in forwards; }
+.env-address { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font-family: 'Caveat', cursive; font-size: 1.6rem; line-height: 1.05; color: #1f6b46; z-index: 4; }
+.env-address small { font-size: 1.15rem; }
+.env-seal { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); z-index: 6; filter: drop-shadow(0 4px 4px rgba(60, 0, 0, .45)); animation: waxCrack .35s .5s ease-in forwards; }
+.letter { animation: letterExpand .7s 1.7s cubic-bezier(.2, .8, .3, 1) both; padding-top: 36px; }
+@keyframes flapOpen2 { 0% { transform: rotateX(0); z-index: 5; } 49% { z-index: 5; } 50% { z-index: 0; } 100% { transform: rotateX(180deg); z-index: 0; opacity: .85; } }
+@keyframes waxCrack { to { transform: translate(-50%, -50%) scale(1.35) rotate(12deg); opacity: 0; } }
+@keyframes paperUp { to { transform: translateY(-34%); } }
+@keyframes envExit { to { transform: translateY(40px) scale(.92); opacity: 0; visibility: hidden; } }
+@keyframes letterExpand { 0% { opacity: 0; transform: translateY(70px) scale(.5); } 100% { opacity: 1; transform: none; } }
+.letter .letter-body { animation: none; }
+@media (prefers-reduced-motion: reduce) { .envelope { display: none; } .letter { animation: none; } }

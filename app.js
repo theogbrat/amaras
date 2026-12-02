@@ -198,12 +198,18 @@
     $('#app').innerHTML = `
       <div class="auth-bunting" aria-hidden="true"></div>
       <div class="auth-wrap">
+        <div class="envelope" aria-hidden="true">
+          <div class="env-back"></div>
+          <div class="env-paper"></div>
+          <div class="env-front l"></div><div class="env-front r"></div><div class="env-front b"></div>
+          <div class="env-flap"></div>
+          <div class="env-address">To a dear friend<br><small>The Hogwarts Athenaeum</small></div>
+          <div class="env-seal"><svg viewBox="0 0 100 100" width="86" height="86">
+            <path d="M50 4c10 0 14 8 24 8s18 6 16 18 4 18-2 28-2 20-14 24-16 12-24 12-16-10-26-12S6 74 8 62 4 40 10 30s2-16 14-18 16-8 26-8z" fill="#8c0a12"/>
+            <path d="M50 12c8 0 12 7 21 7s14 5 13 15 3 15-2 23-1 16-11 20-13 9-21 9-13-8-22-9-15-9-11-19-3-15 1-22 0-14 11-16 13-8 21-8z" fill="none" stroke="#c4222c" stroke-width="3"/>
+            <text x="50" y="66" text-anchor="middle" font-family="Cinzel, serif" font-weight="700" font-size="46" fill="#e8b84a">H</text></svg></div>
+        </div>
         <div class="paper narrow auth-card letter">
-          <div class="letter-flap" aria-hidden="true"></div>
-          <div class="seal" aria-hidden="true"><svg viewBox="0 0 100 100" width="84" height="84"><circle cx="50" cy="50" r="44" fill="#d9467d"/>
-            <circle cx="50" cy="50" r="44" fill="none" stroke="#f08cb8" stroke-width="5" stroke-dasharray="3 5"/>
-            <circle cx="50" cy="50" r="31" fill="none" stroke="#ff9fc4" stroke-width="3"/>
-            <text x="50" y="63" text-anchor="middle" font-family="Lora, serif" font-weight="700" font-size="36" fill="#ffd1e3">H</text></svg></div>
           <div class="letter-body">
           <p class="eyebrow">Hogwarts School of Witchcraft and Wizardry</p>
           <h1>The Hogwarts Athenaeum</h1>
@@ -334,7 +340,6 @@
         <div class="greet-text">
           <p class="eyebrow">✦ ${houseName ? esc(houseName) + ' · ' : ''}The Landing</p>
           <h1>${hello}, <span class="accent">${esc(first)}</span></h1>
-          <p class="flavour">Pink light drifts through the windows. The cushions are velvet, the tea is warm, and every lesson plan is waiting for you.</p>
           <span class="news-pill">🦉 ${fresh ? plural(fresh, 'new lesson plan') + ' this week' : 'No new lesson plans this week'}</span>
         </div>
         <div class="banner-hang" title="${esc(me.house)}">${houseBanner(me.house, 118)}<span class="banner-label">${esc(me.house)}</span></div>
