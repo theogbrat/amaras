@@ -1411,16 +1411,16 @@
   /* ---------- Bonds (relationship chart) ---------- */
   const BOND_KINDS = { Family: '#d98a3d', Friend: '#3d9a6b', Partner: '#d9467d', Crush: '#f08cb8', Rival: '#e0a423', Enemy: '#7a1f2b', Mentor: '#5b6bd6', Other: '#8a7a96' };
   let bondFilter = '';
+  const BOND_PINK = ['#ff8fbf', '#ffb3d1', '#e879b0', '#f7a6c8', '#ff6fa8'];
   async function viewBonds() {
-    const [cs, bs] = await Promise.all([
-      q(sb.from('characters').select('id,name,house,image_url,owner_id')),
-      q(sb.from('relationships').select('*'))
-    ]);
-    const byId = {}; cs.forEach((c) => { byId[c.id] = c; });
-    const list = bs.filter((b) => byId[b.a] && byId[b.b] && (!bondFilter || b.kind === bondFilter));
-    const linked = new Set(); list.forEach((b) => { linked.add(b.a); linked.add(b.b); });
-    const nodes = cs.filter((c) => linked.has(c.id));
-    // simple force layout (deterministic start)
+    let people = await q(sb.from('bond_people').select('*').eq('owner_id', me.id).order('created_at'));
+    if (!people.some((p) => p.is_self)) {
+      try { const self = await q(sb.from('bond_people').insert({ name: OWNER_NAME, description: 'That is me.', is_self: true }).select().single()); people = [Object.assign({ name: OWNER_NAME, description: 'That is me.', is_self: true }, self)].concat(people); } catch (e) { /* ignore */ }
+    }
+    const allLinks = await q(sb.from('bond_links').select('*').eq('owner_id', me.id).order('created_at'));
+    const byId = {}; people.forEach((c) => { byId[c.id] = c; });
+    const list = allLinks.filter((b) => byId[b.a] && byId[b.b] && (!bondFilter || b.kind === bondFilter));
+    const nodes = people;
     const W = 900, H = 560, pos = {};
     nodes.forEach((n, i) => { const t = (i / Math.max(nodes.length, 1)) * Math.PI * 2; pos[n.id] = { x: W / 2 + Math.cos(t) * 220, y: H / 2 + Math.sin(t) * 190, vx: 0, vy: 0 }; });
     for (let it = 0; it < 220; it++) {
@@ -1429,21 +1429,20 @@
       nodes.forEach((n) => { const p = pos[n.id]; p.vx += (W / 2 - p.x) * 0.004; p.vy += (H / 2 - p.y) * 0.004; p.x = Math.min(W - 50, Math.max(50, p.x + p.vx)); p.y = Math.min(H - 50, Math.max(50, p.y + p.vy)); p.vx *= 0.6; p.vy *= 0.6; });
     }
     const edges = list.map((e) => { const a = pos[e.a], b = pos[e.b], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      return '<g><line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + (BOND_KINDS[e.kind] || BOND_KINDS.Other) + '" stroke-width="4" stroke-linecap="round" opacity=".85"><title>' + esc(byId[e.a].name + ' · ' + e.kind + ' · ' + byId[e.b].name + (e.note ? ': ' + e.note : '')) + '</title></line>' +
+      return '<g><line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + (BOND_KINDS[e.kind] || BOND_KINDS.Other) + '" stroke-width="4" stroke-linecap="round" opacity=".9"><title>' + esc(byId[e.a].name + ' · ' + e.kind + ' · ' + byId[e.b].name + (e.note ? ' · ' + e.note : '')) + '</title></line>' +
         '<text x="' + mx.toFixed(1) + '" y="' + (my - 6).toFixed(1) + '" class="bond-label" text-anchor="middle">' + esc(e.kind) + '</text></g>'; }).join('');
-    const dots = nodes.map((n) => { const p = pos[n.id], hs = HOUSE_STYLE[n.house] || HOUSE_STYLE.Unsorted;
-      return '<g class="bond-node"><circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="26" fill="' + hs.a + '" stroke="' + hs.b + '" stroke-width="4"/>' +
+    const dots = nodes.map((n, i) => { const p = pos[n.id];
+      return '<g class="bond-node"><circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="26" fill="' + BOND_PINK[i % BOND_PINK.length] + '" stroke="' + (n.is_self ? '#fff' : '#2a1621') + '" stroke-width="' + (n.is_self ? 5 : 4) + '"/>' +
         '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 7).toFixed(1) + '" text-anchor="middle" class="bond-init">' + esc((n.name || '?').charAt(0).toUpperCase()) + '</text>' +
         '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 46).toFixed(1) + '" text-anchor="middle" class="bond-name">' + esc(n.name) + '</text></g>'; }).join('');
-    const mine = cs.filter((c) => c.owner_id === me.id);
     return { html: `
       <header class="page-head row"><div><h1>🕸️ Bonds</h1><p class="muted">Who is friend, family, rival or something more.</p></div>
-        <button class="btn pinkgrad" data-action="add-bond">＋ Add a bond</button></header>
-      <div class="filter-panel"><div class="chip-row"><button type="button" class="chip-f${bondFilter ? '' : ' on'}" data-action="bond-filter" data-kind="">All bonds</button>${Object.keys(BOND_KINDS).map((k) => '<button type="button" class="chip-f' + (bondFilter === k ? ' on' : '') + '" data-action="bond-filter" data-kind="' + k + '"><i class="kdot" style="background:' + BOND_KINDS[k] + '"></i>' + k + '</button>').join('')}</div></div>
-      <div class="bond-wrap">${nodes.length ? '<svg viewBox="0 0 ' + W + ' ' + H + '" class="bond-svg" role="img" aria-label="Relationship chart">' + edges + dots + '</svg>' : '<p class="empty">No bonds yet. Add the first one!</p>'}</div>
-      <ul class="bond-list">${list.map((e) => '<li><b>' + esc(byId[e.a].name) + '</b> <span class="kpill" style="--k:' + (BOND_KINDS[e.kind] || BOND_KINDS.Other) + '">' + esc(e.kind) + '</span> <b>' + esc(byId[e.b].name) + '</b>' + (e.note ? ' <span class="muted">· ' + esc(e.note) + '</span>' : '') +
-        ((me.is_owner || byId[e.a].owner_id === me.id || byId[e.b].owner_id === me.id) ? ' <button class="btn tiny danger" data-action="del-bond" data-id="' + e.id + '">Remove</button>' : '') + '</li>').join('')}</ul>`,
-      ctx: { cs, mine } };
+        <span class="head-btns"><button class="btn ghost" data-action="add-person">＋ Add a person</button> <button class="btn" data-action="add-bond">＋ Add a bond</button></span></header>
+      <div class="filter-panel"><div class="chip-row"><button type="button" class="chip-f${bondFilter ? '' : ' on'}" data-action="bond-filter" data-kind="">All bonds</button>${Object.keys(BOND_KINDS).map((k) => '<button type="button" class="chip-f' + (bondFilter === k ? ' on' : '') + '" data-action="bond-filter" data-kind="' + k + '"><i class="kdot" style="--k:' + BOND_KINDS[k] + '"></i>' + k + '</button>').join('')}</div></div>
+      <div class="bond-wrap">${nodes.length > 1 ? '<svg viewBox="0 0 ' + W + ' ' + H + '" class="bond-svg" role="img" aria-label="Relationship chart">' + edges + dots + '</svg>' : '<p class="empty">Add a person, then a bond to start the web.</p>'}</div>
+      <section class="cc-card"><h2>People</h2><ul class="bond-list people-list">${people.length ? people.map((p) => '<li><b>' + esc(p.name) + '</b>' + (p.is_self ? ' <span class="pill gold">you</span>' : '') + (p.description ? ' <span class="muted">· ' + esc(p.description) + '</span>' : '') + ' <button class="btn tiny ghost" data-action="edit-person" data-id="' + p.id + '">Edit</button>' + (p.is_self ? '' : ' <button class="btn tiny danger" data-action="del-person" data-id="' + p.id + '">Remove</button>') + '</li>').join('') : '<li class="muted">No one yet.</li>'}</ul></section>
+      <section class="cc-card"><h2>Bonds</h2><ul class="bond-list">${list.length ? list.map((e) => '<li><b>' + esc(byId[e.a].name) + '</b> <span class="kpill" style="--k:' + (BOND_KINDS[e.kind] || BOND_KINDS.Other) + '">' + esc(e.kind) + '</span> <b>' + esc(byId[e.b].name) + '</b>' + (e.note ? ' <span class="muted">· ' + esc(e.note) + '</span>' : '') + ' <button class="btn tiny danger" data-action="del-bond" data-id="' + e.id + '">Remove</button></li>').join('') : '<li class="muted">No bonds yet. Add one above.</li>'}</ul></section>`,
+      ctx: { people, links: allLinks } };
   }
 
   /* ---------- Spell and potion books ---------- */
@@ -1983,33 +1982,193 @@
     ['apothecary', '🧪', 'Apothecary', 'Potions, ingredients, her cupboard and research journal.'],
     ['relations', '🕸️', 'Bonds', 'Who is connected to whom, and how.']
   ];
+  /* ---------- Command Centre home ---------- */
+  const OWNER_NAME = 'Amara';
+  const QUOTES = [
+    ['Done is better than perfect.', ''], ['A journey of a thousand miles begins with a single step.', 'Lao Tzu'], ['To thine own self be true.', 'William Shakespeare'],
+    ['Small steps still move you forward.', ''], ['You are allowed to rest and still be on your way.', ''], ['Be the kind of magic you wish you had.', ''],
+    ['Start where you are. Use what you have. Do what you can.', 'Arthur Ashe'], ['The best way out is always through.', 'Robert Frost'], ['Today is a good day to begin.', ''],
+    ['Make it gentle. Make it yours.', ''], ['Well begun is half done.', 'Proverb'], ['Progress, not perfection.', ''], ['One page at a time.', ''],
+    ['Choose the thing that makes you glow.', ''], ['Everything you need is already in the next small step.', ''], ['Write it down, then let it go.', '']
+  ];
+  const greetWord = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning,' : h < 18 ? 'Good afternoon,' : 'Good evening,'; };
+  const dayLine = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
+  const clockStr = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   async function viewHome() {
-    let pub = 0, draft = 0;
-    try { const r = await q(sb.from('diary_entries').select('id,published').eq('owner_id', me.id)); pub = r.filter((x) => x.published).length; draft = r.length - pub; } catch (e) { /* ignore */ }
+    const [diary, todosRaw, quotesRaw, photoRow] = await Promise.all([
+      q(sb.from('diary_entries').select('id,published').eq('owner_id', me.id)).catch(() => []),
+      q(sb.from('todos').select('*').eq('owner_id', me.id).order('created_at')).catch(() => []),
+      q(sb.from('my_quotes').select('*').eq('owner_id', me.id).order('created_at')).catch(() => []),
+      q(sb.from('owner_settings').select('value').eq('key', 'home_photos')).catch(() => [])
+    ]);
+    const pub = diary.filter((x) => x.published).length, draft = diary.length - pub;
+    let todos = todosRaw.slice(), mine = quotesRaw.slice();
+    let photos = (photoRow[0] && photoRow[0].value && Array.isArray(photoRow[0].value.urls)) ? photoRow[0].value.urls.slice(0, 5) : [];
+    const now = new Date(), dow = (now.getDay() + 6) % 7, monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow);
+    const week = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i); return '<div class="wk-day' + (i === dow ? ' today' : '') + '"><small>' + d.toLocaleDateString('en-GB', { weekday: 'short' }) + '</small><b>' + d.getDate() + '</b></div>'; }).join('');
+    const photoHtml = () => photos.length ? photos.map((u, i) => '<span class="cc-pol" style="--r:' + ((i % 5) * 4 - 8) + 'deg"><img src="' + esc(u) + '" alt="" loading="lazy"></span>').join('') : '<span class="cc-pol empty-pol" aria-hidden="true">♡</span>';
     return { html: `
-      <section class="hub hub-cc"><p class="eyebrow">✦ Private</p><h1>Command Centre</h1><p class="hub-sub">Everything of yours in one place. Pick a section to open it.</p></section>
+      <section class="cc-hero">
+        <div class="cc-hero-text">
+          <p class="cc-date">${esc(dayLine())} · <time id="ccClock">${esc(clockStr())}</time></p>
+          <h1 class="cc-greet">${greetWord()}<span class="cc-name">${esc(OWNER_NAME)}</span></h1>
+          <p class="cc-line">What are we doing today?</p>
+          <p class="cc-actions"><a class="btn" href="#/diaries">Write a diary entry</a> <a class="btn ghost" href="#/rp">Open Hogwarts RP</a></p>
+        </div>
+        <div class="cc-photos" id="ccPhotos">${photoHtml()}</div>
+        <button type="button" class="cc-photo-btn" id="ccPhotoBtn" title="Change photos">📷 Photos</button>
+      </section>
+      <div class="cc-cols">
+        <section class="cc-card cc-todo"><h2>Today’s list</h2>
+          <form id="todoForm" class="todo-add" autocomplete="off"><input id="todoText" maxlength="300" placeholder="Add something to do…" aria-label="New to-do"><button class="btn" type="submit">Add</button></form>
+          <ul class="todo-list" id="todoList"></ul><p class="todo-foot"><span id="todoCount"></span> <button type="button" class="linklike" id="todoClear">Clear ticked</button></p></section>
+        <section class="cc-card cc-quote"><p class="cc-qtext" id="qText"></p><p class="cc-qby" id="qBy"></p>
+          <p class="cc-qbtns"><button type="button" class="btn small" id="qNext">Another one</button> <button type="button" class="btn small ghost" id="qAdd">＋ Add my own</button> <button type="button" class="btn small ghost" id="qDel" hidden>Remove this quote</button></p></section>
+      </div>
+      <section class="cc-card cc-week"><h2>This week</h2><div class="wk-row">${week}</div></section>
+      <h2 class="cc-sections-h">Sections</h2>
       <div class="g-grid cc-grid">
         <a class="gcard" href="#/rp"><span class="g-name">🎀 Hogwarts RP</span><span class="g-effect">Amara’s dossier, diary, lessons, library, grimoire, apothecary and bonds.</span><span class="g-tags"><span class="pill">${RP_SECTIONS.length} sections</span></span></a>
-        <a class="gcard" href="#/public"><span class="g-name">🌐 Public diary page</span><span class="g-effect">The one page anyone can see: Amara’s published diary entries.</span><span class="g-tags"><span class="pill mastery">${pub} published</span><span class="pill gold">${plural(draft, 'draft')}</span></span></a>
-      </div>` };
+        <a class="gcard" href="#/public"><span class="g-name">🌐 Public diary page</span><span class="g-effect">The one page anyone can see: published diary entries, with likes and comments.</span><span class="g-tags"><span class="pill mastery">${pub} published</span><span class="pill gold">${plural(draft, 'draft')}</span></span></a>
+      </div>`,
+      after() {
+        const clock = $('#ccClock');
+        const tick = setInterval(() => { if (!document.body.contains(clock)) { clearInterval(tick); return; } clock.textContent = clockStr(); }, 1000);
+        // photos
+        $('#ccPhotoBtn').addEventListener('click', () => openEditor({ title: 'Home photos', fields: [{ k: 'images', l: 'Up to 5 pictures for the corner of the greeting', t: 'images', bucket: 'profile-images', max: 5 }], values: { images: photos }, onSave: async (v) => {
+          const urls = (v.images || []).slice(0, 5);
+          await q(sb.from('owner_settings').upsert({ owner_id: me.id, key: 'home_photos', value: { urls } }, { onConflict: 'owner_id,key' }));
+          photos = urls; $('#ccPhotos').innerHTML = photoHtml(); toast('Saved ✓');
+        } }));
+        // to-do list
+        const list = $('#todoList');
+        const drawTodos = () => {
+          const sorted = todos.slice().sort((a, b) => Number(a.done) - Number(b.done));
+          list.innerHTML = sorted.length ? sorted.map((t) => '<li class="todo' + (t.done ? ' done' : '') + '"><label><input type="checkbox" data-t="' + t.id + '"' + (t.done ? ' checked' : '') + '><span>' + esc(t.text) + '</span></label><span class="todo-btns"><button type="button" class="ico-btn" data-te="' + t.id + '" aria-label="Edit">✎</button><button type="button" class="ico-btn" data-td="' + t.id + '" aria-label="Delete">✕</button></span></li>').join('') : '<li class="todo-empty">Nothing on the list. Add something above.</li>';
+          const left = todos.filter((t) => !t.done).length;
+          $('#todoCount').textContent = todos.length ? left + ' to go' : '';
+          $('#todoClear').hidden = !todos.some((t) => t.done);
+        };
+        drawTodos();
+        $('#todoForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const inp = $('#todoText'), text = inp.value.trim(); if (!text) return;
+          try { const row = await q(sb.from('todos').insert({ text }).select().single()); todos.push({ id: row.id, text, done: false }); inp.value = ''; drawTodos(); } catch (err) { toast(errMsg(err)); }
+        });
+        list.addEventListener('change', async (e) => {
+          const c = e.target.closest('input[data-t]'); if (!c) return;
+          const t = todos.find((x) => String(x.id) === c.getAttribute('data-t')); if (!t) return;
+          try { await q(sb.from('todos').update({ done: c.checked }).eq('id', t.id)); t.done = c.checked; drawTodos(); } catch (err) { c.checked = !c.checked; toast(errMsg(err)); }
+        });
+        list.addEventListener('click', async (e) => {
+          const ed = e.target.closest('[data-te]'), del = e.target.closest('[data-td]');
+          if (ed) { const t = todos.find((x) => String(x.id) === ed.getAttribute('data-te')); if (!t) return;
+            openEditor({ title: 'Edit item', fields: [{ k: 'text', l: 'To do', t: 'text', req: true }], values: { text: t.text }, onSave: async (v) => { const text = String(v.text).trim(); if (!text) throw new Error('Write something first.'); await q(sb.from('todos').update({ text }).eq('id', t.id)); t.text = text; drawTodos(); } }); }
+          if (del) { const id = del.getAttribute('data-td'); try { await q(sb.from('todos').delete().eq('id', id)); todos = todos.filter((x) => String(x.id) !== id); drawTodos(); } catch (err) { toast(errMsg(err)); } }
+        });
+        $('#todoClear').addEventListener('click', async () => { try { await q(sb.from('todos').delete().eq('owner_id', me.id).eq('done', true)); todos = todos.filter((x) => !x.done); drawTodos(); } catch (err) { toast(errMsg(err)); } });
+        // quotes
+        let cur = null;
+        const pool = () => QUOTES.map((x) => ({ text: x[0], author: x[1] })).concat(mine.map((m) => ({ id: m.id, text: m.text, author: m.author })));
+        const showQuote = (item) => { cur = item; $('#qText').textContent = '“' + item.text + '”'; $('#qBy').textContent = item.author ? '— ' + item.author : ''; $('#qDel').hidden = !item.id; };
+        const day = Math.floor(Date.now() / 86400000);
+        showQuote(pool()[day % pool().length]);
+        $('#qNext').addEventListener('click', () => { const p = pool(); let n = cur; for (let i = 0; i < 8 && n === cur; i++) n = p[Math.floor(Math.random() * p.length)]; showQuote(n); });
+        $('#qAdd').addEventListener('click', () => openEditor({ title: 'Add a quote', fields: [{ k: 'text', l: 'Quote', t: 'textarea', rows: 3, req: true }, { k: 'author', l: 'Who said it (optional)', t: 'text' }], values: {}, onSave: async (v) => {
+          const text = String(v.text).trim(); if (!text) throw new Error('Write the quote first.');
+          const row = await q(sb.from('my_quotes').insert({ text, author: (v.author || '').trim() }).select().single());
+          const m = { id: row.id, text, author: (v.author || '').trim() }; mine.push(m); showQuote(m); toast('Quote added ✓');
+        } }));
+        $('#qDel').addEventListener('click', async () => {
+          if (!cur || !cur.id || !confirm('Remove this quote?')) return;
+          try { await q(sb.from('my_quotes').delete().eq('id', cur.id)); mine = mine.filter((m) => m.id !== cur.id); showQuote(pool()[0]); } catch (err) { toast(errMsg(err)); }
+        });
+      } };
   }
   function viewRp() {
     return { html: `
       <section class="hub hub-cc"><p class="eyebrow">✦ Section</p><h1>🎀 Hogwarts RP</h1><p class="hub-sub">Amara’s world, all of it private to you.</p></section>
       <div class="g-grid cc-grid">${RP_SECTIONS.map((x) => '<a class="gcard" href="#/' + x[0] + '"><span class="g-name">' + x[1] + ' ' + esc(x[2]) + '</span><span class="g-effect">' + esc(x[3]) + '</span></a>').join('')}</div>` };
   }
+  const visitorToken = () => {
+    try {
+      let t = localStorage.getItem('dtok');
+      if (!t || t.length < 16) { t = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('dtok', t); }
+      return t;
+    } catch (e) { return window.__dtok || (window.__dtok = String(Math.random()).slice(2, 12) + String(Date.now()) + 'visitor'); }
+  };
+  const likedSet = () => { try { return new Set(JSON.parse(localStorage.getItem('dliked') || '[]')); } catch (e) { return new Set(); } };
+  const saveLiked = (s) => { try { localStorage.setItem('dliked', JSON.stringify(Array.from(s))); } catch (e) { /* ignore */ } };
+  const cmtHtml = (c) => '<div class="pub-comment"><p class="pc-head"><b>' + esc(c.name) + '</b> <small>' + esc(diaryDate(c.created_at)) + '</small></p><p>' + esc(c.body) + '</p></div>';
   async function viewPublicDiary() {
     const es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date').eq('published', true).order('created_at', { ascending: false }).limit(100));
+    const ids = es.map((e) => e.id);
+    let comments = [], likes = [], paused = false;
+    if (ids.length) {
+      try { comments = await q(sb.from('diary_comments').select('id,entry_id,name,body,created_at').in('entry_id', ids).order('created_at', { ascending: true })); } catch (e) { comments = []; }
+      try { likes = await q(sb.rpc('diary_like_counts', { p_ids: ids })); } catch (e) { likes = []; }
+    }
+    try { const ps = await q(sb.from('public_settings').select('value').eq('key', 'comments_paused')); paused = !!(ps[0] && ps[0].value === '1'); } catch (e) { paused = false; }
+    const liked = likedSet(), loadedAt = Date.now();
+    const cnt = (id) => { const r = (likes || []).find((x) => x.entry_id === id); return r ? Number(r.likes) : 0; };
+    const cof = (id) => comments.filter((c) => c.entry_id === id);
     const pics = (e) => (e.images || []).length ? '<div class="polaroids">' + e.images.map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : '';
     return { html: `
-      <section class="pub-hero"><p class="eyebrow">✦ Hogwarts · 1890</p><h1>${esc(DIARY_TITLE)}</h1><p class="hub-sub">Pages from her diary, newest first.</p></section>
+      <section class="pub-hero"><p class="eyebrow">✦ Hogwarts School of Witchcraft and Wizardry · 1890 ✦</p><h1>${esc(DIARY_TITLE)}</h1><p class="hub-sub">Pages from her diary, newest first.</p></section>
       <div class="pub-list">${es.length ? es.map((e) => `
-        <article class="paper pub-entry" id="e${e.id}"><header><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p></header><div class="body">${md(e.body)}</div>${pics(e)}</article>`).join('') : '<p class="empty">No pages yet. Check back soon.</p>'}</div>` };
+        <article class="paper pub-entry" id="e${e.id}"><header><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p></header><div class="body">${md(e.body)}</div>${pics(e)}
+          <footer class="pub-react">
+            <button type="button" class="pub-like${liked.has(e.id) ? ' on' : ''}" data-pl="${e.id}" aria-pressed="${liked.has(e.id)}" aria-label="Like this page"><span class="heart">${liked.has(e.id) ? '♥' : '♡'}</span> <b>${cnt(e.id)}</b></button>
+            <button type="button" class="pub-toggle" data-pt="${e.id}" aria-expanded="false">💬 <b>${cof(e.id).length}</b> comment${cof(e.id).length === 1 ? '' : 's'}</button>
+          </footer>
+          <div class="pub-comments" id="pc${e.id}" hidden>
+            <div class="pc-list">${cof(e.id).map(cmtHtml).join('') || '<p class="muted small pc-none">No comments yet. Be the first.</p>'}</div>
+            ${paused ? '<p class="muted small">Comments are paused for now.</p>' : `<form class="pc-form" data-pf="${e.id}" autocomplete="off">
+              <input name="name" maxlength="40" placeholder="Your name (optional)" aria-label="Your name">
+              <textarea name="body" maxlength="500" rows="3" placeholder="Write a kind comment…" aria-label="Your comment" required></textarea>
+              <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+              <p class="pc-msg form-msg" role="alert"></p>
+              <button class="btn small" type="submit">Post comment</button></form>`}
+          </div></article>`).join('') : '<p class="empty">No pages yet. Check back soon.</p>'}</div>`,
+      after() {
+        const root = document.querySelector('.pub-list'); if (!root) return;
+        root.addEventListener('click', async (ev) => {
+          const lk = ev.target.closest('[data-pl]'), tg = ev.target.closest('[data-pt]');
+          if (tg) { const box = $('#pc' + tg.getAttribute('data-pt')); box.hidden = !box.hidden; tg.setAttribute('aria-expanded', String(!box.hidden)); return; }
+          if (!lk) return;
+          const id = Number(lk.getAttribute('data-pl'));
+          try {
+            const n = await q(sb.rpc('diary_like', { p_entry: id, p_token: visitorToken() }));
+            const s = likedSet(); if (s.has(id)) s.delete(id); else s.add(id); saveLiked(s);
+            lk.classList.toggle('on', s.has(id)); lk.setAttribute('aria-pressed', String(s.has(id)));
+            lk.querySelector('.heart').textContent = s.has(id) ? '♥' : '♡'; lk.querySelector('b').textContent = String(n == null ? '' : n);
+          } catch (err) { toast(errMsg(err)); }
+        });
+        root.addEventListener('submit', async (ev) => {
+          const f = ev.target.closest('[data-pf]'); if (!f) return;
+          ev.preventDefault();
+          const id = Number(f.getAttribute('data-pf')), msg = f.querySelector('.pc-msg'), btn = f.querySelector('button[type=submit]');
+          msg.textContent = '';
+          if (f.elements.website.value) { f.reset(); return; }                       // a bot filled the hidden field
+          if (Date.now() - loadedAt < 3000) { msg.textContent = 'Please take a moment to read first, then try again.'; return; }
+          btn.disabled = true;
+          try {
+            const r = await q(sb.rpc('diary_comment', { p_entry: id, p_name: f.elements.name.value, p_body: f.elements.body.value, p_token: visitorToken() }));
+            const box = $('#pc' + id); const none = box.querySelector('.pc-none'); if (none) none.remove();
+            box.querySelector('.pc-list').insertAdjacentHTML('beforeend', cmtHtml(r || { name: f.elements.name.value || 'Anonymous', body: f.elements.body.value, created_at: new Date().toISOString() }));
+            f.elements.body.value = '';
+            const t = document.querySelector('[data-pt="' + id + '"] b'); if (t) t.textContent = String(box.querySelectorAll('.pub-comment').length);
+          } catch (err) { msg.textContent = errMsg(err); }
+          btn.disabled = false;
+        });
+      } };
   }
   function anonRoute() {
     me = null; showChrome(false); document.body.classList.remove('tn', 'serpent');
+    const isLogin = /^#\/(login|signin)/.test(location.hash);
+    document.body.classList.toggle('cc', isLogin); document.body.classList.toggle('pub', !isLogin);
     document.title = DIARY_TITLE;
-    if (/^#\/(login|signin)/.test(location.hash)) { renderAuth(); return; }
+    if (isLogin) { renderAuth(); return; }
     publicPage();
   }
   async function publicPage() {
@@ -2019,10 +2178,16 @@
     try { view = await viewPublicDiary(); } catch (e) { view = { html: '<div class="paper narrow"><h1>' + esc(DIARY_TITLE) + '</h1><p class="muted">The diary could not be opened right now. Please try again later.</p></div>' }; }
     if (tok !== routeTok || me) return;
     $('#app').innerHTML = view.html + '<p class="pub-foot"><a href="#/login">✦ Owner login</a></p>';
+    if (view.after) view.after();
     window.scrollTo(0, 0);
   }
   async function viewDiaries() {
     const es = await q(sb.from('diary_entries').select('*').eq('owner_id', me.id).order('created_at', { ascending: false }));
+    let comments = [], paused = false;
+    try { comments = await q(sb.from('diary_comments').select('id,entry_id,name,body,hidden,created_at').order('created_at', { ascending: false }).limit(80)); } catch (e) { comments = []; }
+    try { const ps = await q(sb.from('public_settings').select('value').eq('key', 'comments_paused')); paused = !!(ps[0] && ps[0].value === '1'); } catch (e) { paused = false; }
+    const title = (id) => { const e = es.find((x) => x.id === id); return e ? (e.title || 'Untitled page') : 'a page'; };
+    const ccount = (id) => comments.filter((c) => c.entry_id === id).length;
     return { html: `
       <header class="page-head"><h1>📔 Amara’s Diary</h1><p class="muted">Write entries here. Only the ones you publish appear on the public page.</p></header>
       <p><button class="btn" data-action="add-diary">＋ New diary entry</button> <a class="btn ghost" href="#/public">🌐 View public page</a></p>
@@ -2030,9 +2195,12 @@
         <div class="gcard dia-card"><a class="g-name" href="#/diary/${d.id}">${esc(d.title || 'Untitled page')}</a>
           <span class="muted small">${esc(d.entry_date || diaryDate(d.created_at))}</span>
           <span class="g-effect">${esc((d.body || '').replace(/[*_#>`~]/g, '').replace(/\s+/g, ' ').slice(0, 170))}</span>
-          <span class="g-tags"><span class="pill ${d.published ? 'mastery' : 'gold'}">${d.published ? '🌐 Published' : '✏️ Draft'}</span></span>
-          <span class="dia-btns"><button class="btn tiny" data-action="diary-publish" data-id="${d.id}">${d.published ? 'Unpublish' : 'Publish'}</button> <button class="btn tiny ghost" data-action="edit-diary" data-id="${d.id}">Edit</button> <a class="btn tiny ghost" href="#/diary/${d.id}">Open</a></span></div>`).join('') + '</div>' : '<p class="empty">No entries yet. Write the first one!</p>'}`,
-      ctx: { diary: es } };
+          <span class="g-tags"><span class="pill ${d.published ? 'mastery' : 'gold'}">${d.published ? '🌐 Published' : '✏️ Draft'}</span>${ccount(d.id) ? '<span class="pill">💬 ' + ccount(d.id) + '</span>' : ''}</span>
+          <span class="dia-btns"><button class="btn tiny" data-action="diary-publish" data-id="${d.id}">${d.published ? 'Unpublish' : 'Publish'}</button> <button class="btn tiny ghost" data-action="edit-diary" data-id="${d.id}">Edit</button> <a class="btn tiny ghost" href="#/diary/${d.id}">Open</a></span></div>`).join('') + '</div>' : '<p class="empty">No entries yet. Write the first one!</p>'}
+      <section class="cc-card mod-box"><div class="mod-head"><h2>💬 Comments</h2><button class="btn small ${paused ? '' : 'ghost'}" data-action="comments-pause">${paused ? 'Resume comments' : 'Pause comments'}</button></div>
+        ${paused ? '<p class="muted small">Comments are paused. Visitors can still read and like.</p>' : ''}
+        ${comments.length ? '<ul class="mod-list">' + comments.map((c) => '<li class="' + (c.hidden ? 'is-hidden' : '') + '"><p><b>' + esc(c.name) + '</b> <small class="muted">on ' + esc(title(c.entry_id)) + ' · ' + esc(diaryDate(c.created_at)) + '</small>' + (c.hidden ? ' <span class="pill gold">hidden</span>' : '') + '</p><p>' + esc(c.body) + '</p><p><button class="btn tiny ghost" data-action="comment-hide" data-id="' + c.id + '">' + (c.hidden ? 'Show' : 'Hide') + '</button> <button class="btn tiny danger" data-action="comment-del" data-id="' + c.id + '">Delete</button></p></li>').join('') + '</ul>' : '<p class="muted">No comments yet.</p>'}</section>`,
+      ctx: { diary: es, comments, paused } };
   }
   async function viewDiary(id) {
     const e = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,avatar_url,house)').eq('id', id).single());
@@ -2582,21 +2750,36 @@
         case 'pin-post':
           await q(sb.from('house_posts').update({ pinned: !!d.pin }).eq('id', d.id)); route(); break;
         case 'bond-filter': bondFilter = d.kind || ''; route(); break;
+        case 'add-person': case 'edit-person': {
+          const editing = d.action === 'edit-person';
+          const p0 = editing ? serpCtx.people.find((x) => String(x.id) === d.id) : { name: '', description: '' };
+          openEditor({ title: editing ? 'Edit person' : 'Add a person', fields: [{ k: 'name', l: 'Name', t: 'text', req: true }, { k: 'description', l: 'A short description', t: 'textarea', rows: 3 }], values: p0, onSave: async (v) => {
+            const row = { name: String(v.name).trim(), description: String(v.description || '').trim() };
+            if (!row.name) throw new Error('Please enter a name.');
+            if (editing) await q(sb.from('bond_people').update(row).eq('id', d.id)); else await q(sb.from('bond_people').insert(row));
+            toast('Saved ✓'); keepY = window.scrollY; route();
+          } });
+          break;
+        }
+        case 'del-person':
+          if (confirm('Remove this person and their bonds?')) { await q(sb.from('bond_people').delete().eq('id', d.id)); keepY = window.scrollY; route(); }
+          break;
         case 'add-bond': {
-          const ctx = serpCtx, own = me.is_owner ? ctx.cs : ctx.mine;
-          if (!own.length) { toast('Make a character first, on your page.'); break; }
+          const ps = serpCtx.people;
+          if (ps.length < 2) { toast('Add at least one other person first.'); break; }
           const label = (c) => c.name + ' #' + c.id, idOf = (t) => Number(String(t).split('#').pop());
+          const self = ps.find((x) => x.is_self) || ps[0];
           openEditor({ title: 'Add a bond', fields: [
-              { k: 'a', l: 'First character', t: 'select', o: own.map(label) }, { k: 'kind', l: 'Bond', t: 'select', o: Object.keys(BOND_KINDS) },
-              { k: 'b', l: 'Second character', t: 'select', o: ctx.cs.map(label) }, { k: 'note', l: 'A note (optional)', t: 'text' }],
-            values: { kind: 'Friend' }, onSave: async (v) => {
-              if (idOf(v.a) === idOf(v.b)) throw new Error('Choose two different characters.');
-              await q(sb.from('relationships').insert({ a: idOf(v.a), b: idOf(v.b), kind: v.kind, note: v.note || '' })); toast('Bond added ✓'); route();
+              { k: 'a', l: 'First person', t: 'select', o: ps.map(label) }, { k: 'kind', l: 'Bond', t: 'select', o: Object.keys(BOND_KINDS) },
+              { k: 'b', l: 'Second person', t: 'select', o: ps.map(label) }, { k: 'note', l: 'A note (optional)', t: 'text' }],
+            values: { kind: 'Friend', a: label(self) }, onSave: async (v) => {
+              if (idOf(v.a) === idOf(v.b)) throw new Error('Choose two different people.');
+              await q(sb.from('bond_links').insert({ a: idOf(v.a), b: idOf(v.b), kind: v.kind, note: v.note || '' })); toast('Bond added ✓'); route();
             } });
           break;
         }
         case 'del-bond':
-          if (confirm('Remove this bond?')) { await q(sb.from('relationships').delete().eq('id', d.id)); route(); }
+          if (confirm('Remove this bond?')) { await q(sb.from('bond_links').delete().eq('id', d.id)); keepY = window.scrollY; route(); }
           break;
         case 'sb-tab': sbKind = d.kind; location.hash = '#/' + (d.kind === 'Potion' ? 'apothecary' : 'grimoire'); break;
         case 'new-char':
@@ -2803,6 +2986,16 @@
           await q(sb.from('diary_entries').update({ published: on, published_at: on ? new Date().toISOString() : null }).eq('id', d.id));
           toast(on ? 'Published ✓' : 'Back to draft'); keepY = window.scrollY; route(); break;
         }
+        case 'comment-hide': {
+          const c = serpCtx.comments.find((x) => String(x.id) === d.id);
+          await q(sb.from('diary_comments').update({ hidden: !(c && c.hidden) }).eq('id', d.id)); keepY = window.scrollY; route(); break;
+        }
+        case 'comment-del':
+          if (confirm('Delete this comment for good?')) { await q(sb.from('diary_comments').delete().eq('id', d.id)); keepY = window.scrollY; route(); }
+          break;
+        case 'comments-pause':
+          await q(sb.from('public_settings').upsert({ key: 'comments_paused', value: serpCtx.paused ? '0' : '1' }, { onConflict: 'key' }));
+          toast(serpCtx.paused ? 'Comments are back on' : 'Comments paused'); keepY = window.scrollY; route(); break;
         case 'del-diary':
           if (confirm('Delete this diary entry?')) { await q(sb.from('diary_entries').delete().eq('id', d.id)); location.hash = '#/diaries'; route(); }
           break;
@@ -2942,7 +3135,7 @@
       await sb.auth.signOut(); me = null; anonRoute(); return;
     }
     authNote = '';
-    document.body.classList.remove('night', 'serpent', 'tn');
+    document.body.classList.remove('night', 'serpent', 'tn', 'pub'); document.body.classList.add('cc');
     document.title = 'Command Centre';
     renderHeader();
     if (!location.hash || location.hash === '#' || location.hash === '#/' || location.hash === '#/login') location.hash = '#/' + firstPage();
