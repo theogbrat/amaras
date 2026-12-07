@@ -169,7 +169,8 @@
   let authMode = 'signin';
 
   const can = (page) => !!me && (me.is_owner || (me.pages || []).indexOf(page) >= 0);
-  const firstPage = () => 'home';
+  const isViewer = () => !!me && !me.is_owner && (me.pages || []).indexOf('apothecary_view') >= 0;   // read-only Apothecary login
+  const firstPage = () => (isViewer() ? 'apothecary' : 'home');
 
   function avatar(p, cls) {
     const name = (p && p.display_name) || '?';
@@ -323,6 +324,7 @@
   const navLink = (route, icon, label) => '<a href="#/' + route + '" data-route="' + route + '"><span class="nav-ico" aria-hidden="true">' + icon + '</span><span>' + label + '</span></a>';
   const navOpen = () => { try { return JSON.parse(localStorage.getItem('navopen') || '{"rp":true}'); } catch (e) { return { rp: true }; } };
   function navItems() {
+    if (isViewer()) return [{ r: 'apothecary', i: '🧪', l: 'Apothecary' }];
     return [
       { r: 'home', i: '🏠', l: 'Command Centre' },
       { r: 'rp', i: '🎀', l: 'Hogwarts RP', kids: [
@@ -348,8 +350,7 @@
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
         <div class="menu-pop">
           <div class="menu-head">${esc(me.display_name)}</div>
-          <a href="#/profile">Profile &amp; settings</a>
-          <a href="#/profile/password">Change password</a>
+          ${isViewer() ? '' : '<a href="#/profile">Profile &amp; settings</a><a href="#/profile/password">Change password</a>'}
           <button class="linklike" data-action="toggle-sound">${Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off'}</button>
           <button class="linklike" data-action="toggle-loadfx">${loadFxOn() ? '✨ Loading magic: on' : '✨ Loading magic: off'}</button>
           <button class="linklike" data-action="sign-out">Sign out</button>
@@ -1703,14 +1704,16 @@
   const fmtN = (n) => String(Math.round(n * 100) / 100);
 
   function apoTabs(active) {
-    const t = [['', '🧪 Potions'], ['ingredients', '🌿 Ingredients'], ['cupboard', '🧺 My cupboard'], ['journal', '📓 Research journal']];
+    let t = [['', '🧪 Potions'], ['ingredients', '🌿 Ingredients'], ['cupboard', '🧺 My cupboard'], ['journal', '📓 Research journal']];
+    if (isViewer()) t = t.slice(0, 2);
     return '<nav class="apo-tabs" aria-label="Apothecary sections">' + t.map((x) => '<a href="#/apothecary' + (x[0] ? '/' + x[0] : '') + '"' + (x[0] === active ? ' class="on" aria-current="page"' : '') + '>' + x[1] + '</a>').join('') + '</nav>';
   }
   function apoHero(sub, btn) {
+    if (isViewer()) { sub = 'A read-only look at the potions and the ingredients that go in them.'; btn = ''; }
     return '<section class="hub hub-apo"><div class="hub-art" aria-hidden="true"><span>🧪</span><span>🌿</span><span>⚗️</span><span>🍄</span></div><p class="eyebrow">✦ Hogwarts · 1890</p><h1>The Apothecary</h1><p class="hub-sub">' + sub + '</p>' + (btn ? '<p>' + btn + '</p>' : '') + '</section>';
   }
   const notFound = (back) => ({ html: '<div class="paper narrow"><h1>Not found</h1><p><a href="#/apothecary' + back + '">Back to the Apothecary</a></p></div>' });
-  const myStock = async () => q(sb.from('ingredient_stock').select('*').eq('user_id', me.id)).catch(() => []);
+  const myStock = async () => isViewer() ? [] : q(sb.from('ingredient_stock').select('*').eq('user_id', me.id)).catch(() => []);
   const allIngs = async () => q(sb.from('ingredients').select('*, author:profiles!author_id(display_name)').order('name'));
   async function saveStock(row) {
     return q(sb.from('ingredient_stock').upsert(Object.assign({ user_id: me.id, updated_at: new Date().toISOString() }, row), { onConflict: 'user_id,ingredient_id' }));
@@ -1721,8 +1724,8 @@
     if (sec === 'potion' && id) return viewPotion(id);
     if (sec === 'ingredients') return viewIngredients();
     if (sec === 'ingredient' && id) return viewIngredient(id);
-    if (sec === 'cupboard') return viewCupboard();
-    if (sec === 'journal') return viewJournal();
+    if (sec === 'cupboard' && !isViewer()) return viewCupboard();
+    if (sec === 'journal' && !isViewer()) return viewJournal();
     return viewPotions();
   }
 
@@ -1758,7 +1761,7 @@
       myStock(), allIngs().catch(() => [])
     ]);
     const have = (iid) => { const r = stock.find((s) => s.ingredient_id === iid); return r ? Number(r.qty) : 0; };
-    const canEdit = x.author_id === me.id || x.shared || me.is_owner, canDel = x.author_id === me.id || me.is_owner;
+    const canEdit = !isViewer() && (x.author_id === me.id || x.shared || me.is_owner), canDel = !isViewer() && (x.author_id === me.id || me.is_owner);
     const sec = (t, v, ico) => v ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
     const facts = [['Type', x.category], ['Difficulty', x.difficulty], ['Required year', x.year_required ? 'Year ' + x.year_required : ''], ['Subject', x.subject], ['Brewing time', x.brew_time], ['Origin', x.origin === 'Custom' ? 'Made up for our roleplay' : 'Canon']].filter((r) => r[1]);
     const rec = recipe.filter((r) => r.ingredient);
@@ -1780,16 +1783,16 @@
         <section class="les-sec" id="recipeBox"><h2>🌿 Recipe</h2>
           ${rec.length ? '<ul class="recipe-list">' + rec.map((r) => '<li><a href="#/apothecary/ingredient/' + r.ingredient.id + '">' + esc(r.ingredient.name) + '</a> <span class="muted">' + fmtN(Number(r.quantity)) + ' ' + esc(r.unit) + '</span>' + (canEdit ? ' <button type="button" class="btn tiny ghost" data-action="del-recipe-row" data-id="' + r.id + '" aria-label="Remove ' + esc(r.ingredient.name) + '">✕</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">No ingredients listed yet.</p>'}
           ${canEdit ? '<button type="button" class="btn tiny" data-action="add-recipe-row">＋ Add an ingredient</button>' : ''}</section>
-        <section class="les-sec" id="calcBox"><h2>🧮 Crafting calculator</h2>
+        ${isViewer() ? '' : `<section class="les-sec" id="calcBox"><h2>🧮 Crafting calculator</h2>
           <label class="mastery-row"><span>Batches</span><input id="batches" type="number" min="1" max="100" value="1" inputmode="numeric" style="width:90px"></label>
           <div id="calcOut">${calc(1)}</div>
-          <p class="muted small">Quantities are compared as plain numbers, so use the same unit in the recipe and your cupboard.</p></section>
+          <p class="muted small">Quantities are compared as plain numbers, so use the same unit in the recipe and your cupboard.</p></section>`}
         <p class="muted small">Written by ${esc(x.author ? x.author.display_name : 'someone')}, ${fmtDate(x.created_at)}</p>
         <div class="lesson-actions">${canEdit ? '<button class="btn ghost" data-action="edit-potion" data-id="' + x.id + '">Edit</button>' : ''}<button class="btn ghost" onclick="window.print()">🖨 Print</button>${canDel ? '<button class="btn danger" data-action="del-gspell" data-id="' + x.id + '" data-back="#/apothecary">Delete</button>' : ''}</div>
       </article><p><a href="#/apothecary">← Back to the Apothecary</a></p>`,
       ctx: { spells: [x], ings, potion: x, rec },
       after() {
-        const bi = $('#batches');
+        const bi = $('#batches'); if (!bi) return;
         const getB = () => { const n = parseInt(bi.value, 10); return n >= 1 && n <= 100 ? n : 1; };
         bi.addEventListener('input', () => { $('#calcOut').innerHTML = calc(getB()); });
         $('#calcBox').addEventListener('click', async (ev) => {
@@ -1868,7 +1871,7 @@
       myStock()
     ]);
     const s = stock.find((z) => z.ingredient_id === x.id);
-    const canEdit = x.author_id === me.id || x.shared || me.is_owner, canDel = x.author_id === me.id || me.is_owner;
+    const canEdit = !isViewer() && (x.author_id === me.id || x.shared || me.is_owner), canDel = !isViewer() && (x.author_id === me.id || me.is_owner);
     const sec = (t, v, ico) => v ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
     return { html: `
       <p class="crumbs"><a href="#/apothecary/ingredients">Ingredients</a> › ${esc(x.category)}</p>
@@ -1877,9 +1880,9 @@
         <h1>${esc(x.name)}</h1>
         ${sec('Description', x.description, '📜')}${sec('Magical properties', x.properties, '✨')}${sec('Common uses', x.uses, '⚗️')}${sec('Where it is found', x.habitat, '🗺️')}${sec('Hazards', x.hazards, '⚠️')}${sec('Substitutes', x.substitutes, '🔄')}
         <section class="les-sec"><h2>🧪 Used in</h2>${uses.filter((u) => u.potion).length ? '<ul class="recipe-list">' + uses.filter((u) => u.potion).map((u) => '<li><a href="#/apothecary/potion/' + u.potion.id + '">' + esc(u.potion.name) + '</a> <span class="muted">' + fmtN(Number(u.quantity)) + ' ' + esc(u.unit) + '</span></li>').join('') + '</ul>' : '<p class="muted">No recipe uses it yet.</p>'}</section>
-        <section class="les-sec"><h2>🧺 In my cupboard</h2><p>${s ? 'You have <b>' + fmtN(Number(s.qty)) + '</b> ' + esc(s.unit) + (Number(s.low_at) > 0 ? ' (low when ' + fmtN(Number(s.low_at)) + ' or fewer)' : '') + '.' : 'None in your cupboard.'}${s && s.wanted ? ' On your wishlist.' : ''}</p>
+        ${isViewer() ? '' : `<section class="les-sec"><h2>🧺 In my cupboard</h2><p>${s ? 'You have <b>' + fmtN(Number(s.qty)) + '</b> ' + esc(s.unit) + (Number(s.low_at) > 0 ? ' (low when ' + fmtN(Number(s.low_at)) + ' or fewer)' : '') + '.' : 'None in your cupboard.'}${s && s.wanted ? ' On your wishlist.' : ''}</p>
           <button class="btn tiny" data-action="edit-stock" data-id="${x.id}">${s ? 'Update my stock' : 'Add to my cupboard'}</button>
-          <button class="btn tiny ghost" data-action="toggle-wish" data-id="${x.id}">${s && s.wanted ? 'Remove from wishlist' : '＋ Wishlist'}</button></section>
+          <button class="btn tiny ghost" data-action="toggle-wish" data-id="${x.id}">${s && s.wanted ? 'Remove from wishlist' : '＋ Wishlist'}</button></section>`}
         <p class="muted small">Added by ${esc(x.author ? x.author.display_name : 'someone')}, ${fmtDate(x.created_at)}</p>
         <div class="lesson-actions">${canEdit ? '<button class="btn ghost" data-action="edit-ingredient" data-id="' + x.id + '">Edit</button>' : ''}<button class="btn ghost" onclick="window.print()">🖨 Print</button>${canDel ? '<button class="btn danger" data-action="del-ingredient" data-id="' + x.id + '">Delete</button>' : ''}</div>
       </article><p><a href="#/apothecary/ingredients">← Back to ingredients</a></p>`,
@@ -2664,7 +2667,8 @@
     if (!me) { anonRoute(); return; }
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
-    const r = parts[0] || firstPage();
+    let r = parts[0] || firstPage();
+    if (isViewer() && r !== 'apothecary') { location.hash = '#/apothecary'; return; }
     document.body.classList.toggle('pubview', r === 'public');
     if (['common', 'commonroom', 'map', 'members', 'member', 'serpents', 'register', 'quests', 'faculty', 'admin'].indexOf(r) >= 0) { location.hash = r === 'faculty' ? '#/rp' : '#/home'; return; }
     setNav(r === 'profile' ? '' : r === 'diary' ? 'diaries' : r === 'spellbook' ? 'grimoire' : r);
@@ -2682,7 +2686,7 @@
       else if (r === 'admin') view = await viewAdmin();
       else if (r === 'character') view = await viewCharacter(parts);
       else if (r === 'faculty') view = (can('lessons') || can('library')) ? await viewFaculty() : { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this wing for your login.</p></div>' };
-      else if (r === 'grimoire' || r === 'apothecary') { if (can('spellbook')) { if (r === 'grimoire') view = parts[1] ? await viewSpell(parts[1]) : await viewGrimoire(); else view = await viewApothecary(parts); } else view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login.</p></div>' }; }
+      else if (r === 'grimoire' || r === 'apothecary') { if (can('spellbook') || (isViewer() && r === 'apothecary')) { if (r === 'grimoire') view = parts[1] ? await viewSpell(parts[1]) : await viewGrimoire(); else view = await viewApothecary(parts); } else view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login.</p></div>' }; }
       else if (!PAGES.some((p) => p.k === r)) view = { html: '<div class="paper narrow"><h1>Page not found</h1><p>That page seems to have wandered off. <a href="#/">Back home</a>.</p></div>' };
       else if (!can(r)) view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login. Ask them if you think that is a mistake.</p></div>' };
       else if (r === 'common') view = await viewCommon();
@@ -3268,7 +3272,7 @@
       $('#app').innerHTML = '<div class="paper narrow"><h1>Almost…</h1><p>You are signed in, but your profile could not be found. Ask the owner for help.</p><p class="muted small">' + esc(errMsg(err)) + '</p><button class="btn" data-action="sign-out">Sign out</button></div>';
       return;
     }
-    if (!me.is_owner) {
+    if (!me.is_owner && !isViewer()) {
       authNote = 'This is a private space. Only the owner can sign in here.';
       location.hash = '#/login';
       await sb.auth.signOut(); me = null; anonRoute(); return;
