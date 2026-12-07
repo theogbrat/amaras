@@ -2549,6 +2549,7 @@
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const r = parts[0] || firstPage();
+    document.body.classList.toggle('pubview', r === 'public');
     if (['common', 'commonroom', 'map', 'members', 'member', 'serpents', 'register', 'quests', 'faculty', 'admin'].indexOf(r) >= 0) { location.hash = r === 'faculty' ? '#/rp' : '#/home'; return; }
     setNav(r === 'profile' ? '' : r === 'diary' ? 'diaries' : r === 'spellbook' ? 'grimoire' : r);
     document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
