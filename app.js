@@ -169,7 +169,7 @@
   let authMode = 'signin';
 
   const can = (page) => !!me && (me.is_owner || (me.pages || []).indexOf(page) >= 0);
-  const firstPage = () => (can('common') ? 'common' : can('lessons') ? 'lessons' : 'profile');
+  const firstPage = () => 'home';
 
   function avatar(p, cls) {
     const name = (p && p.display_name) || '?';
@@ -249,58 +249,28 @@
   ================================================================= */
   function showChrome(on) { $('#top').hidden = !on; document.body.classList.toggle('has-side', !!on); }
 
-  let envelopeSeen = false;
   function renderAuth() {
-    me = null; document.body.classList.remove('tn');
+    me = null; document.body.classList.remove('tn', 'serpent');
     showChrome(false);
-    document.body.classList.remove('serpent');
-    const signup = authMode === 'signup';
+    const note = authNote;
     $('#app').innerHTML = `
-      <div class="auth-bunting" aria-hidden="true"></div>
-      <div class="auth-wrap">
-        <div class="envelope">
-          <div class="env-back"></div>
-          <div class="env-paper"></div>
-          <div class="env-front l"></div><div class="env-front r"></div><div class="env-front b"></div>
-          <div class="env-flap"></div>
-          <div class="env-address">To a dear friend<br><small>The Hogwarts Athenaeum</small></div>
-          <button type="button" class="env-seal" id="openSeal" aria-label="Break the seal to open the letter"><svg viewBox="0 0 100 100" width="86" height="86">
-            <path d="M50 4c10 0 14 8 24 8s18 6 16 18 4 18-2 28-2 20-14 24-16 12-24 12-16-10-26-12S6 74 8 62 4 40 10 30s2-16 14-18 16-8 26-8z" fill="#8c0a12"/>
-            <path d="M50 12c8 0 12 7 21 7s14 5 13 15 3 15-2 23-1 16-11 20-13 9-21 9-13-8-22-9-15-9-11-19-3-15 1-22 0-14 11-16 13-8 21-8z" fill="none" stroke="#c4222c" stroke-width="3"/>
-            <text x="50" y="66" text-anchor="middle" font-family="Cinzel, serif" font-weight="700" font-size="46" fill="#e8b84a">H</text></svg></button>
-          <p class="env-hint">Click the seal to open</p>
-        </div>
-        <div class="paper narrow auth-card letter">
-          <div class="letter-body">
-          <p class="eyebrow">Hogwarts School of Witchcraft and Wizardry</p>
-          <h1>The Hogwarts Athenaeum</h1>
-          <p class="letter-dear">Dear friend,</p>
-          <p class="muted">We are pleased to let you in. ${signup ? 'Please make your login below.' : 'Please sign your name and whisper the password.'}</p>
+      <div class="auth-wrap opened simple">
+        <div class="paper narrow auth-card">
+          <p class="eyebrow">✦ Private</p>
+          <h1>Command Centre</h1>
+          <p class="muted">Sign in to continue.</p>
+          ${note ? '<p class="form-msg" role="alert">' + esc(note) + '</p>' : ''}
           <form id="authForm" autocomplete="on">
-            <label class="field"><span>Login name</span><input id="au_user" name="username" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="letters, numbers, _"></label>
-            <label class="field"><span>Password</span><input id="au_pass" name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="8"></label>
-            ${signup ? `
-              <label class="field"><span>Password again</span><input id="au_pass2" type="password" autocomplete="new-password" required minlength="8"></label>
-              <label class="field"><span>Invite code</span><input id="au_code" autocomplete="off" placeholder="from the owner"><small>If you are the very first person to make a login here, leave this empty. You become the owner.</small></label>` : ''}
+            <label class="field"><span>Login name</span><input id="au_user" name="username" autocomplete="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}"></label>
+            <label class="field"><span>Password</span><input id="au_pass" name="password" type="password" autocomplete="current-password" required minlength="8"></label>
             <p id="authMsg" class="form-msg" role="alert"></p>
-            <button class="btn wide" type="submit">${signup ? 'Make my login' : 'Sign in'}</button>
+            <button class="btn wide" type="submit">Sign in</button>
           </form>
-          <p class="muted small">${signup
-            ? 'Already have a login? <button class="linkbtn" data-action="auth-mode" data-mode="signin">Sign in</button>'
-            : 'No login yet? Ask the owner to make one for you. <button class="linkbtn" data-action="auth-mode" data-mode="signup">I have an invite code</button>'}</p>
-          </div>
+          <p class="muted small"><a href="#/">← Back to Amara’s diary</a></p>
         </div>
       </div>`;
     $('#authForm').addEventListener('submit', onAuthSubmit);
-    const wrap = $('.auth-wrap');
-    const calm = !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (envelopeSeen || calm) { wrap.classList.add('opened'); return; }
-    $('#openSeal').addEventListener('click', () => {
-      Sound.shuffle();
-      envelopeSeen = true;
-      wrap.classList.add('opening');
-      setTimeout(() => { const u = $('#au_user'); if (u && document.body.contains(u)) u.focus(); }, 1950);
-    }, { once: true });
+    const u = $('#au_user'); if (u) u.focus();
   }
 
   /* After a successful sign-in the letter is signed, then flies away. */
@@ -351,17 +321,15 @@
   ================================================================= */
   /* ---------- Sidebar: sections and sub-pages ---------- */
   const navLink = (route, icon, label) => '<a href="#/' + route + '" data-route="' + route + '"><span class="nav-ico" aria-hidden="true">' + icon + '</span><span>' + label + '</span></a>';
-  const navOpen = () => { try { return JSON.parse(localStorage.getItem('navopen') || '{"faculty":true}'); } catch (e) { return { faculty: true }; } };
+  const navOpen = () => { try { return JSON.parse(localStorage.getItem('navopen') || '{"rp":true}'); } catch (e) { return { rp: true }; } };
   function navItems() {
-    const items = [];
-    if (can('common')) items.push({ r: 'common', i: '🏰', l: 'The Landing' });
-    const kids = [can('lessons') && { r: 'lessons', i: '🎓', l: 'Lessons' }, can('library') && { r: 'library', i: '📚', l: 'The Library' }].filter(Boolean);
-    if (kids.length) items.push({ r: 'faculty', i: '🏛️', l: 'The Faculty Wing', kids });
-    if (can('spellbook')) { items.push({ r: 'grimoire', i: '📖', l: 'The Grimoire' }); items.push({ r: 'apothecary', i: '🧪', l: 'The Apothecary' }); }
-    [['members', '👥', 'Members'], ['diaries', '📌', 'Diary Board'], ['commonroom', '🕯️', 'Common Room'], ['relations', '🕸️', 'Bonds'], ['map', '🗺️', "Marauder's Map"], ['serpents', '🐍', "The Serpent's Hour"]]
-      .forEach((x) => { if (can(x[0])) items.push({ r: x[0], i: x[1], l: x[2] }); });
-    items.push({ r: 'character', i: '🪪', l: 'My Character Dashboard' });
-    return items;
+    return [
+      { r: 'home', i: '🏠', l: 'Command Centre' },
+      { r: 'rp', i: '🎀', l: 'Hogwarts RP', kids: [
+        { r: 'character', i: '🪪', l: 'Amara’s Dossier' }, { r: 'diaries', i: '📔', l: 'Diary' }, { r: 'lessons', i: '🎓', l: 'Lessons' }, { r: 'library', i: '📚', l: 'Library' },
+        { r: 'grimoire', i: '📖', l: 'Grimoire' }, { r: 'apothecary', i: '🧪', l: 'Apothecary' }, { r: 'relations', i: '🕸️', l: 'Bonds' }] },
+      { r: 'public', i: '🌐', l: 'Public diary page' }
+    ];
   }
   function navHtml() {
     const open = navOpen();
@@ -375,17 +343,13 @@
   function renderHeader() {
     showChrome(true);
     $('#nav').innerHTML = navHtml();
-    setupOwl();
     $('#userMenu').innerHTML = `
       <details class="menu">
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
         <div class="menu-pop">
-          <div class="menu-head">${esc(me.display_name)} ${housePill(me.house)} ${ownerTag(me)}</div>
-          <a href="#/profile">Member Passport &amp; Settings</a>
+          <div class="menu-head">${esc(me.display_name)}</div>
+          <a href="#/profile">Profile &amp; settings</a>
           <a href="#/profile/password">Change password</a>
-          ${me.is_owner ? '<a href="#/admin">Owner admin</a>' : ''}
-          <button class="linklike" data-action="season-cycle">${seasonLabel()}</button>
-          <button class="linklike" data-action="toggle-theme">${themeLabel()}</button>
           <button class="linklike" data-action="toggle-sound">${Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off'}</button>
           <button class="linklike" data-action="toggle-loadfx">${loadFxOn() ? '✨ Loading magic: on' : '✨ Loading magic: off'}</button>
           <button class="linklike" data-action="sign-out">Sign out</button>
@@ -825,7 +789,7 @@
 
     return {
       html: `
-        <header class="page-head row"><div><p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › Lessons</p><h1>Lessons</h1><p class="muted">Pick a subject to browse its plans.</p></div>
+        <header class="page-head row"><div><p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Lessons</p><h1>Lessons</h1><p class="muted">Pick a subject to browse its plans.</p></div>
           <a class="btn pinkgrad" href="#/lessons/new">＋ New lesson plan</a></header>
         <div class="filter-panel" id="lessonFilters">
           <input id="lessonSearch" class="search-box" type="search" placeholder="🔍 Search lessons by title, teacher or text…" aria-label="Search lessons" value="${esc(lf.qraw || '')}">
@@ -856,7 +820,7 @@
     const canEdit = l.author_id === me.id || l.shared || me.is_owner;
     const canDelete = l.author_id === me.id || me.is_owner;
     return { html: `
-      <p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › <a href="#/lessons">Lessons</a> › ${esc(l.subject)}</p>
+      <p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/lessons">Lessons</a> › ${esc(l.subject)}</p>
       <article class="paper">
         <p class="kicker"><a href="#/lessons">${esc(l.subject)}</a> · Year ${l.year}${l.status === 'draft' ? ' · <span class="pill draft">Draft: only you can see this</span>' : ''}</p>
         <h1>${esc(l.title)}</h1>
@@ -897,7 +861,7 @@
     }
     return {
       html: `
-        <p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › <a href="#/lessons">Lessons</a> › ${id ? 'Edit' : 'New lesson plan'}</p>
+        <p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/lessons">Lessons</a> › ${id ? 'Edit' : 'New lesson plan'}</p>
         <form class="paper" id="lessonForm">
           <h1>${id ? 'Edit lesson plan' : 'New lesson plan'}</h1>
           <div class="form-row">
@@ -1080,7 +1044,7 @@
     };
     const libChips = [['', 'All shelves']].concat(cats.map((c) => [c, (LIB_ICON[c] || '📚') + ' ' + c]));
     return { html: `
-      <header class="page-head row"><div><p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › The Library</p><h1>📚 The Library</h1><p class="muted">History, law, creatures, research and the rules of the school.</p></div>
+      <header class="page-head row"><div><p class="crumbs"><a href="#/rp">Hogwarts RP</a> › The Library</p><h1>📚 The Library</h1><p class="muted">History, law, creatures, research and the rules of the school.</p></div>
         <a class="btn pinkgrad" href="#/library/new">＋ New library page</a></header>
       <div class="filter-panel"><input id="libSearch" class="search-box" type="search" placeholder="🔍 Search the Library by title, shelf or text…" aria-label="Search the Library" value="${esc(libQ)}">
         <div class="chip-row" id="libChips">${libChips.map((c) => '<button type="button" class="chip-f' + (libCat === c[0] ? ' on' : '') + '" data-lcat="' + esc(c[0]) + '">' + esc(c[1]) + '</button>').join('')}<button type="button" class="chip-f${libMarksOnly ? ' on' : ''}" data-lmarks="1">🔖 Bookmarked${marked.size ? ' (' + marked.size + ')' : ''}</button></div></div>
@@ -1102,7 +1066,7 @@
     const bm = await q(sb.from('library_bookmarks').select('entry_id').eq('entry_id', e.id)).catch(() => []);
     const isMarked = bm.length > 0;
     return { html: `
-      <p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › <a href="#/library">The Library</a> › ${esc(libCatOf(e))}</p>
+      <p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/library">The Library</a> › ${esc(libCatOf(e))}</p>
       <article class="paper">
         <p class="kicker">${LIB_ICON[libCatOf(e)] || '📚'} ${esc(libCatOf(e))}${libCatOf(e) === 'The Restricted Section' ? ' · <span class="pill draft">Restricted</span>' : ''}</p>
         <h1>${esc(e.title)}</h1>
@@ -1131,7 +1095,7 @@
       .filter((v, i, a) => a.indexOf(v) === i).sort();
     return {
       html: `
-        <p class="crumbs"><a href="#/faculty">The Faculty Wing</a> › <a href="#/library">The Library</a> › ${id ? 'Edit' : 'New library page'}</p>
+        <p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/library">The Library</a> › ${id ? 'Edit' : 'New library page'}</p>
         <form class="paper" id="entryForm">
           <h1>${id ? 'Edit library page' : 'New library page'}</h1>
           <div class="form-row">
@@ -1356,9 +1320,9 @@
 
   /* ---------- Marauder's Map ---------- */
   const PLACES = {
-    'great-hall': { x: 50, y: 18, name: 'The Great Hall' }, classrooms: { x: 17, y: 30, name: 'Classroom Corridor' }, library: { x: 83, y: 30, name: 'The Library' },
-    potions: { x: 18, y: 70, name: 'Spell & Potion Rooms' }, entrance: { x: 50, y: 86, name: 'Entrance Hall' }, 'common-room': { x: 83, y: 70, name: 'Common Rooms' },
-    'map-room': { x: 52, y: 52, name: 'The Hidden Passage' }, owlery: { x: 52, y: 69, name: 'The Owlery' }, tower: { x: 27, y: 42, name: 'Astronomy Tower' }, dungeons: { x: 8, y: 50, name: 'The Dungeons' }
+    'great-hall': { x: 50, y: 11, name: 'The Great Hall' }, classrooms: { x: 17, y: 25, name: 'Classroom Corridor' }, library: { x: 83, y: 25, name: 'The Library' },
+    tower: { x: 31, y: 43, name: 'Astronomy Tower' }, 'map-room': { x: 51, y: 44, name: 'The Hidden Passage' }, dungeons: { x: 9, y: 55, name: 'The Dungeons' },
+    owlery: { x: 51, y: 65, name: 'The Owlery' }, potions: { x: 19, y: 78, name: 'Spell & Potion Rooms' }, 'common-room': { x: 83, y: 68, name: 'Common Rooms' }, entrance: { x: 51, y: 89, name: 'Entrance Hall' }
   };
   const placeOf = (r) => ({ faculty: 'classrooms', grimoire: 'potions', apothecary: 'potions', character: 'entrance',  common: 'great-hall', lessons: 'classrooms', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', diaries: 'owlery', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
   const M_PATHS = [['great-hall', 'classrooms'], ['great-hall', 'library'], ['great-hall', 'map-room'], ['classrooms', 'tower'], ['classrooms', 'dungeons'], ['tower', 'map-room'], ['dungeons', 'potions'], ['map-room', 'owlery'], ['owlery', 'entrance'], ['entrance', 'potions'], ['entrance', 'common-room'], ['library', 'common-room'], ['owlery', 'common-room'], ['potions', 'owlery']];
@@ -1367,20 +1331,39 @@
     M_PATHS.map((e) => { const a = PLACES[e[0]], b = PLACES[e[1]], mx = (a.x + b.x) / 2 + ((a.y - b.y) % 7) * .6, my = (a.y + b.y) / 2 + ((b.x - a.x) % 5) * .5; return '<path class="m-floor" d="M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y + '"/>'; }).join('') +
     M_PATHS.map((e) => { const a = PLACES[e[0]], b = PLACES[e[1]], mx = (a.x + b.x) / 2 + ((a.y - b.y) % 7) * .6, my = (a.y + b.y) / 2 + ((b.x - a.x) % 5) * .5; return '<path class="m-trail" d="M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y + '"/>'; }).join('') + '</svg>' +
     '<svg class="m-compass" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="34" fill="none" stroke="currentColor" stroke-width="1.2"/><circle r="28" fill="none" stroke="currentColor" stroke-width=".6" stroke-dasharray="2 3"/><path d="M0-46 L7 0 L0 46 L-7 0Z M-46 0 L0-7 L46 0 L0 7Z" fill="currentColor" opacity=".85"/><path d="M0-30 L4 0 L0 30 L-4 0Z M-30 0 L0-4 L30 0 L0 4Z" fill="#f1dfb4"/><text y="-37" text-anchor="middle" font-size="11" fill="currentColor" font-family="serif" font-style="italic">N</text></svg>';
+  function castleSvg() {
+    const T = [[30, 26, 80, 30], [62, 32, 120, 44], [100, 24, 70, 26], [140, 44, 150, 52], [196, 30, 100, 36], [232, 34, 132, 46], [274, 26, 84, 28], [306, 36, 66, 0], [12, 30, 56, 22]];
+    const base = 236; let o = '<defs><pattern id="mh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="5" stroke="currentColor" stroke-width=".8"/></pattern></defs><g fill="#f1dfb4" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">';
+    T.forEach((t) => {
+      const x = t[0], w = t[1], h = t[2], r = t[3], top = base - h;
+      o += '<rect x="' + x + '" y="' + top + '" width="' + w + '" height="' + h + '"/><rect x="' + (x + w * .62) + '" y="' + top + '" width="' + (w * .38) + '" height="' + h + '" fill="url(#mh)" stroke="none"/>';
+      if (r) o += '<polygon points="' + (x - 4) + ',' + top + ' ' + (x + w + 4) + ',' + top + ' ' + (x + w / 2) + ',' + (top - r) + '"/><line x1="' + (x + w / 2) + '" y1="' + (top - r) + '" x2="' + (x + w / 2) + '" y2="' + (top - r - 12) + '"/>';
+      else for (let k = 0; k < 4; k++) o += '<rect x="' + (x + 2 + k * (w / 4)) + '" y="' + (top - 6) + '" width="' + (w / 8) + '" height="6"/>';
+      for (let k = 1; k < Math.floor(h / 34) + 1; k++) o += '<path d="M' + (x + w * .3) + ' ' + (top + k * 28 + 8) + 'v-9a' + (w * .1) + ' ' + (w * .1) + ' 0 0 1 ' + (w * .2) + ' 0v9z" fill="currentColor" stroke="none"/>';
+    });
+    o += '<rect x="8" y="' + (base - 34) + '" width="376" height="34"/><path d="M178 ' + base + 'v-24a14 14 0 0 1 28 0v24z" fill="currentColor"/>';
+    for (let k = 0; k < 23; k++) o += '<rect x="' + (10 + k * 16.4) + '" y="' + (base - 40) + '" width="8" height="6"/>';
+    return o + '</g>';
+  }
+  const M_CASTLE = '<svg class="m-castle" viewBox="0 0 392 252" aria-hidden="true" focusable="false">' + castleSvg() + '</svg>';
+  const M_BANNER = (t) => '<svg class="m-banner" viewBox="0 0 280 64" aria-hidden="true"><g stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="4,24 34,24 34,56 4,56 18,40" fill="#e3c88a"/><polygon points="276,24 246,24 246,56 276,56 262,40" fill="#e3c88a"/><path d="M34 24 Q140 10 246 24 V50 Q140 36 34 50Z" fill="#f1dfb4"/><path d="M34 50 L46 62 L46 50Z M246 50 L234 62 L234 50Z" fill="#c9a566"/></g><text x="140" y="38" text-anchor="middle" font-size="19" font-family="Georgia,serif" font-style="italic" fill="currentColor" letter-spacing="1.5">' + esc(t) + '</text></svg>';
+  const M_SWIRL = '<svg class="m-corner" viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3C28 3 42 10 44 34M3 3C3 28 10 42 34 44M12 12C26 12 32 18 32 32M12 12C12 26 18 32 32 32"/><circle cx="36" cy="36" r="3" fill="currentColor"/></g></svg>';
   const M_FEET = '<svg class="m-feet" viewBox="0 0 34 22" aria-hidden="true"><g fill="currentColor"><ellipse cx="9" cy="14" rx="3.4" ry="5.2" transform="rotate(-14 9 14)"/><ellipse cx="9" cy="6.4" rx="2.5" ry="2.6"/><ellipse cx="25" cy="9" rx="3.4" ry="5.2" transform="rotate(14 25 9)"/><ellipse cx="25" cy="1.6" rx="2.5" ry="2.2"/></g></svg>';
   let pingTimer = null, curPlace = '';
   async function ping(place) {
+    return;
     if (place) curPlace = place;
     if (!me || !curPlace || !can('map')) return;
     try { await sb.from('presence').upsert({ user_id: me.id, place: curPlace, seen_at: new Date().toISOString() }); } catch (e) { /* ignore */ }
   }
+  const coverArt = () => '<span class="m-blot" aria-hidden="true"></span>' + M_CASTLE.replace('class="m-castle"', 'class="m-castle cover"') + M_BANNER('Hogwarts').replace('class="m-banner"', 'class="m-banner flag"') + '<div class="m-plate"><i>The</i><b>Marauder’s</b><b>Map</b></div>';
   async function viewMap() {
     let here = [];
     try { here = await q(sb.from('presence').select('user_id,place,seen_at,who:profiles!user_id(display_name,house,status_line)').gt('seen_at', new Date(Date.now() - 3 * 60000).toISOString())); } catch (e) { here = []; }
     const draw = (rows) => {
       const byPlace = {};
       rows.forEach((r) => { (byPlace[r.place] = byPlace[r.place] || []).push(r); });
-      return M_BG + Object.keys(PLACES).map((k) => {
+      return M_CASTLE + M_BG + Object.keys(PLACES).map((k) => {
         const p = PLACES[k], folk = byPlace[k] || [];
         return '<div class="m-room' + (folk.length ? ' busy' : '') + '" style="left:' + p.x + '%;top:' + p.y + '%"><span class="m-name">' + esc(p.name) + '</span>' +
           folk.map((r, i) => '<span class="m-foot" style="--i:' + i + '"><span class="steps" aria-hidden="true">' + M_FEET + '</span><b>' + esc(r.who ? r.who.display_name : 'Someone') + '</b>' + (r.who && r.who.status_line ? '<small>' + esc(r.who.status_line) + '</small>' : '') + '</span>').join('') + '</div>';
@@ -1388,21 +1371,32 @@
     };
     return { html: `
       <section class="maraud" id="maraud">
-        <div class="m-fold">
-          <p class="m-swear" id="mSwear">I solemnly swear that I am up to no good.</p>
-          <button class="btn" id="mOpen">Unfold the map</button>
+        <div class="m-fold" id="mFold">
+          <div class="m-half l"><div class="m-art">${coverArt()}</div></div>
+          <div class="m-half r"><div class="m-art">${coverArt()}</div></div>
+          <div class="m-ui"><p class="m-swear" id="mSwear">I solemnly swear that I am up to no good.</p>
+            <button class="btn" id="mOpen">Unfold the map</button></div>
         </div>
         <div class="m-map" id="mMap" hidden>
+          ${M_SWIRL.replace('class="m-corner"', 'class="m-corner tl"')}${M_SWIRL.replace('class="m-corner"', 'class="m-corner tr"')}${M_SWIRL.replace('class="m-corner"', 'class="m-corner bl"')}${M_SWIRL.replace('class="m-corner"', 'class="m-corner br"')}
+          ${M_BANNER('Hogwarts · 1890')}
           <h1 class="m-title">The Marauder's Map</h1>
           <p class="m-sub">Every corridor of the castle, and everyone walking them.</p>
-          <div class="m-board" id="mBoard">${draw(here)}<p class="m-empty" ${here.length ? 'hidden' : ''}>No footprints yet. Everyone is hiding.</p></div>
+          <div class="m-scroll"><div class="m-board" id="mBoard">${draw(here)}<p class="m-empty" ${here.length ? 'hidden' : ''}>No footprints yet. Everyone is hiding.</p></div></div>
           <button class="btn ghost" id="mClose">Mischief managed.</button>
         </div>
       </section>`,
       after() {
         const root = $('#maraud');
-        $('#mOpen').addEventListener('click', () => { root.classList.add('open'); $('#mMap').hidden = false; $('.m-fold').hidden = true; Sound.shuffle(); });
-        $('#mClose').addEventListener('click', () => { root.classList.remove('open'); $('#mMap').hidden = true; $('.m-fold').hidden = false; });
+        const fold = $('#mFold'); let openTimer = null;
+        const still = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+        $('#mOpen').addEventListener('click', () => {
+          root.classList.add('open'); $('#mMap').hidden = false; Sound.shuffle();
+          if (still()) { fold.hidden = true; return; }
+          fold.classList.add('opening');
+          openTimer = setTimeout(() => { fold.hidden = true; }, 1300);
+        });
+        $('#mClose').addEventListener('click', () => { clearTimeout(openTimer); root.classList.remove('open'); $('#mMap').hidden = true; fold.classList.remove('opening'); fold.hidden = false; });
         const timer = setInterval(async () => {
           if (!document.body.contains(root)) { clearInterval(timer); return; }
           try {
@@ -1978,23 +1972,67 @@
       <span class="pin-open">Open the page →${d.hearts ? ' <span class="pin-heart">♥ ' + d.hearts + '</span>' : ''}</span></a>`;
   }
   let diaryWho = '';
-  async function viewDiaries() {
-    const es = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,house,avatar_url)').order('created_at', { ascending: false }).limit(150));
-    try {
-      if (es.length) {
-        const hs = await q(sb.from('diary_hearts').select('entry_id').in('entry_id', es.map((x) => x.id)));
-        es.forEach((x) => { x.hearts = hs.filter((h) => h.entry_id === x.id).length; });
-      }
-    } catch (e) { /* hearts not set up yet */ }
-    const people = []; es.forEach((e) => { if (e.owner && !people.some((p) => p.id === e.owner.id)) people.push(e.owner); });
-    people.sort((a, b) => a.display_name.localeCompare(b.display_name));
-    if (diaryWho && !people.some((p) => p.id === diaryWho)) diaryWho = '';
-    const list = diaryWho ? es.filter((e) => e.owner_id === diaryWho) : es;
+  const DIARY_TITLE = 'Amara Bellamy’s Diary';
+  let authNote = '';
+  const RP_SECTIONS = [
+    ['character', '🪪', 'Amara’s Dossier', 'Her character page: portrait, magic, family, timeline and more.'],
+    ['diaries', '📔', 'Diary', 'Write entries and choose which ones go on the public page.'],
+    ['lessons', '🎓', 'Lessons', 'Her lesson notes, homework and house points.'],
+    ['library', '📚', 'Library', 'Books and references she has collected.'],
+    ['grimoire', '📖', 'Grimoire', 'Every spell: words, effects, year and her mastery.'],
+    ['apothecary', '🧪', 'Apothecary', 'Potions, ingredients, her cupboard and research journal.'],
+    ['relations', '🕸️', 'Bonds', 'Who is connected to whom, and how.']
+  ];
+  async function viewHome() {
+    let pub = 0, draft = 0;
+    try { const r = await q(sb.from('diary_entries').select('id,published').eq('owner_id', me.id)); pub = r.filter((x) => x.published).length; draft = r.length - pub; } catch (e) { /* ignore */ }
     return { html: `
-      <header class="page-head"><h1>📌 The Diary Board</h1><p class="muted">Every diary page from everyone, newest first. Open one to read it, heart it, or read it full screen.</p></header>
-      <div class="chips"><button class="chip-f${diaryWho ? '' : ' on'}" data-action="diary-person" data-id="">Everyone (${es.length})</button>
-        ${people.map((p) => '<button class="chip-f' + (diaryWho === p.id ? ' on' : '') + '" data-action="diary-person" data-id="' + p.id + '">' + esc(p.display_name) + '</button>').join('')}</div>
-      <div class="corkboard">${list.length ? list.map((d) => pinCard(d)).join('') : '<p class="cork-empty">No diary pages yet. Write one on your own page.</p>'}</div>` };
+      <section class="hub hub-cc"><p class="eyebrow">✦ Private</p><h1>Command Centre</h1><p class="hub-sub">Everything of yours in one place. Pick a section to open it.</p></section>
+      <div class="g-grid cc-grid">
+        <a class="gcard" href="#/rp"><span class="g-name">🎀 Hogwarts RP</span><span class="g-effect">Amara’s dossier, diary, lessons, library, grimoire, apothecary and bonds.</span><span class="g-tags"><span class="pill">${RP_SECTIONS.length} sections</span></span></a>
+        <a class="gcard" href="#/public"><span class="g-name">🌐 Public diary page</span><span class="g-effect">The one page anyone can see: Amara’s published diary entries.</span><span class="g-tags"><span class="pill mastery">${pub} published</span><span class="pill gold">${plural(draft, 'draft')}</span></span></a>
+      </div>` };
+  }
+  function viewRp() {
+    return { html: `
+      <section class="hub hub-cc"><p class="eyebrow">✦ Section</p><h1>🎀 Hogwarts RP</h1><p class="hub-sub">Amara’s world, all of it private to you.</p></section>
+      <div class="g-grid cc-grid">${RP_SECTIONS.map((x) => '<a class="gcard" href="#/' + x[0] + '"><span class="g-name">' + x[1] + ' ' + esc(x[2]) + '</span><span class="g-effect">' + esc(x[3]) + '</span></a>').join('')}</div>` };
+  }
+  async function viewPublicDiary() {
+    const es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date').eq('published', true).order('created_at', { ascending: false }).limit(100));
+    const pics = (e) => (e.images || []).length ? '<div class="polaroids">' + e.images.map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : '';
+    return { html: `
+      <section class="pub-hero"><p class="eyebrow">✦ Hogwarts · 1890</p><h1>${esc(DIARY_TITLE)}</h1><p class="hub-sub">Pages from her diary, newest first.</p></section>
+      <div class="pub-list">${es.length ? es.map((e) => `
+        <article class="paper pub-entry" id="e${e.id}"><header><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p></header><div class="body">${md(e.body)}</div>${pics(e)}</article>`).join('') : '<p class="empty">No pages yet. Check back soon.</p>'}</div>` };
+  }
+  function anonRoute() {
+    me = null; showChrome(false); document.body.classList.remove('tn', 'serpent');
+    document.title = DIARY_TITLE;
+    if (/^#\/(login|signin)/.test(location.hash)) { renderAuth(); return; }
+    publicPage();
+  }
+  async function publicPage() {
+    const tok = ++routeTok;
+    $('#app').innerHTML = loadingHtml('diary');
+    let view;
+    try { view = await viewPublicDiary(); } catch (e) { view = { html: '<div class="paper narrow"><h1>' + esc(DIARY_TITLE) + '</h1><p class="muted">The diary could not be opened right now. Please try again later.</p></div>' }; }
+    if (tok !== routeTok || me) return;
+    $('#app').innerHTML = view.html + '<p class="pub-foot"><a href="#/login">✦ Owner login</a></p>';
+    window.scrollTo(0, 0);
+  }
+  async function viewDiaries() {
+    const es = await q(sb.from('diary_entries').select('*').eq('owner_id', me.id).order('created_at', { ascending: false }));
+    return { html: `
+      <header class="page-head"><h1>📔 Amara’s Diary</h1><p class="muted">Write entries here. Only the ones you publish appear on the public page.</p></header>
+      <p><button class="btn" data-action="add-diary">＋ New diary entry</button> <a class="btn ghost" href="#/public">🌐 View public page</a></p>
+      ${es.length ? '<div class="g-grid dia-grid">' + es.map((d) => `
+        <div class="gcard dia-card"><a class="g-name" href="#/diary/${d.id}">${esc(d.title || 'Untitled page')}</a>
+          <span class="muted small">${esc(d.entry_date || diaryDate(d.created_at))}</span>
+          <span class="g-effect">${esc((d.body || '').replace(/[*_#>`~]/g, '').replace(/\s+/g, ' ').slice(0, 170))}</span>
+          <span class="g-tags"><span class="pill ${d.published ? 'mastery' : 'gold'}">${d.published ? '🌐 Published' : '✏️ Draft'}</span></span>
+          <span class="dia-btns"><button class="btn tiny" data-action="diary-publish" data-id="${d.id}">${d.published ? 'Unpublish' : 'Publish'}</button> <button class="btn tiny ghost" data-action="edit-diary" data-id="${d.id}">Edit</button> <a class="btn tiny ghost" href="#/diary/${d.id}">Open</a></span></div>`).join('') + '</div>' : '<p class="empty">No entries yet. Write the first one!</p>'}`,
+      ctx: { diary: es } };
   }
   async function viewDiary(id) {
     const e = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,avatar_url,house)').eq('id', id).single());
@@ -2009,7 +2047,7 @@
     const pics = (e.images || []).map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
     const who = e.owner ? e.owner.display_name : 'someone';
     return { html: `
-      <p class="crumbs">${can('diaries') ? '<a href="#/diaries">Diary Board</a> › ' : can('members') ? '<a href="#/members">Members</a> › ' : ''}${can('members') || e.owner_id === me.id ? '<a href="#/member/' + e.owner_id + '">' + esc(who) + '</a>' : esc(who)} › Diary</p>
+      <p class="crumbs">${can('diaries') ? '<a href="#/diaries">Diary</a> › ' : can('members') ? '<a href="#/members">Members</a> › ' : ''}${can('members') || e.owner_id === me.id ? '<a href="#/member/' + e.owner_id + '">' + esc(who) + '</a>' : esc(who)} › Diary</p>
       <div class="read-tools">
         ${hearts ? '<button class="btn small heart-btn' + (hearted ? ' on' : '') + '" data-action="heart-diary" data-id="' + e.id + '" title="' + esc(heartNames || 'Be the first to heart this') + '" aria-pressed="' + hearted + '"><span class="h-ico">' + (hearted ? '♥' : '♡') + '</span> <span class="h-n">' + hearts.length + '</span></button>' : ''}
         <button class="btn small ghost" data-action="diary-fs">⛶ Full screen</button>
@@ -2026,7 +2064,7 @@
           ${newer ? '<a class="btn small ghost" href="#/diary/' + newer.id + '">Later page →</a>' : '<span></span>'}
         </footer>
       </article>
-      ${(mine || me.is_owner) ? '<p class="book-tools">' + (mine ? '<button class="btn small" data-action="edit-diary" data-id="' + e.id + '">Edit this page</button> ' : '') + '<button class="btn small danger" data-action="del-diary" data-id="' + e.id + '" data-owner="' + e.owner_id + '">Delete</button></p>' : ''}`,
+      ${(mine || me.is_owner) ? '<p class="book-tools"><button class="btn small" data-action="diary-publish" data-id="' + e.id + '">' + (e.published ? '🌐 Published · Unpublish' : 'Publish to the public page') + '</button> ' + (mine ? '<button class="btn small" data-action="edit-diary" data-id="' + e.id + '">Edit this page</button> ' : '') + '<button class="btn small danger" data-action="del-diary" data-id="' + e.id + '" data-owner="' + e.owner_id + '">Delete</button></p>' : ''}`,
       ctx: { diary: [e] },
       after() { Sound.flip(); } };
   }
@@ -2329,17 +2367,21 @@
   }
 
   async function route() {
-    if (!me) return;
+    if (!me) { anonRoute(); return; }
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const r = parts[0] || firstPage();
-    setNav(r === 'profile' || r === 'admin' ? '' : r === 'spellbook' ? (sbKind === 'Potion' ? 'apothecary' : 'grimoire') : (r === 'member') ? 'members' : (r === 'diary') ? (can('diaries') ? 'diaries' : 'members') : r);
+    if (['common', 'commonroom', 'map', 'members', 'member', 'serpents', 'register', 'quests', 'faculty', 'admin'].indexOf(r) >= 0) { location.hash = r === 'faculty' ? '#/rp' : '#/home'; return; }
+    setNav(r === 'profile' ? '' : r === 'diary' ? 'diaries' : r === 'spellbook' ? 'grimoire' : r);
     document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
     document.body.classList.remove('w-rain', 'w-thunder', 'w-mist'); { const wb = document.querySelector('.weather'); if (wb) wb.innerHTML = ''; }
     $('#app').innerHTML = loadingHtml(r);
     let view;
     try {
-      if (r === 'profile') view = await viewProfile(parts[1]);
+      if (r === 'home') view = await viewHome();
+      else if (r === 'rp') view = viewRp();
+      else if (r === 'public') view = await viewPublicDiary();
+      else if (r === 'profile') view = await viewProfile(parts[1]);
       else if (r === 'member' && (can('members') || parts[1] === me.id)) view = await viewMember(parts[1]);
       else if (r === 'diary') view = await viewDiary(parts[1]);
       else if (r === 'admin') view = await viewAdmin();
@@ -2372,6 +2414,7 @@
         else if (parts[2] === 'history') view = await viewHistory(parts[1]);
         else view = await viewLesson(parts[1]);
       }
+      if (!view) view = await viewHome();
     } catch (err) {
       view = { html: '<div class="paper narrow"><h1>Hmm, that did not load</h1><p>' + esc(errMsg(err)) + '</p><p><a href="#/">Back home</a></p></div>' };
     }
@@ -2744,17 +2787,24 @@
           const editing = d.action === 'edit-diary';
           const e0 = editing ? serpCtx.diary.find((x) => String(x.id) === d.id) : { title: '', body: '', images: [] };
           openEditor({ title: editing ? 'Edit diary entry' : 'New diary entry',
-            fields: [{ k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }],
-            values: e0, onSave: async (v) => {
-              const row = { title: v.title || '', body: v.body, images: v.images };
+            fields: [{ k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'entry_date', l: 'Story date (optional, e.g. 14th September 1890)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }, { k: 'pubText', l: 'Visibility', t: 'select', o: ['Draft (private)', 'Published (shown on the public page)'] }],
+            values: Object.assign({}, e0, { pubText: e0.published ? 'Published (shown on the public page)' : 'Draft (private)' }), onSave: async (v) => {
+              const pub = /^Published/.test(v.pubText);
+              const row = { title: v.title || '', entry_date: v.entry_date || '', body: v.body, images: v.images, published: pub };
+              if (pub && !(editing && e0.published)) row.published_at = new Date().toISOString(); else if (!pub) row.published_at = null;
               if (!editing && d.char) row.character_id = Number(d.char);
               if (editing) await q(sb.from('diary_entries').update(row).eq('id', d.id)); else await q(sb.from('diary_entries').insert(row));
-              toast('Pinned ✓'); route();
+              toast('Saved ✓'); route();
             } });
           break;
         }
+        case 'diary-publish': {
+          const e = serpCtx.diary.find((x) => String(x.id) === d.id), on = !(e && e.published);
+          await q(sb.from('diary_entries').update({ published: on, published_at: on ? new Date().toISOString() : null }).eq('id', d.id));
+          toast(on ? 'Published ✓' : 'Back to draft'); keepY = window.scrollY; route(); break;
+        }
         case 'del-diary':
-          if (confirm('Take this entry down from the board?')) { await q(sb.from('diary_entries').delete().eq('id', d.id)); if (d.owner) location.hash = '#/member/' + d.owner; else route(); }
+          if (confirm('Delete this diary entry?')) { await q(sb.from('diary_entries').delete().eq('id', d.id)); location.hash = '#/diaries'; route(); }
           break;
         case 'add-char': case 'add-mychar':
           openEditor({ title: 'Add a character', fields: CHAR_FIELDS, values: { play_role: 'Student', house: 'Unsorted', blood_status: 'Unknown', images: [] }, onSave: async (v) => {
@@ -2875,7 +2925,7 @@
      Session handling
   ================================================================= */
   async function handleSession(session) {
-    if (!session) { clearInterval(owlTimer); clearInterval(pingTimer); authMode = 'signin'; envelopeSeen = false; renderAuth(); return; }
+    if (!session) { clearInterval(owlTimer); clearInterval(pingTimer); me = null; anonRoute(); return; }
     if (me && me.id === session.user.id) return;   // token refresh, nothing to do
     if (flourish) { const f = flourish; flourish = null; await f; }
     $('#app').innerHTML = loadingHtml('common');
@@ -2886,12 +2936,16 @@
       $('#app').innerHTML = '<div class="paper narrow"><h1>Almost…</h1><p>You are signed in, but your profile could not be found. Ask the owner for help.</p><p class="muted small">' + esc(errMsg(err)) + '</p><button class="btn" data-action="sign-out">Sign out</button></div>';
       return;
     }
-    document.body.classList.remove('night', 'serpent');
-    applyTheme(true);
-    applySeason();
-    clearInterval(pingTimer); pingTimer = setInterval(() => ping(), 30000);
+    if (!me.is_owner) {
+      authNote = 'This is a private space. Only the owner can sign in here.';
+      location.hash = '#/login';
+      await sb.auth.signOut(); me = null; anonRoute(); return;
+    }
+    authNote = '';
+    document.body.classList.remove('night', 'serpent', 'tn');
+    document.title = 'Command Centre';
     renderHeader();
-    if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/' + firstPage();
+    if (!location.hash || location.hash === '#' || location.hash === '#/' || location.hash === '#/login') location.hash = '#/' + firstPage();
     else route();
   }
 
