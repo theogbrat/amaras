@@ -1875,3 +1875,16 @@ body.cc .lesson-sheet .lesson-actions .btn.danger { background: rgba(255,255,255
 .pub-no { color: #5b3a1e !important; opacity: 1; margin-bottom: 0.7rem; }
 .pub-no.rec { color: #7a4a22 !important; }
 .pub-full .book-from { text-transform: none; }
+
+/* v19: public page sits on the dark starry sky */
+body.pub, body.cc.pubview {
+  color: #ffe9f3; color-scheme: dark;
+  background: radial-gradient(56.25rem 32.5rem at 8% -8%, rgba(244, 191, 209, .22), transparent 60%), radial-gradient(50rem 31.25rem at 100% 6%, rgba(244, 191, 209, .13), transparent 60%), linear-gradient(180deg, #0e0a0f, #120b11 60%, #0b070b) fixed !important;
+}
+body.cc.pubview main { color: #ffe9f3; }
+body.pub .stars i, body.cc.pubview .stars i { color: #f4bfd1; }
+body.pub .pub-foot a, body.cc.pubview .pub-foot a { color: #f6c6d6 !important; }
+body.pub .pub-foot a:hover { color: #fff !important; }
+body.pub .empty, body.cc.pubview .empty { color: #3d2412; }
+.dia-card .btn.danger { margin-left: auto; }
+body.pub .candles, body.cc.pubview .candles { display: none !important; }

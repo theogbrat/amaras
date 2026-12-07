@@ -2309,7 +2309,7 @@
           <span class="muted small">${esc(d.entry_date || diaryDate(d.created_at))}</span>
           <span class="g-effect">${esc((d.body || '').replace(/[*_#>`~]/g, '').replace(/\s+/g, ' ').slice(0, 170))}</span>
           <span class="g-tags"><span class="pill ${d.published ? 'mastery' : 'gold'}">${d.published ? '🌐 Published' : '✏️ Draft'}</span>${ccount(d.id) ? '<span class="pill">💬 ' + ccount(d.id) + '</span>' : ''}</span>
-          <span class="dia-btns"><button class="btn tiny" data-action="diary-publish" data-id="${d.id}">${d.published ? 'Unpublish' : 'Publish'}</button> <button class="btn tiny ghost" data-action="edit-diary" data-id="${d.id}">Edit</button> <a class="btn tiny ghost" href="#/diary/${d.id}">Open</a></span></div>`;
+          <span class="dia-btns"><button class="btn tiny" data-action="diary-publish" data-id="${d.id}">${d.published ? 'Unpublish' : 'Publish'}</button> <button class="btn tiny ghost" data-action="edit-diary" data-id="${d.id}">Edit</button> <a class="btn tiny ghost" href="#/diary/${d.id}">Open</a> <button class="btn tiny danger" data-action="del-diary" data-id="${d.id}" data-owner="${d.owner_id}">Delete</button></span></div>`;
     const chapter = (cls, title, sub, extra, list) => '<section class="dia-chapter ' + cls + '"><header class="dia-ch-head"><h2>' + title + '</h2><p class="dia-ch-sub">' + sub + '</p>' + extra + '</header>' + (list.length ? '<div class="g-grid dia-grid">' + list.map(card).join('') + '</div>' : '') + '</section>';
     const divider = '<div class="dia-divider" aria-hidden="true"><span></span><i>✦</i><span></span></div>';
     const recovered = asc.filter((d) => num(d) <= 13), fresh = asc.filter((d) => num(d) > 13);
@@ -3121,7 +3121,7 @@
           await q(sb.from('public_settings').upsert({ key: 'comments_paused', value: serpCtx.paused ? '0' : '1' }, { onConflict: 'key' }));
           toast(serpCtx.paused ? 'Comments are back on' : 'Comments paused'); keepY = window.scrollY; route(); break;
         case 'del-diary':
-          if (confirm('Delete this diary entry?')) { await q(sb.from('diary_entries').delete().eq('id', d.id)); location.hash = '#/diaries'; route(); }
+          if (confirm('Delete this diary entry for good? This cannot be undone.')) { await q(sb.from('diary_entries').delete().eq('id', d.id)); location.hash = '#/diaries'; route(); }
           break;
         case 'add-char': case 'add-mychar':
           openEditor({ title: 'Add a character', fields: CHAR_FIELDS, values: { play_role: 'Student', house: 'Unsorted', blood_status: 'Unknown', images: [] }, onSave: async (v) => {
