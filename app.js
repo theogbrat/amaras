@@ -1697,7 +1697,8 @@
   const RARITY = ['Common', 'Uncommon', 'Rare', 'Legendary'];
   const R_STATUS = ['Idea', 'Testing', 'Failed', 'Success', 'Refined'];
   const R_ICON = { Idea: '💡', Testing: '⚗️', Failed: '💥', Success: '✅', Refined: '✨' };
-  const af = { porg: '', q: '', cat: '', rar: '', pq: '', pcat: '', rs: '' };
+  const TIERS = { 'Confirmed': '🟢 Confirmed by 1890', 'Lore-compatible': '🟡 Lore-compatible', 'Optional': '⚪ Optional later lore' };
+  const af = { ptier: '', porg: '', q: '', cat: '', rar: '', pq: '', pcat: '', rs: '' };
   const idOf = (label) => { const m = /#(\d+)\s*$/.exec(label || ''); return m ? Number(m[1]) : null; };
   const labelOf = (x) => x.name + ' #' + x.id;
   const num = (v) => { const n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : NaN; };
@@ -1735,19 +1736,21 @@
     const cats = POTION_CATS.concat(all.map((x) => (x.category || '').trim()).filter((v, i, a) => v && POTION_CATS.indexOf(v) < 0 && a.indexOf(v) === i));
     const draw = () => {
       const t = af.pq.trim().toLowerCase();
-      const list = all.filter((x) => (!af.pcat || x.category === af.pcat) && (!af.porg || x.origin === af.porg) && (!t || [x.name, x.category, x.effect, x.description, x.ingredients, x.body].join(' ').toLowerCase().indexOf(t) >= 0));
+      const list = all.filter((x) => (!af.pcat || x.category === af.pcat) && (!af.porg || x.origin === af.porg) && (!af.ptier || x.tier === af.ptier) && (!t || [x.name, x.category, x.effect, x.description, x.ingredients, x.body].join(' ').toLowerCase().indexOf(t) >= 0));
       if (!list.length) return '<p class="empty">' + (all.length ? 'No potions match. Clear the search or a filter.' : 'No potions brewed up yet. Write the first one!') + '</p>';
-      return '<div class="g-grid">' + list.map((x) => `<a class="gcard" href="#/apothecary/potion/${x.id}"><span class="g-name">${esc(x.name)}</span>${x.effect ? '<span class="g-effect">' + esc(x.effect) + '</span>' : ''}<span class="g-tags">${x.category ? '<span class="pill">' + esc(x.category) + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}${x.year_required ? '<span class="pill">Year ' + x.year_required + '</span>' : ''}${x.origin === 'Custom' ? '<span class="pill custom">✦ RP original</span>' : ''}</span></a>`).join('') + '</div>';
+      return '<div class="g-grid">' + list.map((x) => `<a class="gcard" href="#/apothecary/potion/${x.id}"><span class="g-name">${esc(x.name)}</span>${x.effect ? '<span class="g-effect">' + esc(x.effect) + '</span>' : ''}<span class="g-tags">${x.category ? '<span class="pill">' + esc(x.category) + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}${x.year_required ? '<span class="pill">Year ' + x.year_required + '</span>' : ''}${x.tier && TIERS[x.tier] ? '<span class="pill">' + TIERS[x.tier] + '</span>' : ''}${x.origin === 'Custom' ? '<span class="pill custom">✦ RP original</span>' : ''}</span></a>`).join('') + '</div>';
     };
     const chip = (v, label) => '<button type="button" class="chip-f' + (af.pcat === v ? ' on' : '') + '" data-pc="' + esc(v) + '">' + label + '</button>';
     return { html: apoHero('Potions, brews and the things that go in them. Write up a recipe, check what you can make, and keep your own cupboard.', '<button class="btn" data-action="add-potion">＋ Write a potion</button>') + apoTabs('') + `
       <div class="filter-panel"><input id="pSearch" class="search-box" type="search" placeholder="🔍 Search potions…" aria-label="Search potions" value="${esc(af.pq)}">
         <div class="chip-row" id="pChips">${chip('', 'All')}${cats.map((c) => chip(c, esc(c))).join('')}</div>
-        <div class="chip-row" id="oChips"><button type="button" class="chip-f${af.porg ? '' : ' on'}" data-po="">All potions</button><button type="button" class="chip-f${af.porg === 'Canon' ? ' on' : ''}" data-po="Canon">Canon</button><button type="button" class="chip-f${af.porg === 'Custom' ? ' on' : ''}" data-po="Custom">✦ RP originals</button></div></div>
+        <div class="chip-row" id="oChips"><button type="button" class="chip-f${af.porg ? '' : ' on'}" data-po="">All potions</button><button type="button" class="chip-f${af.porg === 'Canon' ? ' on' : ''}" data-po="Canon">Canon</button><button type="button" class="chip-f${af.porg === 'Custom' ? ' on' : ''}" data-po="Custom">✦ RP originals</button></div>
+        <div class="chip-row" id="tChips"><button type="button" class="chip-f${af.ptier ? '' : ' on'}" data-pt2="">Any date status</button>${Object.keys(TIERS).filter((k) => all.some((x) => x.tier === k)).map((k) => '<button type="button" class="chip-f' + (af.ptier === k ? ' on' : '') + '" data-pt2="' + k + '">' + TIERS[k] + '</button>').join('')}</div></div>
       <div id="pList">${draw()}</div>`,
       ctx: { spells: all },
       after() {
         $('#pSearch').addEventListener('input', (e) => { af.pq = e.target.value; $('#pList').innerHTML = draw(); });
+        $('#tChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-pt2]'); if (!b) return; af.ptier = b.getAttribute('data-pt2'); document.querySelectorAll('#tChips .chip-f').forEach((x) => x.classList.toggle('on', x === b)); $('#pList').innerHTML = draw(); });
         $('#oChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-po]'); if (!b) return; af.porg = b.getAttribute('data-po'); document.querySelectorAll('#oChips .chip-f').forEach((x) => x.classList.toggle('on', x === b)); $('#pList').innerHTML = draw(); });
         $('#pChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-pc]'); if (!b) return; af.pcat = b.getAttribute('data-pc'); document.querySelectorAll('#pChips .chip-f').forEach((x) => x.classList.toggle('on', x === b)); $('#pList').innerHTML = draw(); });
       } };
@@ -1763,7 +1766,7 @@
     const have = (iid) => { const r = stock.find((s) => s.ingredient_id === iid); return r ? Number(r.qty) : 0; };
     const canEdit = !isViewer() && (x.author_id === me.id || x.shared || me.is_owner), canDel = !isViewer() && (x.author_id === me.id || me.is_owner);
     const sec = (t, v, ico) => v ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
-    const facts = [['Type', x.category], ['Difficulty', x.difficulty], ['Required year', x.year_required ? 'Year ' + x.year_required : ''], ['Subject', x.subject], ['Brewing time', x.brew_time], ['Origin', x.origin === 'Custom' ? 'Made up for our roleplay' : 'Canon']].filter((r) => r[1]);
+    const facts = [['Type', x.category], ['Date status', TIERS[x.tier] || ''], ['Difficulty', x.difficulty], ['Required year', x.year_required ? 'Year ' + x.year_required : ''], ['Subject', x.subject], ['Brewing time', x.brew_time], ['Origin', x.origin === 'Custom' ? 'Made up for our roleplay' : 'Canon']].filter((r) => r[1]);
     const rec = recipe.filter((r) => r.ingredient);
     const calc = (b) => {
       if (!rec.length) return '<p class="muted">No structured recipe yet. ' + (canEdit ? 'Add ingredients below and the calculator will work.' : '') + '</p>';
@@ -1817,6 +1820,7 @@
     { k: 'difficulty', l: 'Difficulty', t: 'select', o: DIFFS },
     { k: 'yearText', l: 'Required academic year', t: 'select', o: ['Any year'].concat(YEARS.map((y) => 'Year ' + y)) },
     { k: 'originText', l: 'Canon or RP original', t: 'select', o: ['Canon', 'RP original (made up for our roleplay)'] },
+    { k: 'tierText', l: 'Date status for 1890', t: 'select', o: ['Not set'].concat(Object.keys(TIERS).map((k) => TIERS[k])) },
     { k: 'brew_time', l: 'Brewing time', t: 'text' },
     { k: 'description', l: 'Description', t: 'textarea', rows: 3 },
     { k: 'effect', l: 'Effects', t: 'textarea', rows: 2 },
@@ -2963,8 +2967,9 @@
           const x = editing ? serpCtx.spells.find((y) => String(y.id) === d.id) : { kind: 'Potion', difficulty: 'Beginner', origin: 'Canon', shared: true, category: POTION_CATS[0] };
           const cats = POTION_CATS.concat(editing && x.category && POTION_CATS.indexOf(x.category) < 0 ? [x.category] : []);
           openEditor({ title: editing ? 'Edit potion' : 'Write a potion', fields: POTION_FIELDS(cats),
-            values: Object.assign({}, x, { yearText: x.year_required ? 'Year ' + x.year_required : 'Any year', originText: x.origin === 'Custom' ? 'RP original (made up for our roleplay)' : 'Canon', sharedText: x.shared === false ? 'Only me' : 'Anyone' }), onSave: async (v) => {
-              const row = { kind: 'Potion', name: String(v.name).trim(), category: v.category, difficulty: v.difficulty, year_required: /^Year (\d)$/.test(v.yearText) ? Number(v.yearText.slice(5)) : null, origin: /^RP/.test(v.originText) ? 'Custom' : 'Canon', brew_time: v.brew_time || '', description: v.description || '', effect: v.effect || '', side_effects: v.side_effects || '', body: v.body || '', ingredients: v.ingredients || '', storage: v.storage || '', history: v.history || '', notes: v.notes || '', shared: v.sharedText !== 'Only me' };
+            values: Object.assign({}, x, { yearText: x.year_required ? 'Year ' + x.year_required : 'Any year', originText: x.origin === 'Custom' ? 'RP original (made up for our roleplay)' : 'Canon', tierText: TIERS[x.tier] || 'Not set', sharedText: x.shared === false ? 'Only me' : 'Anyone' }), onSave: async (v) => {
+              const tierKey = Object.keys(TIERS).find((k) => TIERS[k] === v.tierText) || '';
+              const row = { kind: 'Potion', tier: tierKey, name: String(v.name).trim(), category: v.category, difficulty: v.difficulty, year_required: /^Year (\d)$/.test(v.yearText) ? Number(v.yearText.slice(5)) : null, origin: /^RP/.test(v.originText) ? 'Custom' : 'Canon', brew_time: v.brew_time || '', description: v.description || '', effect: v.effect || '', side_effects: v.side_effects || '', body: v.body || '', ingredients: v.ingredients || '', storage: v.storage || '', history: v.history || '', notes: v.notes || '', shared: v.sharedText !== 'Only me' };
               if (editing) await q(sb.from('spells').update(row).eq('id', d.id)); else await q(sb.from('spells').insert(row));
               toast('Saved ✓'); keepY = window.scrollY; route();
             } });
