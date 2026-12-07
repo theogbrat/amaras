@@ -2289,15 +2289,28 @@
     try { const ps = await q(sb.from('public_settings').select('value').eq('key', 'comments_paused')); paused = !!(ps[0] && ps[0].value === '1'); } catch (e) { paused = false; }
     const title = (id) => { const e = es.find((x) => x.id === id); return e ? (e.title || 'Untitled page') : 'a page'; };
     const ccount = (id) => comments.filter((c) => c.entry_id === id).length;
-    return { html: `
-      <header class="page-head"><h1>📔 Amara’s Diary</h1><p class="muted">Write entries here. Only the ones you publish appear on the public page.</p></header>
-      <p><button class="btn" data-action="add-diary">＋ New diary entry</button> <a class="btn ghost" href="#/public">🌐 View public page</a></p>
-      ${es.length ? '<div class="g-grid dia-grid">' + es.map((d) => `
-        <div class="gcard dia-card"><a class="g-name" href="#/diary/${d.id}">${esc(d.title || 'Untitled page')}</a>
+    // Story chapters: entries 001-005 were lost; the oldest entries here are 006 onwards
+    const asc = es.slice().sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
+    const numMap = {}; asc.forEach((d, i) => { numMap[d.id] = i + 6; });
+    const num = (d) => numMap[d.id];
+    const pad3 = (n) => String(n).padStart(3, '0');
+    const numLabel = (d) => (num(d) <= 13 ? 'Recovered Entry — ' : 'Diary Entry — ') + pad3(num(d));
+    const card = (d) => `
+        <div class="gcard dia-card"><span class="dia-no${num(d) <= 13 ? ' rec' : ''}">${esc(numLabel(d))}</span><a class="g-name" href="#/diary/${d.id}">${esc(d.title || 'Untitled page')}</a>
           <span class="muted small">${esc(d.entry_date || diaryDate(d.created_at))}</span>
           <span class="g-effect">${esc((d.body || '').replace(/[*_#>`~]/g, '').replace(/\s+/g, ' ').slice(0, 170))}</span>
           <span class="g-tags"><span class="pill ${d.published ? 'mastery' : 'gold'}">${d.published ? '🌐 Published' : '✏️ Draft'}</span>${ccount(d.id) ? '<span class="pill">💬 ' + ccount(d.id) + '</span>' : ''}</span>
-          <span class="dia-btns"><button class="btn tiny" data-action="diary-publish" data-id="${d.id}">${d.published ? 'Unpublish' : 'Publish'}</button> <button class="btn tiny ghost" data-action="edit-diary" data-id="${d.id}">Edit</button> <a class="btn tiny ghost" href="#/diary/${d.id}">Open</a></span></div>`).join('') + '</div>' : '<p class="empty">No entries yet. Write the first one!</p>'}
+          <span class="dia-btns"><button class="btn tiny" data-action="diary-publish" data-id="${d.id}">${d.published ? 'Unpublish' : 'Publish'}</button> <button class="btn tiny ghost" data-action="edit-diary" data-id="${d.id}">Edit</button> <a class="btn tiny ghost" href="#/diary/${d.id}">Open</a></span></div>`;
+    const chapter = (cls, title, sub, extra, list) => '<section class="dia-chapter ' + cls + '"><header class="dia-ch-head"><h2>' + title + '</h2><p class="dia-ch-sub">' + sub + '</p>' + extra + '</header>' + (list.length ? '<div class="g-grid dia-grid">' + list.map(card).join('') + '</div>' : '') + '</section>';
+    const divider = '<div class="dia-divider" aria-hidden="true"><span></span><i>✦</i><span></span></div>';
+    const recovered = asc.filter((d) => num(d) <= 13), fresh = asc.filter((d) => num(d) > 13);
+    const chapters = chapter('dia-lost', 'The Lost Pages', 'Some memories are lost to the ashes.', '<p class="dia-ash"><span>001</span><span>002</span><span>003</span><span>004</span><span>005</span></p><p class="dia-ch-note">Entries 001–005 were permanently destroyed when Amara’s original diary was burnt.</p>', [])
+      + (recovered.length ? divider + chapter('dia-recovered', 'The Recovered Pages', 'Some pages may have been reduced to ash, but the memories remain.', '', recovered) : '')
+      + (fresh.length ? divider + chapter('dia-new', 'A New Chapter', 'From the ashes, a legacy remains.', '', fresh) : '');
+    return { html: `
+      <header class="page-head"><h1>📔 Amara’s Diary</h1><p class="muted">Write entries here. Only the ones you publish appear on the public page.</p></header>
+      <p><button class="btn" data-action="add-diary">＋ New diary entry</button> <a class="btn ghost" href="#/public">🌐 View public page</a></p>
+      ${chapters}${es.length ? '' : '<p class="empty">No entries yet. Write the first one!</p>'}
       <section class="cc-card mod-box"><div class="mod-head"><h2>💬 Comments</h2><button class="btn small ${paused ? '' : 'ghost'}" data-action="comments-pause">${paused ? 'Resume comments' : 'Pause comments'}</button></div>
         ${paused ? '<p class="muted small">Comments are paused. Visitors can still read and like.</p>' : ''}
         ${comments.length ? '<ul class="mod-list">' + comments.map((c) => '<li class="' + (c.hidden ? 'is-hidden' : '') + '"><p><b>' + esc(c.name) + '</b> <small class="muted">on ' + esc(title(c.entry_id)) + ' · ' + esc(diaryDate(c.created_at)) + '</small>' + (c.hidden ? ' <span class="pill gold">hidden</span>' : '') + '</p><p>' + esc(c.body) + '</p><p><button class="btn tiny ghost" data-action="comment-hide" data-id="' + c.id + '">' + (c.hidden ? 'Show' : 'Hide') + '</button> <button class="btn tiny danger" data-action="comment-del" data-id="' + c.id + '">Delete</button></p></li>').join('') + '</ul>' : '<p class="muted">No comments yet.</p>'}</section>`,

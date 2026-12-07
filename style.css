@@ -1844,3 +1844,19 @@ body.cc .lesson-sheet.ls-history::after { content: '📜'; }
 body.cc .lesson-sheet.ls-history .les-obj, body.cc .lesson-sheet.ls-history .les-disc { background: rgba(122,34,49,.1) !important; }
 body.cc .paper.lesson-sheet::after { display: block !important; }
 body.cc .lesson-sheet .lesson-actions .btn.danger { background: rgba(255,255,255,.85) !important; color: #9b1c3a !important; border-color: #c2185b !important; }
+
+/* v17: diary chapters */
+.dia-chapter { margin: 0; }
+.dia-ch-head { text-align: center; margin: 0 auto 1.25rem; max-width: 40rem; }
+.dia-ch-head h2 { margin: 0; font-size: 1.7rem; letter-spacing: .04em; color: #fbd9e6; }
+.dia-ch-sub { margin: 0.35rem 0 0; font-family: 'Monsieur La Doulaise', 'BJCree', cursive; font-size: 2rem; line-height: 1.1; color: #f4bfd1; }
+.dia-ch-note { margin: 0.6rem 0 0; font-size: .92rem; color: #cfa9ba; }
+.dia-ash { display: flex; justify-content: center; gap: 0.9rem; margin: 0.9rem 0 0; font-family: 'BJCree', Georgia, serif; font-size: 1rem; letter-spacing: .2em; color: #6f5a64; }
+.dia-ash span { text-decoration: line-through; text-decoration-color: rgba(244, 191, 209, .3); opacity: .8; }
+.dia-lost { margin-top: 1.25rem; }
+.dia-divider { display: flex; align-items: center; gap: 1rem; margin: 2rem auto; max-width: 36rem; }
+.dia-divider span { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(244, 191, 209, .55), transparent); }
+.dia-divider i { font-style: normal; color: #f4bfd1; font-size: .95rem; opacity: .85; }
+.dia-no { display: block; font-family: 'BJCree', Georgia, serif; font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: #f4bfd1; opacity: .9; }
+.dia-no.rec { color: #d9b79a; }
+.dia-recovered .dia-grid, .dia-new .dia-grid { margin-bottom: 0; }
