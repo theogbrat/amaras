@@ -1765,3 +1765,7 @@ body.cc .pub-comments-open .pub-comment p, body.cc .pub-comments-open .pub-comme
 body.cc .pub-comments-open .pc-head small { color: #6b5a60 !important; }
 .pub-list { max-width: none !important; }
 .pub-full, .book { max-width: 100% !important; }
+.ft-card { overflow: visible; } .ft-desc { max-height: none !important; overflow: visible; }
+.ft-role { margin-top: 0.15rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: #1d0f16; color: #fbd9e6; font: 600 0.68rem/1.4 'Poppins', sans-serif; letter-spacing: 0.04em; text-transform: uppercase; }
+.ft-card.is-parent { border-color: #ff8fb8; box-shadow: 0 0 0 0.25rem rgba(255, 143, 184, .35), 0 0.4rem 1rem rgba(0, 0, 0, .5); }
+.ft-card.is-parent .ft-role { background: #c2185b; color: #fff; }

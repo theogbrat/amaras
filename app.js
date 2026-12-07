@@ -457,7 +457,7 @@
 
     const recent = ls.slice(0, 4).map((l) => `
       <a class="ribbon-row" href="#/lessons/${l.id}"><span class="rr-ico">${SUBJECT_ICON[l.subject] || '📖'}</span>
-        <span class="rr-text"><b>${esc(l.title)}</b><small>${esc(l.subject)} · Year ${l.year}</small></span><span class="rr-go">→</span></a>`).join('');
+        <span class="rr-text"><b>${esc(l.title)}</b><small>${esc(l.subject)}</small></span><span class="rr-go">→</span></a>`).join('');
 
     return { html: `
       <section class="greeting">
@@ -746,7 +746,7 @@
         <p class="eyebrow">✦ Hogwarts · 1890</p><h1>The Faculty Wing</h1>
         <p class="hub-sub">Where the professors plan their lessons and the whole school keeps its knowledge.</p></section>
       <div class="hub-cards">${cards.map((c) => '<a class="hub-card" href="' + c.href + '"><span class="hub-ico">' + c.ico + '</span><h2>' + c.t + '</h2><p>' + c.d + '</p><span class="sticky-count">' + c.n + '</span></a>').join('')}</div>
-      ${ls.length ? '<section class="recent"><h2>Newest lesson plans</h2><div class="ribbon-list">' + ls.slice(0, 4).map((l) => '<a class="ribbon-row" href="#/lessons/' + l.id + '"><span class="rr-ico">' + (SUBJECT_ICON[l.subject] || '📖') + '</span><span class="rr-text"><b>' + esc(l.title) + '</b><small>' + esc(l.subject) + ' · Year ' + l.year + '</small></span><span class="rr-go">→</span></a>').join('') + '</div></section>' : ''}` };
+      ${ls.length ? '<section class="recent"><h2>Newest lesson plans</h2><div class="ribbon-list">' + ls.slice(0, 4).map((l) => '<a class="ribbon-row" href="#/lessons/' + l.id + '"><span class="rr-ico">' + (SUBJECT_ICON[l.subject] || '📖') + '</span><span class="rr-text"><b>' + esc(l.title) + '</b><small>' + esc(l.subject) + '</small></span><span class="rr-go">→</span></a>').join('') + '</div></section>' : ''}` };
   }
 
   /* ---------- Lessons ---------- */
@@ -768,7 +768,7 @@
 
     const shelves = () => {
       const list = ls.filter((l) =>
-        (!lf.subject || l.subject === lf.subject) && (!lf.year || String(l.year) === lf.year) && (!lf.teacher || l.author_id === lf.teacher) &&
+        (!lf.subject || l.subject === lf.subject) && (!lf.teacher || l.author_id === lf.teacher) &&
         (lf.view === 'draft' ? l.status === 'draft' : lf.view === 'fav' ? myStars.has(l.id) : true) &&
         (!lf.q || (l.title + ' ' + l.subject + ' ' + teacherOf(l) + ' ' + (l.objectives || '') + ' ' + l.body).toLowerCase().indexOf(lf.q) >= 0));
       if (!list.length) return '<p class="empty">No lesson plans match. Clear a filter, or write one!</p>';
@@ -778,8 +778,8 @@
       return order.map((subj) => `
         <section class="shelf" style="--sc:${shelfColor(subj)}">
           <h2><span class="shelf-ico">${SUBJECT_ICON[subj] || '📖'}</span> ${esc(subj)} <small>${plural(groups[subj].length, 'plan')}</small></h2>
-          <div class="spines">${groups[subj].slice().sort((x, y) => x.year - y.year).map((l) => `
-            <a class="spine" href="#/lessons/${l.id}"><span class="spine-year">Y${l.year}</span>
+          <div class="spines">${groups[subj].slice().sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))).map((l) => `
+            <a class="spine" href="#/lessons/${l.id}">
               <span class="spine-main"><b>${esc(l.title)}</b><small>${avatar(l.author, 'xs')} ${esc(teacherOf(l))}</small></span>
               <span class="spine-badges">${l.status === 'draft' ? '<span class="pill draft">Draft</span>' : ''}${l.shared ? '<span class="pill">Shared</span>' : ''}${counts[l.id] ? '<span class="pill gold">★ ' + counts[l.id] + '</span>' : ''}</span></a>`).join('')}</div>
         </section>`).join('');
@@ -794,7 +794,6 @@
         <div class="filter-panel" id="lessonFilters">
           <input id="lessonSearch" class="search-box" type="search" placeholder="🔍 Search lessons by title, teacher or text…" aria-label="Search lessons" value="${esc(lf.qraw || '')}">
           <div class="chip-row">${chips('subject', [['', 'All subjects']].concat(SUBJECTS.map((x) => [x, (SUBJECT_ICON[x] || '') + ' ' + x])), lf.subject)}</div>
-          <div class="chip-row">${chips('year', [['', 'Any year']].concat(YEARS.map((y) => [String(y), 'Year ' + y])), lf.year)}</div>
           <div class="chip-row">${chips('view', [['', 'All lessons'], ['fav', '★ My favourites'], ['draft', '✎ Drafts']], lf.view)}</div>
           <label class="teacher-pick"><span>Taught by</span><select id="teacherSel"><option value="">Anyone</option>${Object.keys(teachers).map((id) => '<option value="' + esc(id) + '"' + (lf.teacher === id ? ' selected' : '') + '>' + esc(teachers[id]) + '</option>').join('')}</select></label>
         </div>
@@ -822,7 +821,7 @@
     return { html: `
       <p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/lessons">Lessons</a> › ${esc(l.subject)}</p>
       <article class="paper">
-        <p class="kicker"><a href="#/lessons">${esc(l.subject)}</a> · Year ${l.year}${l.status === 'draft' ? ' · <span class="pill draft">Draft: only you can see this</span>' : ''}</p>
+        <p class="kicker"><a href="#/lessons">${esc(l.subject)}</a>${l.status === 'draft' ? ' · <span class="pill draft">Draft: only you can see this</span>' : ''}</p>
         <h1>${esc(l.title)}</h1>
         <p class="byline big">${avatar(l.author, 'sm')} <span>${l.professor ? 'Professor ' + esc(l.professor) + ' · ' : ''}Written by ${esc(l.author ? l.author.display_name : 'someone')}, ${fmtDate(l.created_at)}
           ${l.shared ? ' · <span class="pill">Shared</span> <span class="muted small">Any member can edit it.</span>' : ''}</span></p>
@@ -866,7 +865,6 @@
           <h1>${id ? 'Edit lesson plan' : 'New lesson plan'}</h1>
           <div class="form-row">
             <label class="field"><span>Subject</span><select name="subject">${SUBJECTS.map((s) => '<option' + (s === l.subject ? ' selected' : '') + '>' + esc(s) + '</option>').join('')}</select></label>
-            <label class="field"><span>Year</span><select name="year">${YEARS.map((y) => '<option value="' + y + '"' + (y === l.year ? ' selected' : '') + '>Year ' + y + '</option>').join('')}</select></label>
           </div>
           <div class="form-row">
             <label class="field"><span>Professor</span><input name="professor" maxlength="60" value="${esc(l.professor || '')}" placeholder="Who teaches it?"></label>
@@ -911,7 +909,7 @@
           e.preventDefault();
           const fd = new FormData(e.target), msg = $('#lessonMsg');
           const hp = Array.from(document.querySelectorAll('#hpRows .hp-row')).map((r) => ({ q: r.querySelector('[name=hp_q]').value.trim(), a: r.querySelector('[name=hp_a]').value.trim(), p: Number(r.querySelector('[name=hp_p]').value) || 0 })).filter((h) => h.q);
-          const payload = { subject: fd.get('subject'), year: Number(fd.get('year')), title: String(fd.get('title')).trim(), body: fd.get('body') || '', shared: fd.get('shared') === 'on',
+          const payload = { subject: fd.get('subject'), year: l.year || 1, title: String(fd.get('title')).trim(), body: fd.get('body') || '', shared: fd.get('shared') === 'on',
             professor: String(fd.get('professor') || '').trim(), status: fd.get('status') === 'draft' ? 'draft' : 'published', objectives: fd.get('objectives') || '', discussion: fd.get('discussion') || '', house_points: hp, homework: fd.get('homework') || '' };
           try {
             let newId = id;
@@ -1421,7 +1419,7 @@
     const list = allLinks.filter((b) => byId[b.a] && byId[b.b] && (!bondFilter || b.kind === bondFilter));
     /* ---- family-tree layout: generations in rows, partners side by side, children under their parents ---- */
     const S = Math.max(1, (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16);
-    const CW = Math.round(176 * S), CH = Math.round(96 * S), HG = Math.round(36 * S), PG = Math.round(30 * S), VG = Math.round(120 * S), M = Math.round(36 * S), TOP = Math.round(84 * S);
+    const CW = Math.round(210 * S), CH0 = Math.round(96 * S), HG = Math.round(36 * S), PG = Math.round(30 * S), VG = Math.round(120 * S), M = Math.round(36 * S), TOP = Math.round(84 * S);
     const idx = {}; people.forEach((p, i) => { idx[p.id] = i; });
     const struct = list.filter((b) => b.kind === 'Parent' || b.kind === 'Partner' || b.kind === 'Sibling');
     const inTree = new Set(), gen = {}, parentsOf = {};
@@ -1436,9 +1434,28 @@
       if (!ch) break;
     }
     const maxGen = inTree.size ? Math.max.apply(null, Array.from(inTree).map((id) => gen[id])) : -1;
+    /* who is who, from Amara's point of view */
+    const me0 = (people.find((p) => p.is_self) || {}).id, role = {};
+    if (me0) {
+      const par = (id) => parentsOf[id] || [], kidsOf = (id) => people.filter((p) => par(p.id).indexOf(id) >= 0).map((p) => p.id);
+      role[me0] = 'You';
+      par(me0).forEach((a) => { role[a] = role[a] || 'Parent'; par(a).forEach((g) => { role[g] = role[g] || 'Grandparent'; par(g).forEach((gg) => { role[gg] = role[gg] || 'Great-grandparent'; }); }); });
+      par(me0).forEach((a) => kidsOf(a).forEach((sb2) => { if (sb2 !== me0) role[sb2] = role[sb2] || 'Sibling'; }));
+      par(me0).forEach((a) => par(a).forEach((g) => kidsOf(g).forEach((u) => { if (par(me0).indexOf(u) < 0) role[u] = role[u] || 'Aunt / Uncle'; })));
+      kidsOf(me0).forEach((c) => { role[c] = role[c] || 'Child'; });
+      struct.forEach((b) => { if (b.kind === 'Partner') { if (b.a === me0) role[b.b] = role[b.b] || 'Partner'; if (b.b === me0) role[b.a] = role[b.a] || 'Partner'; } });
+    }
+    const estH = (n) => {
+      const fs = 16 * S, w = CW - 24 * S;
+      const lines = (t, em, f) => Math.max(1, Math.ceil(String(t || '').length * em * f / w));
+      return Math.round(12 * S + 30 * S + lines(n.name, 0.62, fs) * 19 * S + (role[n.id] ? 20 * S : 0) + (n.description ? lines(n.description, 0.56, 11.7 * S) * 15 * S + 4 * S : 0) + 10 * S);
+    };
     const rows = {}; people.forEach((p) => { const g = inTree.has(p.id) ? gen[p.id] : maxGen + 1; (rows[g] = rows[g] || []).push(p); });
+    const gKeys = Object.keys(rows).map(Number).sort((a, b) => a - b), rowH = {}, rowY = {};
+    gKeys.forEach((g) => { rowH[g] = Math.max.apply(null, rows[g].map(estH).concat([CH0])); });
+    let yy = TOP; gKeys.forEach((g) => { rowY[g] = yy; yy += rowH[g] + VG; });
     const pos = {}; let canvasW = 0;
-    Object.keys(rows).map(Number).sort((a, b) => a - b).forEach((g) => {
+    gKeys.forEach((g) => {
       const row = rows[g], uf = {}; row.forEach((p) => { uf[p.id] = p.id; });
       const find = (x) => (uf[x] === x ? x : (uf[x] = find(uf[x])));
       if (inTree.has(row[0].id)) struct.forEach((b) => { if (b.kind === 'Partner' && uf[b.a] !== undefined && uf[b.b] !== undefined) uf[find(b.a)] = find(b.b); });
@@ -1452,13 +1469,12 @@
       gl.forEach((grp) => {
         const w = grp.mem.length * CW + (grp.mem.length - 1) * PG;
         const left = grp.want !== null ? Math.max(cursor, grp.want - w / 2) : cursor;
-        grp.mem.forEach((m, k) => { pos[m.id] = { x: left + k * (CW + PG), y: TOP + g * (CH + VG) }; });
+        grp.mem.forEach((m, k) => { pos[m.id] = { x: left + k * (CW + PG), y: rowY[g], h: rowH[g] }; });
         cursor = left + w + HG;
       });
       canvasW = Math.max(canvasW, cursor - HG + M);
     });
-    const rowCount = Object.keys(rows).length ? Math.max.apply(null, Object.keys(rows).map(Number)) + 1 : 1;
-    const canvasH = TOP + rowCount * (CH + VG) - VG + M;
+    const canvasH = yy - VG + M;
     let under = '', over = '';
     const col = (k) => BOND_KINDS[k] || BOND_KINDS.Other;
     const pathLabel = (x, y, t, c) => '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" class="ft-lab" text-anchor="middle" fill="' + c + '">' + esc(t) + '</text>';
@@ -1468,7 +1484,7 @@
       if (b.kind === 'Parent') return;
       const A = pos[b.a], B = pos[b.b]; if (!A || !B) return;
       if (b.kind === 'Partner' && adj(b.a, b.b)) {
-        const L = A.x < B.x ? A : B, R = A.x < B.x ? B : A, y = L.y + CH / 2;
+        const L = A.x < B.x ? A : B, R = A.x < B.x ? B : A, y = L.y + L.h / 2;
         coupleKey[[b.a, b.b].sort().join('-')] = (L.x + CW + R.x) / 2;
         under += '<line x1="' + (L.x + CW) + '" y1="' + y + '" x2="' + R.x + '" y2="' + y + '" stroke="' + col('Partner') + '" stroke-width="4" stroke-linecap="round"/>';
         over += '<text x="' + ((L.x + CW + R.x) / 2) + '" y="' + (y + 6) + '" text-anchor="middle" class="ft-heart">♥</text>';
@@ -1480,7 +1496,7 @@
         under += '<path d="M' + ax + ' ' + ty + ' Q' + mx + ' ' + (ty - h * 2 + 6) + ' ' + bx + ' ' + ty + '" fill="none" stroke="' + c + '" stroke-width="3" stroke-dasharray="' + (b.kind === 'Sibling' ? '' : '7 6') + '" stroke-linecap="round"><title>' + esc(byId[b.a].name + ' · ' + b.kind + ' · ' + byId[b.b].name + (b.note ? ' · ' + b.note : '')) + '</title></path>';
         over += pathLabel(mx, ty - h - 2, b.kind, c);
       } else {
-        const ay = A.y + CH / 2, by = B.y + CH / 2;
+        const ay = A.y + A.h / 2, by = B.y + B.h / 2;
         under += '<line x1="' + ax + '" y1="' + ay + '" x2="' + bx + '" y2="' + by + '" stroke="' + c + '" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"><title>' + esc(byId[b.a].name + ' · ' + b.kind + ' · ' + byId[b.b].name) + '</title></line>';
         over += pathLabel((ax + bx) / 2, (ay + by) / 2 - 8, b.kind, c);
       }
@@ -1492,8 +1508,8 @@
       const f = fam[k], ps = f.ps.filter((id) => pos[id]), kids = Object.keys(f.kids).map(Number).filter((id) => pos[id]); if (!ps.length || !kids.length) return;
       const busY = Math.min.apply(null, kids.map((id) => pos[id].y)) - VG / 2;
       const stubs = []; const used = {};
-      if (ps.length === 2 && coupleKey[ps.slice().sort().join('-')] !== undefined) stubs.push([coupleKey[ps.slice().sort().join('-')], pos[ps[0]].y + CH / 2]);
-      else ps.forEach((id) => stubs.push([pos[id].x + CW / 2, pos[id].y + CH]));
+      if (ps.length === 2 && coupleKey[ps.slice().sort().join('-')] !== undefined) stubs.push([coupleKey[ps.slice().sort().join('-')], pos[ps[0]].y + pos[ps[0]].h / 2]);
+      else ps.forEach((id) => stubs.push([pos[id].x + CW / 2, pos[id].y + pos[id].h]));
       const xs = stubs.map((s) => s[0]).concat(kids.map((id) => pos[id].x + CW / 2));
       let d = 'M' + Math.min.apply(null, xs) + ' ' + busY + ' H' + Math.max.apply(null, xs);
       stubs.forEach((s) => { d += ' M' + s[0] + ' ' + s[1] + ' V' + busY; });
@@ -1501,8 +1517,8 @@
       under += '<path d="' + d + '" fill="none" stroke="' + lc + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
     });
     const cards = people.map((n) => { const p = pos[n.id];
-      return '<button type="button" class="ft-card bond-node' + (n.is_self ? ' me' : '') + '" data-action="edit-person" data-id="' + n.id + '" style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + CW + 'px;height:' + CH + 'px"><span class="ft-av">' + esc((n.name || '?').charAt(0).toUpperCase()) + '</span><b class="ft-name">' + esc(n.name) + '</b>' + (n.description ? '<small class="ft-desc">' + esc(n.description) + '</small>' : '') + '</button>'; }).join('');
-    const looseLabel = people.some((p) => !inTree.has(p.id)) && inTree.size ? '<text x="' + M + '" y="' + (TOP + (maxGen + 1) * (CH + VG) - 14) + '" class="ft-row-lab">Everyone else</text>' : '';
+      return '<button type="button" class="ft-card bond-node' + (n.is_self ? ' me' : '') + (role[n.id] === 'Parent' ? ' is-parent' : '') + '" data-action="edit-person" data-id="' + n.id + '" style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + CW + 'px;height:' + p.h + 'px"><span class="ft-av">' + esc((n.name || '?').charAt(0).toUpperCase()) + '</span><b class="ft-name">' + esc(n.name) + '</b>' + (role[n.id] && role[n.id] !== 'You' ? '<span class="ft-role r-' + role[n.id].replace(/[^a-z]/gi, '').toLowerCase() + '">' + esc(role[n.id] === 'Parent' ? 'Amara’s parent' : role[n.id]) + '</span>' : '') + (n.description ? '<small class="ft-desc">' + esc(n.description) + '</small>' : '') + '</button>'; }).join('');
+    const looseLabel = people.some((p) => !inTree.has(p.id)) && inTree.size ? '<text x="' + M + '" y="' + (rowY[maxGen + 1] - 14) + '" class="ft-row-lab">Everyone else</text>' : '';
     return { html: `
       <header class="page-head row"><div><h1>🕸️ Bonds</h1><p class="muted">A family tree and web of everyone in Amara’s life. Tap a person to edit them.</p></div>
         <span class="head-btns"><button class="btn ghost" data-action="add-person">＋ Add a person</button> <button class="btn" data-action="add-bond">＋ Add a bond</button></span></header>
