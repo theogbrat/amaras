@@ -1890,3 +1890,31 @@ body.pub .empty, body.cc.pubview .empty { color: #3d2412; }
 body.pub .candles, body.cc.pubview .candles { display: none !important; }
 .dia-empty { text-align: center; color: #cfa9ba; font-style: italic; margin: 0.25rem 0 0.75rem; }
 .dia-add { text-align: center; margin: 1rem 0 0; }
+
+/* v20: public list uses the same dark card look as the private diary (banner stays Slytherin green) */
+body .pub-list { max-width: 72rem !important; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0.5rem 0 2rem !important; grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr)); gap: 1.25rem !important; }
+body .pub-list a.pub-snip.pub-entry, body .pub-list a.pub-snip.pub-entry:nth-child(n) { background: #1b1219 !important; border: 1px solid #3d2735 !important; border-radius: 1rem !important; padding: 1.1rem 1.2rem 1rem !important; box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, .4) !important; transform: none !important; color: #ffe9f3; transition: transform .18s, border-color .18s, box-shadow .18s; }
+body .pub-list a.pub-snip.pub-entry:hover { transform: translateY(-0.2rem) !important; border-color: #f4bfd1 !important; box-shadow: 0 0.75rem 1.75rem rgba(244, 191, 209, .22) !important; }
+body .pub-list .pub-entry .pin { display: none; }
+body .pub-list .pub-entry h2 { font-family: 'BJCree', Georgia, serif; color: #fbd9e6 !important; font-size: 1.3rem; line-height: 1.25; margin: 0 0 0.25rem; }
+body .pub-list .pub-entry .muted { font-family: 'Poppins', system-ui, sans-serif; color: #d3a9bd !important; font-size: .9rem; margin: 0 0 0.4rem; }
+body .pub-list .pub-entry .snip-text { color: #e8c3d4 !important; }
+body .pub-list .pub-entry .snip-more { color: #f4bfd1; }
+body .pub-list .pub-entry .snip-stats { color: #d3a9bd; }
+body .pub-list .snip-img { background: none; padding: 0; box-shadow: none; border-radius: 0.6rem; overflow: hidden; }
+body .pub-list .pub-no, body .pub-list .pub-no.rec { color: #f4bfd1 !important; }
+body .pub-list .pub-no.rec { color: #d9b79a !important; }
+body .pub-list .pub-no { margin-bottom: 0.4rem; }
+/* chapter headings back to the dark-theme colours */
+.pub-list .dia-ch-head h2 { color: #fbd9e6; text-shadow: none; }
+.pub-list .dia-ch-sub { color: #f4bfd1; font-size: 2rem; }
+.pub-list .dia-ch-note { color: #cfa9ba; font-weight: 400; }
+.pub-list .dia-ash { color: #6f5a64; }
+.pub-list .dia-ash span { text-decoration-color: rgba(244, 191, 209, .3); }
+.pub-list .dia-divider span { background: linear-gradient(90deg, transparent, rgba(244, 191, 209, .55), transparent); }
+.pub-list .dia-divider i { color: #f4bfd1; text-shadow: none; }
+body.pub .empty, body.cc.pubview .empty { color: #cfa9ba; }
+body .pub-list .empty { background: none; border: 1px dashed #3d2735; }
+body .pub-list .pub-entry h2 { font-family: 'BJCree', Georgia, serif !important; font-size: 1.3rem !important; line-height: 1.25 !important; font-weight: 700 !important; }
+body .pub-list a.pub-snip.pub-entry { margin: 0 !important; top: auto !important; align-self: start; }
+body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { color: #f4bfd1 !important; } body .pub-list .snip-stats { color: #d3a9bd !important; }
