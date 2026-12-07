@@ -2187,9 +2187,17 @@
   const likedSet = () => { try { return new Set(JSON.parse(localStorage.getItem('dliked') || '[]')); } catch (e) { return new Set(); } };
   const saveLiked = (s) => { try { localStorage.setItem('dliked', JSON.stringify(Array.from(s))); } catch (e) { /* ignore */ } };
   const cmtHtml = (c) => '<div class="pub-comment"><p class="pc-head"><b>' + esc(c.name) + '</b> <small>' + esc(diaryDate(c.created_at)) + '</small></p><p>' + esc(c.body) + '</p></div>';
+  const CHAPTER_LOST = '<header class="dia-ch-head"><h2>The Lost Pages</h2><p class="dia-ch-sub">Some memories are lost to the ashes.</p><p class="dia-ash"><span>001</span><span>002</span><span>003</span><span>004</span><span>005</span></p><p class="dia-ch-note">Entries 001–005 were permanently destroyed when Amara’s original diary was burnt.</p></header>';
+  const CHAPTERS = { rec: ['The Recovered Pages', 'Some pages may have been reduced to ash, but the memories remain.'], fresh: ['A New Chapter', 'From the ashes, a legacy remains.'] };
+  const chHead = (k) => '<header class="dia-ch-head"><h2>' + CHAPTERS[k][0] + '</h2><p class="dia-ch-sub">' + CHAPTERS[k][1] + '</p></header>';
+  const entryLabel = (n) => n ? (n <= 13 ? 'Recovered Entry — ' : 'Diary Entry — ') + String(n).padStart(3, '0') : '';
+  const DIVIDER = '<div class="dia-divider" aria-hidden="true"><span></span><i>✦</i><span></span></div>';
   async function viewPublicDiary() {
     const om = location.hash.match(/^#\/(?:public|page)\/(\d+)/), oneId = om ? Number(om[1]) : 0;
-    let es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date').eq('published', true).order('created_at', { ascending: false }).limit(100));
+    let es, numbered = true;
+    try { es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date,entry_no').eq('published', true).order('created_at', { ascending: true }).limit(100)); }
+    catch (e) { numbered = false; es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date').eq('published', true).order('created_at', { ascending: false }).limit(100)); }
+    if (numbered && es.some((e) => !e.entry_no)) numbered = false;
     const sty = (e) => 'style="--tilt:' + ((((Number(e.id) * 7) % 5) - 2) * 0.7) + 'deg;--pin:' + ['#1a5c3f', '#d9467d', '#c9a24a'][Number(e.id) % 3] + ';--bg:' + PASTELS[Number(e.id) % PASTELS.length] + '"';
     if (oneId) es = es.filter((e) => e.id === oneId);
     const ids = es.map((e) => e.id);
@@ -2204,16 +2212,17 @@
     const cof = (id) => comments.filter((c) => c.entry_id === id);
     const pics = (e) => (e.images || []).length ? '<div class="polaroids">' + e.images.map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : '';
     const snip = (e) => `
-        <a class="paper pub-entry pub-snip" href="#/public/${e.id}" ${sty(e)}><span class="pin" aria-hidden="true"></span><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p>
+        <a class="paper pub-entry pub-snip" href="#/public/${e.id}" ${sty(e)}><span class="pin" aria-hidden="true"></span>${e.entry_no ? '<span class="dia-no pub-no' + (e.entry_no <= 13 ? ' rec' : '') + '">' + esc(entryLabel(e.entry_no)) + '</span>' : ''}<h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p>
           ${(e.images || []).length ? '<span class="snip-img"><img src="' + esc(e.images[0]) + '" alt="" loading="lazy">' + (e.images.length > 1 ? '<em>+' + (e.images.length - 1) + '</em>' : '') + '</span>' : ''}
           <p class="snip-text">${esc(excerpt(e.body, 150))}</p>
           <span class="snip-more">Read the full page →</span><span class="snip-stats">♡ ${cnt(e.id)} · 💬 ${cof(e.id).length}</span></a>`;
+    const lostBlock = CHAPTER_LOST.replace('dia-ch-head', 'dia-ch-head pub-ch'), DIVIDER_P = DIVIDER.replace('dia-divider', 'dia-divider pub-ch');
     return { html: `
       <section class="pub-hero"><p class="eyebrow">✦ Hogwarts School of Witchcraft and Wizardry · 1890 ✦</p><h1>${esc(DIARY_TITLE)}</h1><p class="hub-sub pub-quote">“One ought to know where one comes from.”</p></section>
       ${oneId ? '' : '<div class="pub-list">'}${es.length ? (oneId ? es.map((e) => `
         <div class="pub-full"><article class="book pub-book" id="e${e.id}" style="--bg:${pastelOf(e.id)}">
           <div class="book-pages"><div class="book-text">
-            <header class="book-head"><p class="book-from">From the diary of Amara</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${esc(e.entry_date || diaryDate(e.created_at))}</p></header>
+            <header class="book-head"><p class="book-from">From the diary of Amara${e.entry_no ? ' · ' + esc(entryLabel(e.entry_no)) : ''}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${esc(e.entry_date || diaryDate(e.created_at))}</p></header>
             <div class="body">${md(e.body)}</div></div></div>
           ${(e.images || []).length ? '<div class="polaroids book-pics">' + e.images.map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : ''}
           <footer class="book-foot pub-react">
@@ -2230,7 +2239,7 @@
               <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
               <p class="pc-msg form-msg" role="alert"></p>
               <button class="btn small" type="submit">Post comment</button></form>`}
-          </section></div>`).join('') : es.map(snip).join('')) : '<p class="empty">' + (oneId ? 'That page is not here.' : 'No pages yet. Check back soon.') + '</p>'}${oneId ? '' : '</div>'}`,
+          </section></div>`).join('') : (numbered ? lostBlock + (es.filter((e) => e.entry_no <= 13).length ? DIVIDER_P + chHead('rec').replace('dia-ch-head', 'dia-ch-head pub-ch') + es.filter((e) => e.entry_no <= 13).map(snip).join('') : '') + (es.filter((e) => e.entry_no > 13).length ? DIVIDER_P + chHead('fresh').replace('dia-ch-head', 'dia-ch-head pub-ch') + es.filter((e) => e.entry_no > 13).map(snip).join('') : '') : es.map(snip).join(''))) : (numbered && !oneId ? lostBlock : '') + '<p class="empty">' + (oneId ? 'That page is not here.' : 'No pages yet. Check back soon.') + '</p>'}${oneId ? '' : '</div>'}`,
       after() {
         const root = document.querySelector('.pub-full, .pub-list'); if (!root) return;
         root.addEventListener('click', async (ev) => {
@@ -2291,7 +2300,7 @@
     const ccount = (id) => comments.filter((c) => c.entry_id === id).length;
     // Story chapters: entries 001-005 were lost; the oldest entries here are 006 onwards
     const asc = es.slice().sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
-    const numMap = {}; asc.forEach((d, i) => { numMap[d.id] = i + 6; });
+    const numMap = {}; asc.forEach((d, i) => { numMap[d.id] = d.entry_no || (i + 6); });
     const num = (d) => numMap[d.id];
     const pad3 = (n) => String(n).padStart(3, '0');
     const numLabel = (d) => (num(d) <= 13 ? 'Recovered Entry — ' : 'Diary Entry — ') + pad3(num(d));
@@ -2337,7 +2346,7 @@
       <article class="book" id="diaryBook" style="--bg:${pastelOf(e.id)}">
         <button class="fs-close" data-action="diary-fs" aria-label="Close full screen">✕ Close</button>
         <div class="book-pages"><div class="book-text">
-          <header class="book-head"><p class="book-from">From the diary of ${esc(who)}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${diaryDate(e.created_at)}</p></header>
+          <header class="book-head"><p class="book-from">From the diary of ${esc(who)}${(e.entry_no || (i >= 0 ? all.length - i + 5 : 0)) ? ' · ' + esc(entryLabel(e.entry_no || (all.length - i + 5))) : ''}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${diaryDate(e.created_at)}</p></header>
           <div class="body">${md(e.body)}</div></div></div>
         ${pics ? '<div class="polaroids book-pics">' + pics + '</div>' : ''}
         <footer class="book-foot">

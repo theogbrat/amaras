@@ -1860,3 +1860,18 @@ body.cc .lesson-sheet .lesson-actions .btn.danger { background: rgba(255,255,255
 .dia-no { display: block; font-family: 'BJCree', Georgia, serif; font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: #f4bfd1; opacity: .9; }
 .dia-no.rec { color: #d9b79a; }
 .dia-recovered .dia-grid, .dia-new .dia-grid { margin-bottom: 0; }
+
+/* v18: chapters on the public cork board */
+.pub-list .pub-ch { grid-column: 1 / -1; }
+.pub-list .dia-ch-head { margin: 0.25rem auto 0; padding: 0.4rem 1rem 0.2rem; }
+.pub-list .dia-ch-head h2 { color: #123a29; font-size: 1.9rem; text-shadow: 0 1px 0 rgba(255, 255, 255, .25); }
+.pub-list .dia-ch-sub { color: #3d2412; font-size: 2.3rem; }
+.pub-list .dia-ch-note { color: #3d2412; font-weight: 500; }
+.pub-list .dia-ash { color: #5a3a20; }
+.pub-list .dia-ash span { text-decoration-color: rgba(60, 30, 10, .55); opacity: .9; }
+.pub-list .dia-divider { margin: 0.5rem auto; width: 100%; }
+.pub-list .dia-divider span { background: linear-gradient(90deg, transparent, rgba(60, 30, 10, .55), transparent); }
+.pub-list .dia-divider i { color: #fbf2de; text-shadow: 0 1px 2px rgba(60, 30, 10, .6); }
+.pub-no { color: #5b3a1e !important; opacity: 1; margin-bottom: 0.7rem; }
+.pub-no.rec { color: #7a4a22 !important; }
+.pub-full .book-from { text-transform: none; }
