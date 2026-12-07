@@ -1918,3 +1918,10 @@ body .pub-list .empty { background: none; border: 1px dashed #3d2735; }
 body .pub-list .pub-entry h2 { font-family: 'BJCree', Georgia, serif !important; font-size: 1.3rem !important; line-height: 1.25 !important; font-weight: 700 !important; }
 body .pub-list a.pub-snip.pub-entry { margin: 0 !important; top: auto !important; align-self: start; }
 body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { color: #f4bfd1 !important; } body .pub-list .snip-stats { color: #d3a9bd !important; }
+
+/* v21: Login pill, top right of the public page */
+.pub-login { position: fixed; top: .85rem; right: .95rem; z-index: 60; display: inline-block; padding: .38rem 1.05rem; border-radius: 999px; background: #1b1219; border: 1px solid #5a3a4b; color: #f4bfd1 !important; font-size: .9rem; font-weight: 600; letter-spacing: .03em; text-decoration: none !important; box-shadow: 0 2px 10px rgba(0, 0, 0, .45); transition: background .15s, border-color .15s, transform .15s; }
+.pub-login:hover, .pub-login:focus-visible { background: #2a1822; border-color: #f4bfd1; transform: translateY(-1px); }
+@media (max-width: 480px) { .pub-login { top: .6rem; right: .6rem; padding: .32rem .9rem; font-size: .85rem; } }
+.pub-login ~ .pub-hero { margin-top: 2.9rem; }
+@media (max-width: 480px) { .pub-login ~ .pub-hero { margin-top: 2.6rem; } }

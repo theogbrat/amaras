@@ -2295,7 +2295,7 @@
     let view;
     try { view = await viewPublicDiary(); } catch (e) { view = { html: '<div class="paper narrow"><h1>' + esc(DIARY_TITLE) + '</h1><p class="muted">The diary could not be opened right now. Please try again later.</p></div>' }; }
     if (tok !== routeTok || me) return;
-    $('#app').innerHTML = view.html + '<p class="pub-foot"><a href="#/login">✦ Owner login</a></p>';
+    $('#app').innerHTML = '<a class="pub-login" href="#/login">Login</a>' + view.html;
     if (view.after) view.after();
     window.scrollTo(0, 0);
   }
