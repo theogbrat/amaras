@@ -1409,9 +1409,8 @@
   }
 
   /* ---------- Bonds (relationship chart) ---------- */
-  const BOND_KINDS = { Family: '#d98a3d', Friend: '#3d9a6b', Partner: '#d9467d', Crush: '#f08cb8', Rival: '#e0a423', Enemy: '#7a1f2b', Mentor: '#5b6bd6', Other: '#8a7a96' };
+  const BOND_KINDS = { Parent: '#f6c6d6', Partner: '#f08cb8', Sibling: '#d98a3d', Family: '#e0a423', Friend: '#3d9a6b', Crush: '#ff9fc6', Rival: '#e8c04a', Enemy: '#c0455a', Mentor: '#6f7be0', Other: '#a695b5' };
   let bondFilter = '';
-  const BOND_PINK = ['#ff8fbf', '#ffb3d1', '#e879b0', '#f7a6c8', '#ff6fa8'];
   async function viewBonds() {
     let people = await q(sb.from('bond_people').select('*').eq('owner_id', me.id).order('created_at'));
     if (!people.some((p) => p.is_self)) {
@@ -1420,28 +1419,97 @@
     const allLinks = await q(sb.from('bond_links').select('*').eq('owner_id', me.id).order('created_at'));
     const byId = {}; people.forEach((c) => { byId[c.id] = c; });
     const list = allLinks.filter((b) => byId[b.a] && byId[b.b] && (!bondFilter || b.kind === bondFilter));
-    const nodes = people;
-    const W = 900, H = 560, pos = {};
-    nodes.forEach((n, i) => { const t = (i / Math.max(nodes.length, 1)) * Math.PI * 2; pos[n.id] = { x: W / 2 + Math.cos(t) * 220, y: H / 2 + Math.sin(t) * 190, vx: 0, vy: 0 }; });
-    for (let it = 0; it < 220; it++) {
-      nodes.forEach((a) => nodes.forEach((b) => { if (a.id >= b.id) return; const pa = pos[a.id], pb = pos[b.id]; let dx = pa.x - pb.x, dy = pa.y - pb.y, d2 = dx * dx + dy * dy || 1, f = 24000 / d2; const d = Math.sqrt(d2); dx /= d; dy /= d; pa.vx += dx * f; pa.vy += dy * f; pb.vx -= dx * f; pb.vy -= dy * f; }));
-      list.forEach((e) => { const pa = pos[e.a], pb = pos[e.b]; const dx = pb.x - pa.x, dy = pb.y - pa.y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 230) * 0.02; pa.vx += dx / d * f; pa.vy += dy / d * f; pb.vx -= dx / d * f; pb.vy -= dy / d * f; });
-      nodes.forEach((n) => { const p = pos[n.id]; p.vx += (W / 2 - p.x) * 0.004; p.vy += (H / 2 - p.y) * 0.004; p.x = Math.min(W - 50, Math.max(50, p.x + p.vx)); p.y = Math.min(H - 50, Math.max(50, p.y + p.vy)); p.vx *= 0.6; p.vy *= 0.6; });
+    /* ---- family-tree layout: generations in rows, partners side by side, children under their parents ---- */
+    const CW = 176, CH = 96, HG = 36, PG = 30, VG = 120, M = 36, TOP = 84;
+    const idx = {}; people.forEach((p, i) => { idx[p.id] = i; });
+    const struct = list.filter((b) => b.kind === 'Parent' || b.kind === 'Partner' || b.kind === 'Sibling');
+    const inTree = new Set(), gen = {}, parentsOf = {};
+    people.forEach((p) => { gen[p.id] = 0; parentsOf[p.id] = []; });
+    struct.forEach((b) => { inTree.add(b.a); inTree.add(b.b); if (b.kind === 'Parent') parentsOf[b.b].push(b.a); });
+    for (let it = 0; it < 80; it++) {
+      let ch = false;
+      struct.forEach((b) => {
+        if (b.kind === 'Parent') { if (gen[b.b] < gen[b.a] + 1 && gen[b.a] < people.length) { gen[b.b] = gen[b.a] + 1; ch = true; } }
+        else { const m = Math.max(gen[b.a], gen[b.b]); if (gen[b.a] !== m || gen[b.b] !== m) { gen[b.a] = gen[b.b] = m; ch = true; } }
+      });
+      if (!ch) break;
     }
-    const edges = list.map((e) => { const a = pos[e.a], b = pos[e.b], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      return '<g><line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + (BOND_KINDS[e.kind] || BOND_KINDS.Other) + '" stroke-width="4" stroke-linecap="round" opacity=".9"><title>' + esc(byId[e.a].name + ' · ' + e.kind + ' · ' + byId[e.b].name + (e.note ? ' · ' + e.note : '')) + '</title></line>' +
-        '<text x="' + mx.toFixed(1) + '" y="' + (my - 6).toFixed(1) + '" class="bond-label" text-anchor="middle">' + esc(e.kind) + '</text></g>'; }).join('');
-    const dots = nodes.map((n, i) => { const p = pos[n.id];
-      return '<g class="bond-node"><circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="26" fill="' + BOND_PINK[i % BOND_PINK.length] + '" stroke="' + (n.is_self ? '#fff' : '#2a1621') + '" stroke-width="' + (n.is_self ? 5 : 4) + '"/>' +
-        '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 7).toFixed(1) + '" text-anchor="middle" class="bond-init">' + esc((n.name || '?').charAt(0).toUpperCase()) + '</text>' +
-        '<text x="' + p.x.toFixed(1) + '" y="' + (p.y + 46).toFixed(1) + '" text-anchor="middle" class="bond-name">' + esc(n.name) + '</text></g>'; }).join('');
+    const maxGen = inTree.size ? Math.max.apply(null, Array.from(inTree).map((id) => gen[id])) : -1;
+    const rows = {}; people.forEach((p) => { const g = inTree.has(p.id) ? gen[p.id] : maxGen + 1; (rows[g] = rows[g] || []).push(p); });
+    const pos = {}; let canvasW = 0;
+    Object.keys(rows).map(Number).sort((a, b) => a - b).forEach((g) => {
+      const row = rows[g], uf = {}; row.forEach((p) => { uf[p.id] = p.id; });
+      const find = (x) => (uf[x] === x ? x : (uf[x] = find(uf[x])));
+      if (inTree.has(row[0].id)) struct.forEach((b) => { if (b.kind === 'Partner' && uf[b.a] !== undefined && uf[b.b] !== undefined) uf[find(b.a)] = find(b.b); });
+      const groups = {}; row.forEach((p) => { (groups[find(p.id)] = groups[find(p.id)] || []).push(p); });
+      const gl = Object.keys(groups).map((k) => {
+        const mem = groups[k].sort((a, b) => idx[a.id] - idx[b.id]);
+        const ps = []; mem.forEach((m) => parentsOf[m.id].forEach((pid) => { if (pos[pid]) ps.push(pos[pid].x + CW / 2); }));
+        return { mem, want: ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null, order: idx[mem[0].id] };
+      }).sort((a, b) => (a.want === null ? 1e9 + a.order : a.want) - (b.want === null ? 1e9 + b.order : b.want));
+      let cursor = M;
+      gl.forEach((grp) => {
+        const w = grp.mem.length * CW + (grp.mem.length - 1) * PG;
+        const left = grp.want !== null ? Math.max(cursor, grp.want - w / 2) : cursor;
+        grp.mem.forEach((m, k) => { pos[m.id] = { x: left + k * (CW + PG), y: TOP + g * (CH + VG) }; });
+        cursor = left + w + HG;
+      });
+      canvasW = Math.max(canvasW, cursor - HG + M);
+    });
+    const rowCount = Object.keys(rows).length ? Math.max.apply(null, Object.keys(rows).map(Number)) + 1 : 1;
+    const canvasH = TOP + rowCount * (CH + VG) - VG + M;
+    let under = '', over = '';
+    const col = (k) => BOND_KINDS[k] || BOND_KINDS.Other;
+    const pathLabel = (x, y, t, c) => '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" class="ft-lab" text-anchor="middle" fill="' + c + '">' + esc(t) + '</text>';
+    const adj = (a, b) => pos[a].y === pos[b].y && Math.abs(Math.abs(pos[a].x - pos[b].x) - (CW + PG)) < 1;
+    const coupleKey = {};
+    list.forEach((b) => {
+      if (b.kind === 'Parent') return;
+      const A = pos[b.a], B = pos[b.b]; if (!A || !B) return;
+      if (b.kind === 'Partner' && adj(b.a, b.b)) {
+        const L = A.x < B.x ? A : B, R = A.x < B.x ? B : A, y = L.y + CH / 2;
+        coupleKey[[b.a, b.b].sort().join('-')] = (L.x + CW + R.x) / 2;
+        under += '<line x1="' + (L.x + CW) + '" y1="' + y + '" x2="' + R.x + '" y2="' + y + '" stroke="' + col('Partner') + '" stroke-width="4" stroke-linecap="round"/>';
+        over += '<text x="' + ((L.x + CW + R.x) / 2) + '" y="' + (y + 6) + '" text-anchor="middle" class="ft-heart">♥</text>';
+        return;
+      }
+      const c = col(b.kind), ax = A.x + CW / 2, bx = B.x + CW / 2;
+      if (A.y === B.y) {
+        const dx = Math.abs(bx - ax), h = 34 + dx * 0.1, mx = (ax + bx) / 2, ty = A.y;
+        under += '<path d="M' + ax + ' ' + ty + ' Q' + mx + ' ' + (ty - h * 2 + 6) + ' ' + bx + ' ' + ty + '" fill="none" stroke="' + c + '" stroke-width="3" stroke-dasharray="' + (b.kind === 'Sibling' ? '' : '7 6') + '" stroke-linecap="round"><title>' + esc(byId[b.a].name + ' · ' + b.kind + ' · ' + byId[b.b].name + (b.note ? ' · ' + b.note : '')) + '</title></path>';
+        over += pathLabel(mx, ty - h - 2, b.kind, c);
+      } else {
+        const ay = A.y + CH / 2, by = B.y + CH / 2;
+        under += '<line x1="' + ax + '" y1="' + ay + '" x2="' + bx + '" y2="' + by + '" stroke="' + c + '" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"><title>' + esc(byId[b.a].name + ' · ' + b.kind + ' · ' + byId[b.b].name) + '</title></line>';
+        over += pathLabel((ax + bx) / 2, (ay + by) / 2 - 8, b.kind, c);
+      }
+    });
+    const fam = {};
+    list.filter((b) => b.kind === 'Parent').forEach((b) => { const k = parentsOf[b.b].slice().sort().join('-'); (fam[k] = fam[k] || { ps: parentsOf[b.b].slice(), kids: {} }).kids[b.b] = 1; });
+    const lc = col('Parent');
+    Object.keys(fam).forEach((k) => {
+      const f = fam[k], ps = f.ps.filter((id) => pos[id]), kids = Object.keys(f.kids).map(Number).filter((id) => pos[id]); if (!ps.length || !kids.length) return;
+      const busY = Math.min.apply(null, kids.map((id) => pos[id].y)) - VG / 2;
+      const stubs = []; const used = {};
+      if (ps.length === 2 && coupleKey[ps.slice().sort().join('-')] !== undefined) stubs.push([coupleKey[ps.slice().sort().join('-')], pos[ps[0]].y + CH / 2]);
+      else ps.forEach((id) => stubs.push([pos[id].x + CW / 2, pos[id].y + CH]));
+      const xs = stubs.map((s) => s[0]).concat(kids.map((id) => pos[id].x + CW / 2));
+      let d = 'M' + Math.min.apply(null, xs) + ' ' + busY + ' H' + Math.max.apply(null, xs);
+      stubs.forEach((s) => { d += ' M' + s[0] + ' ' + s[1] + ' V' + busY; });
+      kids.forEach((id) => { d += ' M' + (pos[id].x + CW / 2) + ' ' + busY + ' V' + pos[id].y; });
+      under += '<path d="' + d + '" fill="none" stroke="' + lc + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+    });
+    const cards = people.map((n) => { const p = pos[n.id];
+      return '<button type="button" class="ft-card bond-node' + (n.is_self ? ' me' : '') + '" data-action="edit-person" data-id="' + n.id + '" style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + CW + 'px;height:' + CH + 'px"><span class="ft-av">' + esc((n.name || '?').charAt(0).toUpperCase()) + '</span><b class="ft-name">' + esc(n.name) + '</b>' + (n.description ? '<small class="ft-desc">' + esc(n.description) + '</small>' : '') + '</button>'; }).join('');
+    const looseLabel = people.some((p) => !inTree.has(p.id)) && inTree.size ? '<text x="' + M + '" y="' + (TOP + (maxGen + 1) * (CH + VG) - 14) + '" class="ft-row-lab">Everyone else</text>' : '';
     return { html: `
-      <header class="page-head row"><div><h1>🕸️ Bonds</h1><p class="muted">Who is friend, family, rival or something more.</p></div>
+      <header class="page-head row"><div><h1>🕸️ Bonds</h1><p class="muted">A family tree and web of everyone in Amara’s life. Tap a person to edit them.</p></div>
         <span class="head-btns"><button class="btn ghost" data-action="add-person">＋ Add a person</button> <button class="btn" data-action="add-bond">＋ Add a bond</button></span></header>
-      <div class="filter-panel"><div class="chip-row"><button type="button" class="chip-f${bondFilter ? '' : ' on'}" data-action="bond-filter" data-kind="">All bonds</button>${Object.keys(BOND_KINDS).map((k) => '<button type="button" class="chip-f' + (bondFilter === k ? ' on' : '') + '" data-action="bond-filter" data-kind="' + k + '"><i class="kdot" style="--k:' + BOND_KINDS[k] + '"></i>' + k + '</button>').join('')}</div></div>
-      <div class="bond-wrap">${nodes.length > 1 ? '<svg viewBox="0 0 ' + W + ' ' + H + '" class="bond-svg" role="img" aria-label="Relationship chart">' + edges + dots + '</svg>' : '<p class="empty">Add a person, then a bond to start the web.</p>'}</div>
+      <div class="filter-panel"><div class="chip-row"><button type="button" class="chip-f${bondFilter ? '' : ' on'}" data-action="bond-filter" data-kind="">All bonds</button>${Object.keys(BOND_KINDS).map((k) => '<button type="button" class="chip-f' + (bondFilter === k ? ' on' : '') + '" data-action="bond-filter" data-kind="' + k + '"><i class="kdot" style="--k:' + BOND_KINDS[k] + '"></i>' + k + '</button>').join('')}</div>
+        <p class="muted small">Tip: use <b>Parent</b> (first person is the parent of the second) and <b>Partner</b> to build the tree. Other kinds are drawn as dashed lines.</p></div>
+      <div class="ft-wrap">${people.length > 1 ? '<div class="ft-canvas" style="width:' + Math.max(canvasW, 640) + 'px;height:' + canvasH + 'px"><svg class="ft-svg bond-svg" width="' + Math.max(canvasW, 640) + '" height="' + canvasH + '" role="img" aria-label="Family tree and relationship chart">' + looseLabel + under + over + '</svg>' + cards + '</div>' : '<p class="empty">Add a person, then a bond, to start the tree.</p>'}</div>
       <section class="cc-card"><h2>People</h2><ul class="bond-list people-list">${people.length ? people.map((p) => '<li><b>' + esc(p.name) + '</b>' + (p.is_self ? ' <span class="pill gold">you</span>' : '') + (p.description ? ' <span class="muted">· ' + esc(p.description) + '</span>' : '') + ' <button class="btn tiny ghost" data-action="edit-person" data-id="' + p.id + '">Edit</button>' + (p.is_self ? '' : ' <button class="btn tiny danger" data-action="del-person" data-id="' + p.id + '">Remove</button>') + '</li>').join('') : '<li class="muted">No one yet.</li>'}</ul></section>
-      <section class="cc-card"><h2>Bonds</h2><ul class="bond-list">${list.length ? list.map((e) => '<li><b>' + esc(byId[e.a].name) + '</b> <span class="kpill" style="--k:' + (BOND_KINDS[e.kind] || BOND_KINDS.Other) + '">' + esc(e.kind) + '</span> <b>' + esc(byId[e.b].name) + '</b>' + (e.note ? ' <span class="muted">· ' + esc(e.note) + '</span>' : '') + ' <button class="btn tiny danger" data-action="del-bond" data-id="' + e.id + '">Remove</button></li>').join('') : '<li class="muted">No bonds yet. Add one above.</li>'}</ul></section>`,
+      <section class="cc-card"><h2>Bonds</h2><ul class="bond-list">${list.length ? list.map((e) => '<li><b>' + esc(byId[e.a].name) + '</b> <span class="kpill" style="--k:' + col(e.kind) + '">' + esc(e.kind === 'Parent' ? 'parent of' : e.kind) + '</span> <b>' + esc(byId[e.b].name) + '</b>' + (e.note ? ' <span class="muted">· ' + esc(e.note) + '</span>' : '') + ' <button class="btn tiny danger" data-action="del-bond" data-id="' + e.id + '">Remove</button></li>').join('') : '<li class="muted">No bonds yet. Add one above.</li>'}</ul></section>`,
       ctx: { people, links: allLinks } };
   }
 
@@ -2090,6 +2158,8 @@
       <section class="hub hub-cc"><p class="eyebrow">✦ Section</p><h1>🎀 Hogwarts RP</h1><p class="hub-sub">Amara’s world, all of it private to you.</p></section>
       <div class="g-grid cc-grid">${RP_SECTIONS.map((x) => '<a class="gcard" href="#/' + x[0] + '"><span class="g-name">' + x[1] + ' ' + esc(x[2]) + '</span><span class="g-effect">' + esc(x[3]) + '</span></a>').join('')}</div>` };
   }
+  const PASTELS = ['#fff3c4', '#ffd9e6', '#d6efe0', '#d9e6ff', '#ead9ff', '#ffe2cc', '#d3f0f0', '#f1fbc9'];
+  const pastelOf = (id) => PASTELS[Number(id) % PASTELS.length];
   const visitorToken = () => {
     try {
       let t = localStorage.getItem('dtok');
@@ -2103,7 +2173,6 @@
   async function viewPublicDiary() {
     const om = location.hash.match(/^#\/(?:public|page)\/(\d+)/), oneId = om ? Number(om[1]) : 0;
     let es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date').eq('published', true).order('created_at', { ascending: false }).limit(100));
-    const PASTELS = ['#fff3c4', '#ffd9e6', '#d6efe0', '#d9e6ff', '#ead9ff', '#ffe2cc', '#d3f0f0', '#f1fbc9'];
     const sty = (e) => 'style="--tilt:' + ((((Number(e.id) * 7) % 5) - 2) * 0.7) + 'deg;--pin:' + ['#1a5c3f', '#d9467d', '#c9a24a'][Number(e.id) % 3] + ';--bg:' + PASTELS[Number(e.id) % PASTELS.length] + '"';
     if (oneId) es = es.filter((e) => e.id === oneId);
     const ids = es.map((e) => e.id);
@@ -2124,14 +2193,19 @@
           <span class="snip-more">Read the full page →</span><span class="snip-stats">♡ ${cnt(e.id)} · 💬 ${cof(e.id).length}</span></a>`;
     return { html: `
       <section class="pub-hero"><p class="eyebrow">✦ Hogwarts School of Witchcraft and Wizardry · 1890 ✦</p><h1>${esc(DIARY_TITLE)}</h1><p class="hub-sub pub-quote">“One ought to know where one comes from.”</p></section>
-      ${oneId ? '<p class="pub-back"><a href="#/public">← All pages</a></p>' : ''}
-      <div class="pub-list${oneId ? ' pub-single' : ''}">${es.length ? (oneId ? es.map((e) => `
-        <article class="paper pub-entry" id="e${e.id}" ${sty(e)}><span class="pin" aria-hidden="true"></span><header><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p></header><div class="body">${md(e.body)}</div>${pics(e)}
-          <footer class="pub-react">
-            <button type="button" class="pub-like${liked.has(e.id) ? ' on' : ''}" data-pl="${e.id}" aria-pressed="${liked.has(e.id)}" aria-label="Like this page"><span class="heart">${liked.has(e.id) ? '♥' : '♡'}</span> <b>${cnt(e.id)}</b></button>
-            <button type="button" class="pub-toggle" data-pt="${e.id}" aria-expanded="false">💬 <b>${cof(e.id).length}</b> comment${cof(e.id).length === 1 ? '' : 's'}</button>
-          </footer>
-          <div class="pub-comments" id="pc${e.id}" hidden>
+      ${oneId ? '' : '<div class="pub-list">'}${es.length ? (oneId ? es.map((e) => `
+        <div class="pub-full"><article class="book pub-book" id="e${e.id}" style="--bg:${pastelOf(e.id)}">
+          <div class="book-pages"><div class="book-text">
+            <header class="book-head"><p class="book-from">From the diary of Amara</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${esc(e.entry_date || diaryDate(e.created_at))}</p></header>
+            <div class="body">${md(e.body)}</div></div></div>
+          ${(e.images || []).length ? '<div class="polaroids book-pics">' + e.images.map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : ''}
+          <footer class="book-foot pub-react">
+            <a class="btn small ghost" href="#/public">← All pages</a>
+            <span class="pub-react-btns"><button type="button" class="pub-like${liked.has(e.id) ? ' on' : ''}" data-pl="${e.id}" aria-pressed="${liked.has(e.id)}" aria-label="Like this page"><span class="heart">${liked.has(e.id) ? '♥' : '♡'}</span> <b>${cnt(e.id)}</b></button>
+            <button type="button" class="pub-toggle" data-pt="${e.id}" aria-expanded="true">💬 <b>${cof(e.id).length}</b> comment${cof(e.id).length === 1 ? '' : 's'}</button></span>
+          </footer></article>
+          <section class="pub-comments pub-comments-open" id="pc${e.id}">
+            <h3>Comments</h3>
             <div class="pc-list">${cof(e.id).map(cmtHtml).join('') || '<p class="muted small pc-none">No comments yet. Be the first.</p>'}</div>
             ${paused ? '<p class="muted small">Comments are paused for now.</p>' : `<form class="pc-form" data-pf="${e.id}" autocomplete="off">
               <input name="name" maxlength="40" placeholder="Your name (optional)" aria-label="Your name">
@@ -2139,9 +2213,9 @@
               <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
               <p class="pc-msg form-msg" role="alert"></p>
               <button class="btn small" type="submit">Post comment</button></form>`}
-          </div></article>`).join('') : es.map(snip).join('')) : '<p class="empty">' + (oneId ? 'That page is not here.' : 'No pages yet. Check back soon.') + '</p>'}</div>`,
+          </section></div>`).join('') : es.map(snip).join('')) : '<p class="empty">' + (oneId ? 'That page is not here.' : 'No pages yet. Check back soon.') + '</p>'}${oneId ? '' : '</div>'}`,
       after() {
-        const root = document.querySelector('.pub-list'); if (!root) return;
+        const root = document.querySelector('.pub-full, .pub-list'); if (!root) return;
         root.addEventListener('click', async (ev) => {
           const lk = ev.target.closest('[data-pl]'), tg = ev.target.closest('[data-pt]');
           if (tg) { const box = $('#pc' + tg.getAttribute('data-pt')); box.hidden = !box.hidden; tg.setAttribute('aria-expanded', String(!box.hidden)); return; }
@@ -2230,7 +2304,7 @@
         ${hearts ? '<button class="btn small heart-btn' + (hearted ? ' on' : '') + '" data-action="heart-diary" data-id="' + e.id + '" title="' + esc(heartNames || 'Be the first to heart this') + '" aria-pressed="' + hearted + '"><span class="h-ico">' + (hearted ? '♥' : '♡') + '</span> <span class="h-n">' + hearts.length + '</span></button>' : ''}
         <button class="btn small ghost" data-action="diary-fs">⛶ Full screen</button>
       </div>
-      <article class="book" id="diaryBook">
+      <article class="book" id="diaryBook" style="--bg:${pastelOf(e.id)}">
         <button class="fs-close" data-action="diary-fs" aria-label="Close full screen">✕ Close</button>
         <div class="book-pages"><div class="book-text">
           <header class="book-head"><p class="book-from">From the diary of ${esc(who)}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${diaryDate(e.created_at)}</p></header>
@@ -2781,7 +2855,7 @@
           const label = (c) => c.name + ' #' + c.id, idOf = (t) => Number(String(t).split('#').pop());
           const self = ps.find((x) => x.is_self) || ps[0];
           openEditor({ title: 'Add a bond', fields: [
-              { k: 'a', l: 'First person', t: 'select', o: ps.map(label) }, { k: 'kind', l: 'Bond', t: 'select', o: Object.keys(BOND_KINDS) },
+              { k: 'a', l: 'First person', t: 'select', o: ps.map(label) }, { k: 'kind', l: 'Bond (for Parent the first person is the parent)', t: 'select', o: Object.keys(BOND_KINDS) },
               { k: 'b', l: 'Second person', t: 'select', o: ps.map(label) }, { k: 'note', l: 'A note (optional)', t: 'text' }],
             values: { kind: 'Friend', a: label(self) }, onSave: async (v) => {
               if (idOf(v.a) === idOf(v.b)) throw new Error('Choose two different people.');
