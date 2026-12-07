@@ -820,7 +820,7 @@
     const canDelete = l.author_id === me.id || me.is_owner;
     return { html: `
       <p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/lessons">Lessons</a> › ${esc(l.subject)}</p>
-      <article class="paper lesson-sheet">
+      <article class="paper lesson-sheet ${({ Potions: 'ls-potions', Astronomy: 'ls-astronomy', 'History of Magic': 'ls-history' })[l.subject] || ''}">
         <p class="kicker"><a href="#/lessons">${esc(l.subject)}</a>${l.status === 'draft' ? ' · <span class="pill draft">Draft: only you can see this</span>' : ''}</p>
         <h1>${esc(l.title)}</h1>
         <p class="byline big">${avatar(l.author, 'sm')} <span>${l.professor ? 'Professor ' + esc(l.professor) + ' · ' : ''}Written by ${esc(l.author ? l.author.display_name : 'someone')}, ${fmtDate(l.created_at)}

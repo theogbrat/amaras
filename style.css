@@ -1789,25 +1789,58 @@ body.cc .spine-badges:empty { display: none; }
 .hp-q summary b { flex: none; }
 .hp-q summary .pill { margin-left: auto; flex: none; }
 
-/* v16: lesson page as a parchment sheet (Herbology style) */
-body.cc .paper.lesson-sheet { background: linear-gradient(135deg, #fbf3e3, #f1e0bd) !important; color: #2b2118 !important; border: 1px solid #d9c18f !important; box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, .5) !important; max-width: 62rem; margin-left: auto; margin-right: auto; }
-body.cc .lesson-sheet h1, body.cc .lesson-sheet .kicker, body.cc .lesson-sheet .kicker a, body.cc .lesson-sheet .byline, body.cc .lesson-sheet .byline * { color: #3a2a1c !important; background: none !important; }
+/* v16: lesson page sheet, themed per subject */
+body.cc .paper.lesson-sheet {
+  --ink:#2b2118; --label:#6b5a3a; --head:#3a2a1c; --bg:linear-gradient(135deg,#fbf3e3,#f1e0bd); --edge:#d9c18f;
+  --b1:#d3dcbf; --b1e:#6d7f4b; --b2:#f0dfae; --b2e:#b08a2e; --pill:#fff3c4; --pillink:#7a5a10; --btn:rgba(255,255,255,.55); --btnink:#3a2a1c; --btnedge:#b9a06a; --mark:#8a6a24;
+  position: relative; overflow: hidden; background: var(--bg) !important; color: var(--ink) !important; border: 1px solid var(--edge) !important; box-shadow: 0 0.75rem 2rem rgba(0,0,0,.55) !important; max-width: 62rem; margin-left: auto; margin-right: auto;
+}
+body.cc .paper.lesson-sheet::after { content: ''; position: absolute; top: 0.6rem; right: 1.2rem; font-size: 4.5rem; opacity: .14; pointer-events: none; }
+body.cc .lesson-sheet > * { position: relative; z-index: 1; }
+body.cc .lesson-sheet h1, body.cc .lesson-sheet .kicker, body.cc .lesson-sheet .kicker a, body.cc .lesson-sheet .byline, body.cc .lesson-sheet .byline * { color: var(--head) !important; background: none !important; }
 body.cc .lesson-sheet h1 { background: none !important; }
-body.cc .lesson-sheet .les-sec { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0; margin: 1.5rem 0; color: #2b2118; }
-body.cc .lesson-sheet .les-sec > h2 { font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: #6b5a3a !important; margin: 0 0 0.6rem; }
-body.cc .lesson-sheet .les-sec .body, body.cc .lesson-sheet .les-sec .body p, body.cc .lesson-sheet .les-sec li { color: #2b2118 !important; font-size: 1.02rem; line-height: 1.75; }
-body.cc .lesson-sheet .body h3 { font-family: 'Poppins', system-ui, sans-serif; font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; color: #6b5a3a !important; margin: 1.6rem 0 0.4rem; font-weight: 600; }
-/* talking points: plain paragraphs, no bar, no box */
-body.cc .lesson-sheet blockquote.say { background: none !important; border: 0 !important; padding: 0; margin: 0 0 0.9rem; font-style: normal; color: #2b2118 !important; border-radius: 0; }
-/* objectives, discussion = green activity boxes; house points + homework = gold boxes */
-body.cc .lesson-sheet .les-obj, body.cc .lesson-sheet .les-disc { background: #d3dcbf !important; border-left: 0.3rem solid #6d7f4b !important; padding: 1rem 1.2rem; border-radius: 0.2rem; box-shadow: 0 1px 3px rgba(0,0,0,.18) !important; }
-body.cc .lesson-sheet .les-hw { background: #f0dfae !important; border-left: 0.3rem solid #b08a2e !important; padding: 1rem 1.2rem; border-radius: 0.2rem; box-shadow: 0 1px 3px rgba(0,0,0,.18) !important; }
-body.cc .lesson-sheet .hp-q { background: #f0dfae !important; border: 0 !important; border-left: 0.3rem solid #b08a2e !important; border-radius: 0.2rem; color: #2b2118; box-shadow: 0 1px 3px rgba(0,0,0,.18) !important; }
-body.cc .lesson-sheet .hp-q summary, body.cc .lesson-sheet .hp-q summary * { color: #2b2118; }
-body.cc .lesson-sheet .hp-q summary .pill { background: #fff3c4; color: #7a5a10; }
-body.cc .lesson-sheet .hp-q .body, body.cc .lesson-sheet .hp-q .body p { color: #2b2118 !important; }
-body.cc .lesson-sheet details summary::before { color: #8a6a24; }
-body.cc .lesson-sheet .lesson-actions .btn.ghost { background: rgba(255,255,255,.5); color: #3a2a1c; border-color: #b9a06a; }
-body.cc .lesson-sheet hr { border-top-color: #cdb98a; }
-body.cc .lesson-sheet .lesson-actions .btn.ghost { background: rgba(255,255,255,.55) !important; color: #3a2a1c !important; border-color: #b9a06a !important; }
+body.cc .lesson-sheet .les-sec { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0; margin: 1.5rem 0; color: var(--ink); }
+body.cc .lesson-sheet .les-sec > h2 { font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: var(--label) !important; margin: 0 0 0.6rem; }
+body.cc .lesson-sheet .les-sec .body, body.cc .lesson-sheet .les-sec .body p, body.cc .lesson-sheet .les-sec li, body.cc .lesson-sheet .les-sec li b { color: var(--ink) !important; font-size: 1.02rem; line-height: 1.75; }
+body.cc .lesson-sheet .body h3 { font-family: 'Poppins', system-ui, sans-serif; font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; color: var(--label) !important; margin: 1.6rem 0 0.4rem; font-weight: 600; }
+body.cc .lesson-sheet blockquote.say { background: none !important; border: 0 !important; padding: 0; margin: 0 0 0.9rem; font-style: normal; color: var(--ink) !important; border-radius: 0; }
+body.cc .lesson-sheet .les-obj, body.cc .lesson-sheet .les-disc { background: var(--b1) !important; border-left: 0.3rem solid var(--b1e) !important; padding: 1rem 1.2rem; border-radius: 0.2rem; box-shadow: 0 1px 3px rgba(0,0,0,.25) !important; }
+body.cc .lesson-sheet .les-hw, body.cc .lesson-sheet .hp-q { background: var(--b2) !important; border: 0 !important; border-left: 0.3rem solid var(--b2e) !important; border-radius: 0.2rem; box-shadow: 0 1px 3px rgba(0,0,0,.25) !important; }
+body.cc .lesson-sheet .les-hw { padding: 1rem 1.2rem; }
+body.cc .lesson-sheet .hp-q summary, body.cc .lesson-sheet .hp-q summary *, body.cc .lesson-sheet .hp-q .body, body.cc .lesson-sheet .hp-q .body p { color: var(--ink) !important; }
+body.cc .lesson-sheet .hp-q summary .pill { background: var(--pill); color: var(--pillink) !important; }
+body.cc .lesson-sheet details summary::before { color: var(--mark); }
+body.cc .lesson-sheet .lesson-actions { border-top-color: var(--edge); }
+body.cc .lesson-sheet .lesson-actions .btn.ghost { background: var(--btn) !important; color: var(--btnink) !important; border-color: var(--btnedge) !important; }
 body.cc .lesson-sheet .lesson-actions .btn.on { background: #f4bfd1 !important; color: #3a1a28 !important; }
+body.cc .lesson-sheet hr { border-top-color: var(--edge); }
+
+/* Potions: apothecary at night, bottle green, glowing lime */
+body.cc .lesson-sheet.ls-potions {
+  --ink:#e4f3e6; --label:#9fe0a8; --head:#d9ffd0; --edge:#2f6b52;
+  --bg:radial-gradient(circle at 12% 92%, rgba(120,255,160,.16) 0 .5rem, transparent .55rem), radial-gradient(circle at 20% 80%, rgba(120,255,160,.12) 0 .9rem, transparent .95rem), radial-gradient(circle at 88% 85%, rgba(190,140,255,.14) 0 .7rem, transparent .75rem), radial-gradient(circle at 80% 95%, rgba(190,140,255,.12) 0 .4rem, transparent .45rem), linear-gradient(160deg,#10261f 0%,#142a2a 55%,#1d1832 100%);
+  --b1:rgba(70,160,110,.22); --b1e:#5fe08f; --b2:rgba(150,110,220,.22); --b2e:#b48cff; --pill:#2b2147; --pillink:#e6d6ff; --btn:rgba(255,255,255,.08); --btnink:#d9ffd0; --btnedge:#3f8a69; --mark:#7fe8a0;
+}
+body.cc .lesson-sheet.ls-potions::after { content: '🧪'; }
+body.cc .lesson-sheet.ls-potions h1 { text-shadow: 0 0 1.2rem rgba(120,255,160,.35); }
+
+/* Astronomy: midnight sky with stars */
+body.cc .lesson-sheet.ls-astronomy {
+  --ink:#e9ecff; --label:#f2d98a; --head:#fff4cf; --edge:#3b4a8f;
+  --bg:radial-gradient(1.5px 1.5px at 8% 12%, #fff 98%, transparent), radial-gradient(1px 1px at 22% 30%, #fff 98%, transparent), radial-gradient(2px 2px at 37% 8%, #ffe9a8 98%, transparent), radial-gradient(1px 1px at 55% 22%, #fff 98%, transparent), radial-gradient(1.5px 1.5px at 71% 14%, #fff 98%, transparent), radial-gradient(1px 1px at 88% 34%, #cfd8ff 98%, transparent), radial-gradient(1.5px 1.5px at 15% 58%, #fff 98%, transparent), radial-gradient(1px 1px at 46% 66%, #fff 98%, transparent), radial-gradient(2px 2px at 79% 62%, #ffe9a8 98%, transparent), radial-gradient(1px 1px at 93% 84%, #fff 98%, transparent), radial-gradient(1px 1px at 30% 90%, #fff 98%, transparent), radial-gradient(1.5px 1.5px at 62% 92%, #cfd8ff 98%, transparent), linear-gradient(180deg,#0b1030 0%,#161a4a 55%,#251a52 100%);
+  --b1:rgba(120,140,255,.18); --b1e:#8da2ff; --b2:rgba(242,217,138,.14); --b2e:#f2d98a; --pill:#2a2a66; --pillink:#ffe9a8; --btn:rgba(255,255,255,.08); --btnink:#e9ecff; --btnedge:#4a5aa8; --mark:#f2d98a;
+}
+body.cc .lesson-sheet.ls-astronomy::after { content: '🌙'; opacity: .55; }
+body.cc .lesson-sheet.ls-astronomy h1 { text-shadow: 0 0 1.2rem rgba(242,217,138,.35); }
+
+/* History of Magic: aged manuscript, sepia, burgundy ink, double rule */
+body.cc .lesson-sheet.ls-history {
+  --ink:#2e1f14; --label:#7a2231; --head:#4a1420; --edge:#8a6a3a;
+  --bg:radial-gradient(ellipse at center, #ecd7a6 0%, #e0c48a 70%, #c8a468 100%);
+  --b1:rgba(122,34,49,.12); --b1e:#7a2231; --b2:rgba(120,84,30,.16); --b2e:#8a6a24; --pill:#f6e6b8; --pillink:#6b4a10; --btn:rgba(255,255,255,.4); --btnink:#4a1420; --btnedge:#8a6a3a; --mark:#7a2231;
+}
+body.cc .lesson-sheet.ls-history { box-shadow: inset 0 0 0 0.35rem #e0c48a, inset 0 0 0 0.45rem #8a6a3a, inset 0 0 4rem rgba(90,50,10,.35), 0 0.75rem 2rem rgba(0,0,0,.55) !important; padding-left: 2.4rem; padding-right: 2.4rem; }
+body.cc .lesson-sheet.ls-history::after { content: '📜'; }
+body.cc .lesson-sheet.ls-history .les-obj, body.cc .lesson-sheet.ls-history .les-disc { background: rgba(122,34,49,.1) !important; }
+body.cc .paper.lesson-sheet::after { display: block !important; }
+body.cc .lesson-sheet .lesson-actions .btn.danger { background: rgba(255,255,255,.85) !important; color: #9b1c3a !important; border-color: #c2185b !important; }
