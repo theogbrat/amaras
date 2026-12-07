@@ -1888,3 +1888,5 @@ body.pub .pub-foot a:hover { color: #fff !important; }
 body.pub .empty, body.cc.pubview .empty { color: #3d2412; }
 .dia-card .btn.danger { margin-left: auto; }
 body.pub .candles, body.cc.pubview .candles { display: none !important; }
+.dia-empty { text-align: center; color: #cfa9ba; font-style: italic; margin: 0.25rem 0 0.75rem; }
+.dia-add { text-align: center; margin: 1rem 0 0; }

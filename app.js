@@ -2198,6 +2198,7 @@
     try { es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date,entry_no').eq('published', true).order('created_at', { ascending: true }).limit(100)); }
     catch (e) { numbered = false; es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date').eq('published', true).order('created_at', { ascending: false }).limit(100)); }
     if (numbered && es.some((e) => !e.entry_no)) numbered = false;
+    if (numbered) es.sort((x, y) => x.entry_no - y.entry_no);
     const sty = (e) => 'style="--tilt:' + ((((Number(e.id) * 7) % 5) - 2) * 0.7) + 'deg;--pin:' + ['#1a5c3f', '#d9467d', '#c9a24a'][Number(e.id) % 3] + ';--bg:' + PASTELS[Number(e.id) % PASTELS.length] + '"';
     if (oneId) es = es.filter((e) => e.id === oneId);
     const ids = es.map((e) => e.id);
@@ -2310,12 +2311,14 @@
           <span class="g-effect">${esc((d.body || '').replace(/[*_#>`~]/g, '').replace(/\s+/g, ' ').slice(0, 170))}</span>
           <span class="g-tags"><span class="pill ${d.published ? 'mastery' : 'gold'}">${d.published ? '🌐 Published' : '✏️ Draft'}</span>${ccount(d.id) ? '<span class="pill">💬 ' + ccount(d.id) + '</span>' : ''}</span>
           <span class="dia-btns"><button class="btn tiny" data-action="diary-publish" data-id="${d.id}">${d.published ? 'Unpublish' : 'Publish'}</button> <button class="btn tiny ghost" data-action="edit-diary" data-id="${d.id}">Edit</button> <a class="btn tiny ghost" href="#/diary/${d.id}">Open</a> <button class="btn tiny danger" data-action="del-diary" data-id="${d.id}" data-owner="${d.owner_id}">Delete</button></span></div>`;
-    const chapter = (cls, title, sub, extra, list) => '<section class="dia-chapter ' + cls + '"><header class="dia-ch-head"><h2>' + title + '</h2><p class="dia-ch-sub">' + sub + '</p>' + extra + '</header>' + (list.length ? '<div class="g-grid dia-grid">' + list.map(card).join('') + '</div>' : '') + '</section>';
+    const chapter = (cls, title, sub, extra, list, addBtn) => '<section class="dia-chapter ' + cls + '"><header class="dia-ch-head"><h2>' + title + '</h2><p class="dia-ch-sub">' + sub + '</p>' + extra + '</header>' + (list.length ? '<div class="g-grid dia-grid">' + list.map(card).join('') + '</div>' : (addBtn ? '<p class="dia-empty">No pages in this section yet.</p>' : '')) + (addBtn || '') + '</section>';
     const divider = '<div class="dia-divider" aria-hidden="true"><span></span><i>✦</i><span></span></div>';
-    const recovered = asc.filter((d) => num(d) <= 13), fresh = asc.filter((d) => num(d) > 13);
+    const byNum = (x, y) => num(x) - num(y);
+    const recovered = asc.filter((d) => num(d) <= 13).sort(byNum), fresh = asc.filter((d) => num(d) > 13).sort(byNum);
+    const addBtn = (sec, label, note) => '<p class="dia-add"><button class="btn small" data-action="add-diary" data-section="' + sec + '">＋ ' + label + '</button>' + (note ? ' <small class="muted">' + note + '</small>' : '') + '</p>';
     const chapters = chapter('dia-lost', 'The Lost Pages', 'Some memories are lost to the ashes.', '<p class="dia-ash"><span>001</span><span>002</span><span>003</span><span>004</span><span>005</span></p><p class="dia-ch-note">Entries 001–005 were permanently destroyed when Amara’s original diary was burnt.</p>', [])
-      + (recovered.length ? divider + chapter('dia-recovered', 'The Recovered Pages', 'Some pages may have been reduced to ash, but the memories remain.', '', recovered) : '')
-      + (fresh.length ? divider + chapter('dia-new', 'A New Chapter', 'From the ashes, a legacy remains.', '', fresh) : '');
+      + divider + chapter('dia-recovered', 'The Recovered Pages', 'Some pages may have been reduced to ash, but the memories remain.', '', recovered, addBtn('rec', 'Add a recovered entry', recovered.length + ' of 8 pages recovered (006–013)'))
+      + divider + chapter('dia-new', 'A New Chapter', 'From the ashes, a legacy remains.', '', fresh, addBtn('new', 'Add a new entry', ''));
     return { html: `
       <header class="page-head"><h1>📔 Amara’s Diary</h1><p class="muted">Write entries here. Only the ones you publish appear on the public page.</p></header>
       <p><button class="btn" data-action="add-diary">＋ New diary entry</button> <a class="btn ghost" href="#/public">🌐 View public page</a></p>
@@ -2323,7 +2326,7 @@
       <section class="cc-card mod-box"><div class="mod-head"><h2>💬 Comments</h2><button class="btn small ${paused ? '' : 'ghost'}" data-action="comments-pause">${paused ? 'Resume comments' : 'Pause comments'}</button></div>
         ${paused ? '<p class="muted small">Comments are paused. Visitors can still read and like.</p>' : ''}
         ${comments.length ? '<ul class="mod-list">' + comments.map((c) => '<li class="' + (c.hidden ? 'is-hidden' : '') + '"><p><b>' + esc(c.name) + '</b> <small class="muted">on ' + esc(title(c.entry_id)) + ' · ' + esc(diaryDate(c.created_at)) + '</small>' + (c.hidden ? ' <span class="pill gold">hidden</span>' : '') + '</p><p>' + esc(c.body) + '</p><p><button class="btn tiny ghost" data-action="comment-hide" data-id="' + c.id + '">' + (c.hidden ? 'Show' : 'Hide') + '</button> <button class="btn tiny danger" data-action="comment-del" data-id="' + c.id + '">Delete</button></p></li>').join('') + '</ul>' : '<p class="muted">No comments yet.</p>'}</section>`,
-      ctx: { diary: es, comments, paused } };
+      ctx: { diary: es, comments, paused, nums: numMap } };
   }
   async function viewDiary(id) {
     const e = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,avatar_url,house)').eq('id', id).single());
@@ -3093,14 +3096,26 @@
         case 'add-diary': case 'edit-diary': {
           const editing = d.action === 'edit-diary';
           const e0 = editing ? serpCtx.diary.find((x) => String(x.id) === d.id) : { title: '', body: '', images: [] };
+          const nums = (serpCtx && serpCtx.nums) || {};
+          const curNo = editing ? (nums[e0.id] || e0.entry_no || 0) : 0;
+          const SEC_REC = 'The Recovered Pages (entries 006–013)', SEC_NEW = 'A New Chapter (entry 014 onwards)';
+          const secNow = editing ? (curNo && curNo <= 13 ? SEC_REC : SEC_NEW) : (d.section === 'rec' ? SEC_REC : SEC_NEW);
           openEditor({ title: editing ? 'Edit diary entry' : 'New diary entry',
-            fields: [{ k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'entry_date', l: 'Story date (optional, e.g. 14th September 1890)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }, { k: 'pubText', l: 'Visibility', t: 'select', o: ['Draft (private)', 'Published (shown on the public page)'] }],
-            values: Object.assign({}, e0, { pubText: e0.published ? 'Published (shown on the public page)' : 'Draft (private)' }), onSave: async (v) => {
+            fields: [{ k: 'section', l: 'Section', t: 'select', o: [SEC_REC, SEC_NEW] }, { k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'entry_date', l: 'Story date (optional, e.g. 14th September 1890)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }, { k: 'pubText', l: 'Visibility', t: 'select', o: ['Draft (private)', 'Published (shown on the public page)'] }],
+            values: Object.assign({}, e0, { section: secNow, pubText: e0.published ? 'Published (shown on the public page)' : 'Draft (private)' }), onSave: async (v) => {
               const pub = /^Published/.test(v.pubText);
               const row = { title: v.title || '', entry_date: v.entry_date || '', body: v.body, images: v.images, published: pub };
               if (pub && !(editing && e0.published)) row.published_at = new Date().toISOString(); else if (!pub) row.published_at = null;
               if (!editing && d.char) row.character_id = Number(d.char);
-              if (editing) await q(sb.from('diary_entries').update(row).eq('id', d.id)); else await q(sb.from('diary_entries').insert(row));
+              // choose the entry number from the section picked
+              const wantRec = v.section === SEC_REC, others = serpCtx.diary.filter((x) => !(editing && String(x.id) === d.id)).map((x) => nums[x.id] || x.entry_no || 0);
+              if (!editing || (wantRec !== (curNo > 0 && curNo <= 13))) {
+                if (wantRec) { let n = 6; while (n <= 13 && others.indexOf(n) >= 0) n++; if (n > 13) throw new Error('All eight recovered pages (006–013) are already used. Choose A New Chapter instead.'); row.entry_no = n; }
+                else row.entry_no = Math.max(13, ...others) + 1;
+              }
+              const save = (r) => (editing ? q(sb.from('diary_entries').update(r).eq('id', d.id)) : q(sb.from('diary_entries').insert(r)));
+              try { await save(row); }
+              catch (er) { if (/entry_no/.test(errMsg(er)) && 'entry_no' in row) { delete row.entry_no; await save(row); } else throw er; }
               toast('Saved ✓'); route();
             } });
           break;
