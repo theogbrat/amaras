@@ -2116,7 +2116,7 @@
     return { html: `
       <section class="pub-hero"><p class="eyebrow">✦ Hogwarts School of Witchcraft and Wizardry · 1890 ✦</p><h1>${esc(DIARY_TITLE)}</h1><p class="hub-sub">Pages from her diary, newest first.</p></section>
       <div class="pub-list">${es.length ? es.map((e) => `
-        <article class="paper pub-entry" id="e${e.id}"><header><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p></header><div class="body">${md(e.body)}</div>${pics(e)}
+        <article class="paper pub-entry" id="e${e.id}" style="--tilt:${(((Number(e.id) * 7) % 5) - 2) * 0.7}deg;--pin:${['#1a5c3f', '#d9467d', '#c9a24a'][Number(e.id) % 3]}"><span class="pin" aria-hidden="true"></span><header><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p></header><div class="body">${md(e.body)}</div>${pics(e)}
           <footer class="pub-react">
             <button type="button" class="pub-like${liked.has(e.id) ? ' on' : ''}" data-pl="${e.id}" aria-pressed="${liked.has(e.id)}" aria-label="Like this page"><span class="heart">${liked.has(e.id) ? '♥' : '♡'}</span> <b>${cnt(e.id)}</b></button>
             <button type="button" class="pub-toggle" data-pt="${e.id}" aria-expanded="false">💬 <b>${cof(e.id).length}</b> comment${cof(e.id).length === 1 ? '' : 's'}</button>
