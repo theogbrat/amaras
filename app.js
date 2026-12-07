@@ -2101,7 +2101,11 @@
   const saveLiked = (s) => { try { localStorage.setItem('dliked', JSON.stringify(Array.from(s))); } catch (e) { /* ignore */ } };
   const cmtHtml = (c) => '<div class="pub-comment"><p class="pc-head"><b>' + esc(c.name) + '</b> <small>' + esc(diaryDate(c.created_at)) + '</small></p><p>' + esc(c.body) + '</p></div>';
   async function viewPublicDiary() {
-    const es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date').eq('published', true).order('created_at', { ascending: false }).limit(100));
+    const om = location.hash.match(/^#\/(?:public|page)\/(\d+)/), oneId = om ? Number(om[1]) : 0;
+    let es = await q(sb.from('diary_entries').select('id,title,body,images,created_at,entry_date').eq('published', true).order('created_at', { ascending: false }).limit(100));
+    const PASTELS = ['#fff3c4', '#ffd9e6', '#d6efe0', '#d9e6ff', '#ead9ff', '#ffe2cc', '#d3f0f0', '#f1fbc9'];
+    const sty = (e) => 'style="--tilt:' + ((((Number(e.id) * 7) % 5) - 2) * 0.7) + 'deg;--pin:' + ['#1a5c3f', '#d9467d', '#c9a24a'][Number(e.id) % 3] + ';--bg:' + PASTELS[Number(e.id) % PASTELS.length] + '"';
+    if (oneId) es = es.filter((e) => e.id === oneId);
     const ids = es.map((e) => e.id);
     let comments = [], likes = [], paused = false;
     if (ids.length) {
@@ -2113,10 +2117,16 @@
     const cnt = (id) => { const r = (likes || []).find((x) => x.entry_id === id); return r ? Number(r.likes) : 0; };
     const cof = (id) => comments.filter((c) => c.entry_id === id);
     const pics = (e) => (e.images || []).length ? '<div class="polaroids">' + e.images.map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : '';
+    const snip = (e) => `
+        <a class="paper pub-entry pub-snip" href="#/public/${e.id}" ${sty(e)}><span class="pin" aria-hidden="true"></span><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p>
+          ${(e.images || []).length ? '<span class="snip-img"><img src="' + esc(e.images[0]) + '" alt="" loading="lazy">' + (e.images.length > 1 ? '<em>+' + (e.images.length - 1) + '</em>' : '') + '</span>' : ''}
+          <p class="snip-text">${esc(excerpt(e.body, 150))}</p>
+          <span class="snip-more">Read the full page →</span><span class="snip-stats">♡ ${cnt(e.id)} · 💬 ${cof(e.id).length}</span></a>`;
     return { html: `
-      <section class="pub-hero"><p class="eyebrow">✦ Hogwarts School of Witchcraft and Wizardry · 1890 ✦</p><h1>${esc(DIARY_TITLE)}</h1><p class="hub-sub">Pages from her diary, newest first.</p></section>
-      <div class="pub-list">${es.length ? es.map((e) => `
-        <article class="paper pub-entry" id="e${e.id}" style="--tilt:${(((Number(e.id) * 7) % 5) - 2) * 0.7}deg;--pin:${['#1a5c3f', '#d9467d', '#c9a24a'][Number(e.id) % 3]}"><span class="pin" aria-hidden="true"></span><header><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p></header><div class="body">${md(e.body)}</div>${pics(e)}
+      <section class="pub-hero"><p class="eyebrow">✦ Hogwarts School of Witchcraft and Wizardry · 1890 ✦</p><h1>${esc(DIARY_TITLE)}</h1><p class="hub-sub pub-quote">“One ought to know where one comes from.”</p></section>
+      ${oneId ? '<p class="pub-back"><a href="#/public">← All pages</a></p>' : ''}
+      <div class="pub-list${oneId ? ' pub-single' : ''}">${es.length ? (oneId ? es.map((e) => `
+        <article class="paper pub-entry" id="e${e.id}" ${sty(e)}><span class="pin" aria-hidden="true"></span><header><h2>${esc(e.title || 'Untitled page')}</h2><p class="muted">${esc(e.entry_date || diaryDate(e.created_at))}</p></header><div class="body">${md(e.body)}</div>${pics(e)}
           <footer class="pub-react">
             <button type="button" class="pub-like${liked.has(e.id) ? ' on' : ''}" data-pl="${e.id}" aria-pressed="${liked.has(e.id)}" aria-label="Like this page"><span class="heart">${liked.has(e.id) ? '♥' : '♡'}</span> <b>${cnt(e.id)}</b></button>
             <button type="button" class="pub-toggle" data-pt="${e.id}" aria-expanded="false">💬 <b>${cof(e.id).length}</b> comment${cof(e.id).length === 1 ? '' : 's'}</button>
@@ -2129,7 +2139,7 @@
               <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
               <p class="pc-msg form-msg" role="alert"></p>
               <button class="btn small" type="submit">Post comment</button></form>`}
-          </div></article>`).join('') : '<p class="empty">No pages yet. Check back soon.</p>'}</div>`,
+          </div></article>`).join('') : es.map(snip).join('')) : '<p class="empty">' + (oneId ? 'That page is not here.' : 'No pages yet. Check back soon.') + '</p>'}</div>`,
       after() {
         const root = document.querySelector('.pub-list'); if (!root) return;
         root.addEventListener('click', async (ev) => {
