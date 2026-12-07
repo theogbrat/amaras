@@ -820,14 +820,14 @@
     const canDelete = l.author_id === me.id || me.is_owner;
     return { html: `
       <p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/lessons">Lessons</a> › ${esc(l.subject)}</p>
-      <article class="paper">
+      <article class="paper lesson-sheet">
         <p class="kicker"><a href="#/lessons">${esc(l.subject)}</a>${l.status === 'draft' ? ' · <span class="pill draft">Draft: only you can see this</span>' : ''}</p>
         <h1>${esc(l.title)}</h1>
         <p class="byline big">${avatar(l.author, 'sm')} <span>${l.professor ? 'Professor ' + esc(l.professor) + ' · ' : ''}Written by ${esc(l.author ? l.author.display_name : 'someone')}, ${fmtDate(l.created_at)}
           ${l.shared ? ' · <span class="pill">Shared</span> <span class="muted small">Any member can edit it.</span>' : ''}</span></p>
         ${l.objectives ? '<section class="les-sec les-obj"><h2>🎯 Lesson objectives</h2><div class="body">' + md(l.objectives) + '</div></section>' : ''}
         <section class="les-sec"><h2>📜 The lesson</h2><div class="body">${md(l.body)}</div></section>
-        ${l.discussion ? '<section class="les-sec"><h2>💬 Discussion questions</h2><div class="body">' + md(l.discussion) + '</div></section>' : ''}
+        ${l.discussion ? '<section class="les-sec les-disc"><h2>💬 Discussion questions</h2><div class="body">' + md(l.discussion) + '</div></section>' : ''}
         ${(Array.isArray(l.house_points) && l.house_points.length) ? '<section class="les-sec"><h2>🏆 House-point questions</h2>' + l.house_points.map((h, n) => '<details class="hp-q"><summary><b>Q' + (n + 1) + '.</b> ' + esc(h.q) + ' <span class="pill gold">+' + esc(String(h.p || 0)) + ' points</span></summary><div class="body">' + md(h.a || '') + '</div></details>').join('') + '</section>' : ''}
         ${l.homework ? '<section class="les-sec les-hw"><h2>📚 Homework</h2><div class="body">' + md(l.homework) + '</div></section>' : ''}
         <div class="lesson-actions">
