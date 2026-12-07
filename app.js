@@ -1420,7 +1420,8 @@
     const byId = {}; people.forEach((c) => { byId[c.id] = c; });
     const list = allLinks.filter((b) => byId[b.a] && byId[b.b] && (!bondFilter || b.kind === bondFilter));
     /* ---- family-tree layout: generations in rows, partners side by side, children under their parents ---- */
-    const CW = 176, CH = 96, HG = 36, PG = 30, VG = 120, M = 36, TOP = 84;
+    const S = Math.max(1, (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16);
+    const CW = Math.round(176 * S), CH = Math.round(96 * S), HG = Math.round(36 * S), PG = Math.round(30 * S), VG = Math.round(120 * S), M = Math.round(36 * S), TOP = Math.round(84 * S);
     const idx = {}; people.forEach((p, i) => { idx[p.id] = i; });
     const struct = list.filter((b) => b.kind === 'Parent' || b.kind === 'Partner' || b.kind === 'Sibling');
     const inTree = new Set(), gen = {}, parentsOf = {};
