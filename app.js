@@ -129,7 +129,8 @@
       .replace(/\|\|(.+?)\|\|/g, '<span class="spoiler" tabindex="0" title="Click to reveal">$1</span>')
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   }
-  function md(text) {
+  const PIC_RE = /^\s*\[pic(?:ture)?\s*(\d+)(\s+wide)?(?:\s*[:|]\s*(.+?))?\s*\]\s*$/i;
+  function md(text, pics, used) {
     const lines = String(text || '').replace(/\r/g, '').split('\n');
     let html = '', list = '';
     const closeList = () => { if (list) { html += '</' + list + '>'; list = ''; } };
@@ -138,6 +139,11 @@
       const img = ln.trim().match(/^!\[(.*?)\]\((https:\/\/[^\s)]+)\)$/);
       if (img) { closeList(); html += '<figure><img src="' + esc(img[2]) + '" alt="' + esc(img[1]) + '" loading="lazy"></figure>'; return; }
       let m;
+      if (pics && (m = ln.match(PIC_RE))) {
+        const n = Number(m[1]), u = pics[n - 1];
+        if (u) { closeList(); if (used) used.add(n); html += '<figure class="pic-inline' + (m[2] ? ' wide' : '') + '"><a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="' + esc(m[3] || '') + '"></a>' + (m[3] ? '<figcaption>' + inline(m[3]) + '</figcaption>' : '') + '</figure>'; }
+        return;
+      }
       if ((m = ln.match(/^\s*[-*+]\s+(.*)$/)) && !/^\s*(\*\s*){3,}$/.test(ln) && !/^\s*(-\s*){3,}$/.test(ln)) { open('ul'); html += '<li>' + inline(m[1]) + '</li>'; return; }
       if ((m = ln.match(/^\s*\d+[.)]\s+(.*)$/))) { open('ol'); html += '<li>' + inline(m[1]) + '</li>'; return; }
       closeList();
@@ -192,7 +198,7 @@
   let editorCb = null;
   let edPics = {}, edFields = [];
   function drawEdThumbs(k) {
-    $('#thumbs_' + k).innerHTML = edPics[k].map((u, i) => '<div class="thumb"><img src="' + esc(u) + '" alt="" loading="lazy"><button type="button" class="btn tiny danger" data-edthumb="' + k + ':' + i + '" aria-label="Remove picture ' + (i + 1) + '">✕</button></div>').join('');
+    $('#thumbs_' + k).innerHTML = edPics[k].map((u, i) => '<div class="thumb"><img src="' + esc(u) + '" alt="" loading="lazy">' + ($('#f_body') && k === 'images' ? '<span class="thumb-no">Picture ' + (i + 1) + '</span><button type="button" class="btn tiny" data-edins="' + (i + 1) + '">＋ Put in text</button>' : '') + '<button type="button" class="btn tiny danger" data-edthumb="' + k + ':' + i + '" aria-label="Remove picture ' + (i + 1) + '">✕</button></div>').join('');
   }
   function openEditor(opts) {
     edPics = {}; edFields = opts.fields;
@@ -225,6 +231,13 @@
     } catch (err) { toast(errMsg(err)); }
   });
   $('#editorFields').addEventListener('click', (ev) => {
+    const ins = ev.target.closest('[data-edins]'), ta = $('#f_body');
+    if (ins && ta) {
+      const tag = '[pic ' + ins.getAttribute('data-edins') + ']', a = ta.selectionStart == null ? ta.value.length : ta.selectionStart, z = ta.selectionEnd == null ? a : ta.selectionEnd;
+      const pre = ta.value.slice(0, a), post = ta.value.slice(z), glue1 = pre && !/\n\n$/.test(pre) ? (/\n$/.test(pre) ? '\n' : '\n\n') : '', glue2 = post && !/^\n\n/.test(post) ? (/^\n/.test(post) ? '\n' : '\n\n') : '';
+      ta.value = pre + glue1 + tag + glue2 + post; const pos = (pre + glue1 + tag).length; ta.focus(); ta.setSelectionRange(pos, pos); toast(tag + ' placed in your text');
+      return;
+    }
     const b = ev.target.closest('[data-edthumb]');
     if (!b) return;
     const [k, i] = b.getAttribute('data-edthumb').split(':');
@@ -2055,7 +2068,7 @@
   }
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const diaryDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.getDate() + ' ' + MONTHS[d.getMonth()] + ' 1890'; };   // the story is set in 1890
-  const excerpt = (t, n) => { const x = String(t || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/~~|[#>*_`|]|\[|\]|---/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, '') + '…' : x; };
+  const excerpt = (t, n) => { const x = String(t || '').replace(/^\s*\[pic(?:ture)?\s*\d+[^\]]*\]\s*$/gim, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/~~|[#>*_`|]|\[|\]|---/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, '') + '…' : x; };
   function pinCard(d) {
     const tilt = (((Number(d.id) * 37) % 7) - 3) * 0.7;
     const pins = ['#d9467d', '#2f9e6b', '#e0a423', '#5b6bd6'][Number(d.id) % 4];
@@ -2304,6 +2317,12 @@
     const fromTxt = ((txt0.querySelector('.book-from') || {}).textContent || '').replace(/^From the diary of\s*/i, '');
     const nm = fromTxt.split('·')[0].trim(), label = (fromTxt.split('·')[1] || '').trim();
     const meta = { name: /^amara$/i.test(nm) ? 'Amara Bellamy' : nm, label, title: ((txt0.querySelector('.book-head h1') || {}).textContent || '').trim(), date: ((txt0.querySelector('.book-date') || {}).textContent || '').trim() };
+    const figs = Array.prototype.slice.call(src.querySelectorAll('.body figure img')), ratio = new Map();
+    const preload = () => Promise.all(figs.map((im) => new Promise((res) => { const t = new Image(); const ok = () => { ratio.set(im, (t.naturalWidth / t.naturalHeight) || 1.4); res(); }; t.onload = ok; t.onerror = ok; t.src = im.getAttribute('src'); setTimeout(ok, 6000); })));
+    const sizePics = (colW, maxH) => figs.forEach((im) => {
+      const r = ratio.get(im) || 1.4, wide = !!im.closest('figure.wide'), want = colW * (wide ? 1 : 0.78); let w = Math.min(want, maxH * r); const h = w / r;
+      im.style.width = Math.round(w) + 'px'; im.style.height = Math.round(h) + 'px'; im.removeAttribute('loading');
+    });
     const holder = document.createElement('div'); holder.className = 'sfb-holder';
     const nav = document.createElement('div'); nav.className = 'pg-nav sfb-nav';
     nav.innerHTML = '<button type="button" class="btn small ghost" data-pg="prev">← Turn back</button><span class="pg-count" aria-live="polite"></span><button type="button" class="btn small ghost" data-pg="next">Turn the page →</button>';
@@ -2338,6 +2357,7 @@
       holder.style.setProperty('--padIn', (padX + 10) + 'px'); holder.style.setProperty('--padOut', padX + 'px');
       holder.style.setProperty('--padT', padT + 'px'); holder.style.setProperty('--padB', padB + 'px');
       holder.style.width = (g.por ? Wp : Wp * 2) + 'px'; holder.style.maxWidth = '100%';
+      sizePics(textW, Math.round(Hp * 0.42));
       const probe = src.cloneNode(true); probe.classList.add('sfb-col'); probe.style.visibility = 'hidden';
       const lh0 = parseFloat(getComputedStyle(probe).lineHeight);
       holder.appendChild(probe);
@@ -2382,7 +2402,8 @@
     let ro = null;
     try {
       pagesEl.replaceWith(holder); holder.after(nav); book.classList.add('sfb');
-      build();
+      if (figs.length) { holder.style.minHeight = '20rem'; holder.style.width = '100%'; cnt.textContent = '📖 opening the book…'; preload().then(() => { if (document.body.contains(book)) { try { build(); } catch (e2) { if (window.console) console.error(e2); } } }); }
+      else build();
     } catch (e) {
       if (window.console) console.error('book fell back to the simple reader', e);
       book.classList.remove('sfb'); nav.remove(); if (pf) { try { pf.destroy(); } catch (er) { /* gone */ } } holder.replaceWith(pagesEl); return false;
@@ -2540,8 +2561,8 @@
         <div class="pub-full"><article class="book pub-book" id="e${e.id}" style="--bg:${pastelOf(e.id)}">
           <div class="book-pages"><div class="book-text">
             <header class="book-head"><p class="book-from">From the diary of Amara${e.entry_no ? ' · ' + esc(entryLabel(e.entry_no)) : ''}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${esc(e.entry_date || diaryDate(e.created_at))}</p></header>
-            <div class="body">${md(e.body)}</div><p class="book-sign">as always,<br>Amara Bellamy ♡</p></div></div>
-          ${(e.images || []).length ? '<div class="polaroids book-pics">' + e.images.map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : ''}
+            <div class="body">${md(e.body, e.images, (e._u = new Set()))}</div><p class="book-sign">as always,<br>Amara Bellamy ♡</p></div></div>
+          ${(e.images || []).filter((u, k) => !e._u.has(k + 1)).length ? '<div class="polaroids book-pics">' + e.images.filter((u, k) => !e._u.has(k + 1)).map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : ''}
           <footer class="book-foot pub-react">
             <a class="btn small ghost" href="#/public">← All pages</a>
             <span class="pub-react-btns"><button type="button" class="pub-like${liked.has(e.id) ? ' on' : ''}" data-pl="${e.id}" aria-pressed="${liked.has(e.id)}" aria-label="Like this page"><span class="heart">${liked.has(e.id) ? '♥' : '♡'}</span> <b>${cnt(e.id)}</b></button>
@@ -2657,7 +2678,8 @@
     try { hearts = await q(sb.from('diary_hearts').select('user_id,who:profiles!user_id(display_name)').eq('entry_id', e.id)); } catch (er) { hearts = null; }
     const hearted = !!(hearts && hearts.some((h) => h.user_id === me.id));
     const heartNames = hearts ? hearts.map((h) => (h.who && h.who.display_name) || 'Someone').join(', ') : '';
-    const pics = (e.images || []).map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
+    const usedPics = new Set(), bodyHtml = md(e.body, e.images, usedPics);
+    const pics = (e.images || []).filter((u, k) => !usedPics.has(k + 1)).map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
     const who = e.owner ? e.owner.display_name : 'someone';
     return { html: `
       <p class="crumbs">${can('diaries') ? '<a href="#/diaries">Diary</a> › ' : can('members') ? '<a href="#/members">Members</a> › ' : ''}${can('members') || e.owner_id === me.id ? '<a href="#/member/' + e.owner_id + '">' + esc(who) + '</a>' : esc(who)} › Diary</p>
@@ -2669,7 +2691,7 @@
         <button class="fs-close" data-action="diary-fs" aria-label="Close full screen">✕ Close</button>
         <div class="book-pages"><div class="book-text">
           <header class="book-head"><p class="book-from">From the diary of ${esc(who)}${(e.entry_no || (i >= 0 ? all.length - i + 5 : 0)) ? ' · ' + esc(entryLabel(e.entry_no || (all.length - i + 5))) : ''}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${diaryDate(e.created_at)}</p></header>
-          <div class="body">${md(e.body)}</div><p class="book-sign">as always,<br>Amara Bellamy ♡</p></div></div>
+          <div class="body">${bodyHtml}</div><p class="book-sign">as always,<br>Amara Bellamy ♡</p></div></div>
         ${pics ? '<div class="polaroids book-pics">' + pics + '</div>' : ''}
         <footer class="book-foot">
           ${older ? '<a class="btn small ghost" href="#/diary/' + older.id + '">← Earlier page</a>' : '<span></span>'}
@@ -3422,7 +3444,7 @@
           const SEC_REC = 'The Recovered Pages (entries 006–013)', SEC_NEW = 'A New Chapter (entry 014 onwards)';
           const secNow = editing ? (curNo && curNo <= 13 ? SEC_REC : SEC_NEW) : (d.section === 'rec' ? SEC_REC : SEC_NEW);
           openEditor({ title: editing ? 'Edit diary entry' : 'New diary entry',
-            fields: [{ k: 'section', l: 'Section', t: 'select', o: [SEC_REC, SEC_NEW] }, { k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'entry_date', l: 'Story date (optional, e.g. 14th September 1890)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true, help: '**bold** · *italic* · ~~crossed out~~ · ## heading · - bullets · 1. numbers · > quote · [link](https://…) · ||secret|| · --- line' }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }, { k: 'pubText', l: 'Visibility', t: 'select', o: ['Draft (private)', 'Published (shown on the public page)'] }],
+            fields: [{ k: 'section', l: 'Section', t: 'select', o: [SEC_REC, SEC_NEW] }, { k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'entry_date', l: 'Story date (optional, e.g. 14th September 1890)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true, help: '**bold** · *italic* · ~~crossed out~~ · ## heading · - bullets · 1. numbers · > quote · [link](https://…) · ||secret|| · --- line · pictures: upload below, then press “Put in text” on one (or type [pic 1] on its own line; [pic 1 wide]; [pic 1: caption])' }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }, { k: 'pubText', l: 'Visibility', t: 'select', o: ['Draft (private)', 'Published (shown on the public page)'] }],
             values: Object.assign({}, e0, { section: secNow, pubText: e0.published ? 'Published (shown on the public page)' : 'Draft (private)' }), onSave: async (v) => {
               const pub = /^Published/.test(v.pubText);
               const row = { title: v.title || '', entry_date: v.entry_date || '', body: v.body, images: v.images, published: pub };

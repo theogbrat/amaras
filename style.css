@@ -2030,3 +2030,12 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .sfe-orn .sfe-star { color: #b08a3a !important; }
 .sfp-no { font-family: 'BJCree', Georgia, serif !important; font-size: .85rem !important; letter-spacing: .12em; color: #8a6a5a !important; }
 .sfp-no:not(:empty)::before { content: '— '; } .sfp-no:not(:empty)::after { content: ' —'; }
+
+/* v26: pictures placed inside the diary text */
+.book .body figure.pic-inline { margin: 0 0 1.75rem; text-align: center; break-inside: avoid; }
+.book .body figure.pic-inline a { display: inline-block; background: #fff; padding: .45rem .45rem .45rem; box-shadow: 0 .2rem .7rem rgba(60,30,40,.32); transform: rotate(-.8deg); border: 0; }
+.book .body figure.pic-inline:nth-of-type(even) a { transform: rotate(.9deg); }
+.book .body figure.pic-inline img { display: block; border: 0 !important; border-radius: .15rem !important; max-width: 100%; height: auto; margin: 0; }
+.book .body figure.pic-inline figcaption { margin: .4rem 0 0; font-family: 'Monsieur La Doulaise', cursive; font-size: 1.5rem; line-height: 1.2; color: #7a5a6a !important; }
+.sfb-col figure.pic-inline img { max-width: none; }
+.thumb { position: relative; } .thumb-no { display: block; font-size: .75rem; margin-top: .2rem; opacity: .85; } .thumb [data-edins] { margin-top: .2rem; }
