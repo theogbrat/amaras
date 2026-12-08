@@ -2291,6 +2291,108 @@
   }
 
   // Turn an entry into a real book: two fixed-height pages side by side, and you turn the page instead of scrolling.
+  /* ---------- a real book: StPageFlip, soft paper leaves, hard covers ---------- */
+  function bookFlip(book) {
+    if (!(window.St && window.St.PageFlip) || !book) return false;
+    if (book.classList.contains('sfb')) return true;
+    const pagesEl = book.querySelector('.book-pages'), txt0 = pagesEl && pagesEl.querySelector('.book-text');
+    if (!txt0) return false;
+    const pics = book.querySelector(':scope > .book-pics'), sign0 = txt0.querySelector('.book-sign');
+    if (pics) { if (sign0) txt0.insertBefore(pics, sign0); else txt0.appendChild(pics); }
+    const src = txt0.cloneNode(true);
+    src.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id')); src.removeAttribute('id');
+    const fromTxt = ((txt0.querySelector('.book-from') || {}).textContent || '').replace(/^From the diary of\s*/i, '');
+    const nm = fromTxt.split('·')[0].trim(), label = (fromTxt.split('·')[1] || '').trim();
+    const meta = { name: /^amara$/i.test(nm) ? 'Amara Bellamy' : nm, label, title: ((txt0.querySelector('.book-head h1') || {}).textContent || '').trim(), date: ((txt0.querySelector('.book-date') || {}).textContent || '').trim() };
+    const holder = document.createElement('div'); holder.className = 'sfb-holder';
+    const nav = document.createElement('div'); nav.className = 'pg-nav sfb-nav';
+    nav.innerHTML = '<button type="button" class="btn small ghost" data-pg="prev">← Turn back</button><span class="pg-count" aria-live="polite"></span><button type="button" class="btn small ghost" data-pg="next">Turn the page →</button>';
+    const bPrev = nav.querySelector('[data-pg="prev"]'), bNext = nav.querySelector('[data-pg="next"]'), cnt = nav.querySelector('.pg-count');
+    let pf = null, key = '', cur = 0, total = 1, N = 0, state = 'read', portrait = false, timer = 0;
+    const reduce = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const geom = () => {
+      const cs = getComputedStyle(book), fs = book.classList.contains('fs');
+      const availW = Math.floor(book.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+      const por = availW < 760, maxH = fs ? window.innerHeight * 0.86 : Math.min(window.innerHeight * 0.84, 900);
+      let Wp = por ? availW : Math.floor(availW / 2), Hp = Wp / 0.72;
+      if (Hp > maxH) { Hp = maxH; Wp = Math.min(Wp, Hp * 0.72); }
+      if (Hp < 380) { Hp = 380; Wp = Math.min(Wp, Math.floor(Hp * 0.8)); }
+      return { availW, por, fs, Wp: Math.floor(Wp), Hp: Math.floor(Hp) };
+    };
+    const coverHtml = () => '<div class="sfc-frame"><p class="sfc-top">✦ Hogwarts · 1890 ✦</p><p class="sfc-of">The Diary of</p><h2 class="sfc-name">' + esc(meta.name) + '</h2><p class="sfc-orn">✦</p>' +
+      (meta.label ? '<p class="sfc-label">' + esc(meta.label) + '</p>' : '') + '<p class="sfc-title">' + esc(meta.title) + '</p>' + (meta.date ? '<p class="sfc-date">' + esc(meta.date) + '</p>' : '') + '<p class="sfc-hint">open the cover</p></div>';
+    const setNav = () => {
+      const last = total - 1;
+      cnt.textContent = cur <= 0 ? '📖 The cover' : cur >= last ? '📖 The end' : '📖 Page ' + Math.min(Math.max(cur - 1, 1), N) + ' of ' + N;
+      bPrev.disabled = cur <= 0; bNext.disabled = cur >= last;
+    };
+    const build = () => {
+      const g = geom(), k = [g.availW, g.Hp, g.fs].join('|');
+      if (pf && k === key) return; if (g.availW < 200) return; key = k;
+      const keep = pf ? pf.getCurrentPageIndex() : 0, frac = total > 1 ? keep / (total - 1) : 0;
+      if (pf) { try { pf.destroy(); } catch (e) { /* already gone */ } pf = null; }
+      holder.textContent = ''; portrait = g.por;
+      const Wp = g.Wp, Hp = g.Hp, padX = Math.max(22, Math.min(54, Math.round(Wp * 0.085))), padT = Math.round(Hp * 0.06), padB = Math.round(Hp * 0.085);
+      const textW = Wp - padX * 2 - 10, GAP = padX * 2;
+      holder.style.setProperty('--colw', textW + 'px'); holder.style.setProperty('--gap', GAP + 'px');
+      holder.style.setProperty('--padIn', (padX + 10) + 'px'); holder.style.setProperty('--padOut', padX + 'px');
+      holder.style.setProperty('--padT', padT + 'px'); holder.style.setProperty('--padB', padB + 'px');
+      holder.style.width = (g.por ? Wp : Wp * 2) + 'px'; holder.style.maxWidth = '100%';
+      const probe = src.cloneNode(true); probe.classList.add('sfb-col'); probe.style.visibility = 'hidden';
+      const lh0 = parseFloat(getComputedStyle(probe).lineHeight);
+      holder.appendChild(probe);
+      const lh = parseFloat(getComputedStyle(probe).lineHeight) || lh0 || 28;
+      const th = Math.max(lh * 6, Math.floor((Hp - padT - padB) / lh) * lh);
+      holder.style.setProperty('--th', th + 'px'); holder.style.setProperty('--lh', lh + 'px');
+      N = Math.max(1, Math.round((probe.scrollWidth + GAP) / (textW + GAP))); probe.remove();
+      const NN = N + (N % 2);     // leaves come in pairs, so the last one may be a blank
+      const mk = (cls, dens, html) => { const d = document.createElement('div'); d.className = 'sfp ' + cls; d.setAttribute('data-density', dens); d.innerHTML = html; return d; };
+      const side = (i) => (g.por || i % 2 === 0) ? 'sfp-r' : 'sfp-l';
+      const els = [mk('sfp-cover sfp-front', 'hard', coverHtml()),
+        mk('sfp-end ' + side(1), 'hard', '<div class="sfe-orn"><p>Ex Libris</p><h3>' + esc(meta.name) + '</h3><p class="sfe-star">✦</p><p class="sfe-sub">Hogwarts School of Witchcraft and Wizardry<br>MDCCCXC</p></div>')];
+      for (let i = 0; i < NN; i++) {
+        const d = mk('sfp-text ' + side(i + 2), 'soft', '<div class="sfp-in"><div class="sfp-clip"></div><span class="sfp-no">' + (i < N ? (i + 1) : '') + '</span></div>');
+        if (i < N) { const c = src.cloneNode(true); c.classList.add('sfb-col'); c.style.left = (-i * (textW + GAP)) + 'px'; d.querySelector('.sfp-clip').appendChild(c); }
+        els.push(d);
+      }
+      els.push(mk('sfp-end ' + side(NN + 2), 'hard', '<div class="sfe-orn"><p class="sfe-star">✦</p></div>'));
+      els.push(mk('sfp-cover sfp-back', 'hard', '<div class="sfc-frame"><p class="sfc-orn big">✦</p><p class="sfc-hint">as always, ♡</p></div>'));
+      total = els.length;
+      const el = document.createElement('div'); el.className = 'sfb-book'; holder.appendChild(el);
+      pf = new window.St.PageFlip(el, { width: Wp, height: Hp, size: 'fixed', showCover: true, usePortrait: true, drawShadow: true, maxShadowOpacity: 0.55,
+        flippingTime: reduce() ? 1 : 1050, showPageCorners: !reduce(), mobileScrollSupport: true, swipeDistance: 24, clickEventForward: true, useMouseEvents: true, autoSize: true, startZIndex: 3 });
+      pf.loadFromHTML(els);
+      const centre = () => { const edge = g.por ? 0 : (cur <= 0 ? -1 : cur >= total - 1 ? 1 : 0); holder.style.transform = edge ? 'translateX(' + (edge * Wp / 2) + 'px)' : ''; };
+      holder.style.transition = 'transform .7s cubic-bezier(.4,.1,.2,1)';
+      pf.on('flip', (e) => { cur = e.data; setNav(); centre(); });
+      pf.on('changeState', (e) => { if (e.data !== 'read' && state === 'read' && (cur <= 0 || cur >= total - 1) && !g.por) holder.style.transform = ''; state = e.data; if (e.data === 'flipping') { try { Sound.flip(); } catch (er) { /* no sound */ } } });
+      cur = 0;
+      if (keep > 0) { const idx = keep >= (total - 1) ? total - 1 : Math.max(1, Math.round(frac * (total - 1))); try { pf.turnToPage(idx); cur = idx; } catch (e) { /* stay on the cover */ } }
+      setNav(); holder.style.transition = 'none'; centre(); void holder.offsetWidth; holder.style.transition = 'transform .7s cubic-bezier(.4,.1,.2,1)';
+    };
+    const go = (d) => { if (!pf || !(state === 'read' || state === 'fold_corner')) return; if (d > 0) pf.flipNext('top'); else pf.flipPrev('top'); };
+    nav.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pg]'); if (b) go(b.getAttribute('data-pg') === 'next' ? 1 : -1); });
+    const stop = () => { clearTimeout(timer); document.removeEventListener('keydown', kd); window.removeEventListener('resize', onResize); if (ro) ro.disconnect(); if (pf) { try { pf.destroy(); } catch (e) { /* gone */ } pf = null; } };
+    function kd(ev) {
+      if (!document.body.contains(book)) { stop(); return; }
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target || {}).tagName || '') || (ev.target && ev.target.isContentEditable)) return;
+      if (ev.key === 'ArrowRight') { go(1); } else if (ev.key === 'ArrowLeft') { go(-1); }
+    }
+    function onResize() { clearTimeout(timer); timer = setTimeout(() => { if (!document.body.contains(book)) { stop(); return; } build(); }, 160); }
+    let ro = null;
+    try {
+      pagesEl.replaceWith(holder); holder.after(nav); book.classList.add('sfb');
+      build();
+    } catch (e) {
+      if (window.console) console.error('book fell back to the simple reader', e);
+      book.classList.remove('sfb'); nav.remove(); if (pf) { try { pf.destroy(); } catch (er) { /* gone */ } } holder.replaceWith(pagesEl); return false;
+    }
+    document.addEventListener('keydown', kd); window.addEventListener('resize', onResize);
+    if (window.ResizeObserver) { ro = new ResizeObserver(onResize); ro.observe(book); }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { key = ''; if (document.body.contains(book)) build(); });
+    return true;
+  }
+  const readBook = (b) => { let ok = false; try { ok = bookFlip(b); } catch (e) { ok = false; } if (!ok) pageBook(b); };
   function pageBook(book) {
     const box = book && book.querySelector('.book-pages'), txt = box && box.querySelector('.book-text');
     if (!box || !txt || book.classList.contains('pgd')) return;
@@ -2458,7 +2560,7 @@
       after() {
         const root = document.querySelector('.pub-full, .pub-list'); if (!root) return;
         if (root.classList.contains('pub-list')) bookify(root, 'pub');
-        else pageBook(root.querySelector('.book'));
+        else readBook(root.querySelector('.book'));
         root.addEventListener('click', async (ev) => {
           const lk = ev.target.closest('[data-pl]'), tg = ev.target.closest('[data-pt]');
           if (tg) { const box = $('#pc' + tg.getAttribute('data-pt')); box.hidden = !box.hidden; tg.setAttribute('aria-expanded', String(!box.hidden)); return; }
@@ -2577,7 +2679,7 @@
       </article>
       ${(mine || me.is_owner) ? '<p class="book-tools"><button class="btn small" data-action="diary-publish" data-id="' + e.id + '">' + (e.published ? '🌐 Published · Unpublish' : 'Publish to the public page') + '</button> ' + (mine ? '<button class="btn small" data-action="edit-diary" data-id="' + e.id + '">Edit this page</button> ' : '') + '<button class="btn small danger" data-action="del-diary" data-id="' + e.id + '" data-owner="' + e.owner_id + '">Delete</button></p>' : ''}`,
       ctx: { diary: [e] },
-      after() { Sound.flip(); pageBook($('#diaryBook')); } };
+      after() { Sound.flip(); readBook($('#diaryBook')); } };
   }
   async function viewMember(id) {
     const [p, chars, diary, badges] = await Promise.all([

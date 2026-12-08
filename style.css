@@ -1980,3 +1980,53 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .book .body s { opacity: .7; }
 .book .body figure { margin: 0 0 1.75rem; break-inside: avoid; } .book .body figure img { max-width: 100%; max-height: 18rem; border-radius: .5rem; display: block; }
 .book .body .spoiler { background: #3d2535; color: #3d2535 !important; border-radius: .25rem; padding: 0 .2em; cursor: pointer; } .book .body .spoiler.open { background: rgba(60,40,60,.1); color: #2b2430 !important; }
+
+/* v25: the enchanted book (StPageFlip): hard leather covers, soft paper leaves */
+.book.sfb { background: none !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; padding-top: .4rem !important; max-width: 82rem !important; overflow: visible; }
+.book.sfb::before { display: none !important; }
+.book.sfb.fs { background: radial-gradient(ellipse at 50% 40%, #2a1722, #0d070b 75%) !important; }
+.book.sfb .book-foot { margin-top: 2.2rem; }
+.sfb-holder { position: relative; margin: 0 auto; }
+.sfb-holder::after { content: ''; position: absolute; left: 4%; right: 4%; bottom: -1.1rem; height: 2rem; background: radial-gradient(ellipse at center, rgba(0,0,0,.6), transparent 70%); filter: blur(7px); z-index: -1; pointer-events: none; }
+.sfb-book { margin: 0 auto; touch-action: pan-y; }
+.sfb-nav { max-width: 36rem; margin: 1.3rem auto 0; }
+.sfb-nav .pg-count { color: #e9d4de; }
+.sfp { box-sizing: border-box; overflow: hidden; position: relative; }
+/* paper */
+.sfp-text, .sfp-end { background-color: #fbf3e2; background-image: radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.55), transparent 70%), linear-gradient(rgba(150,110,60,.05), rgba(150,110,60,.12)); }
+.sfp-text.sfp-l, .sfp-end.sfp-l { box-shadow: inset -2.2rem 0 2.2rem -1.4rem rgba(110,70,30,.38), inset 0 0 0 1px rgba(120,80,40,.15); }
+.sfp-text.sfp-r, .sfp-end.sfp-r { box-shadow: inset 2.2rem 0 2.2rem -1.4rem rgba(110,70,30,.38), inset 0 0 0 1px rgba(120,80,40,.15); }
+.sfp-text.sfp-l { --padL: var(--padOut); --padR: var(--padIn); } .sfp-text.sfp-r { --padL: var(--padIn); --padR: var(--padOut); }
+.sfp-in { position: absolute; inset: 0; padding: var(--padT) var(--padR) var(--padB) var(--padL); }
+.sfp-clip { position: relative; width: var(--colw); height: var(--th); overflow: hidden; background-image: repeating-linear-gradient(transparent 0 calc(var(--lh) - 1px), rgba(120,90,60,.16) calc(var(--lh) - 1px) var(--lh)); }
+.sfp-no { position: absolute; left: 0; right: 0; bottom: calc(var(--padB) * .32); text-align: center; font-family: 'Monsieur La Doulaise', cursive; font-size: 1.35rem; color: #8a6a5a; }
+.book.sfb .sfb-col { position: absolute; top: 0; margin: 0; padding: 0; width: var(--colw) !important; height: var(--th) !important; column-count: auto !important; column-width: var(--colw) !important; column-gap: var(--gap) !important; column-fill: auto !important; column-rule: 0 !important; transition: none !important; transform: none !important; background: none !important; border: 0 !important; }
+.book.sfb .sfp .book-head { margin-bottom: 0; }
+.book.sfb .sfp .book-sign { margin-top: 0; }
+/* endpapers */
+.sfp-end { display: flex; align-items: center; justify-content: center; text-align: center; color: #7a5a4a; background-image: repeating-linear-gradient(45deg, rgba(120,60,50,.05) 0 6px, transparent 6px 12px), repeating-linear-gradient(-45deg, rgba(120,60,50,.05) 0 6px, transparent 6px 12px), linear-gradient(#f3e6cc, #ead9b8); }
+.sfe-orn p { margin: 0; } .sfe-orn h3 { margin: .3rem 0; font-family: 'Monsieur La Doulaise', cursive; font-size: 3rem; font-weight: 400; color: #5a2a3a; }
+.sfe-orn p:first-child { font-family: 'BJCree', Georgia, serif; letter-spacing: .3em; text-transform: uppercase; font-size: .8rem; }
+.sfe-star { font-size: 1.6rem; color: #b08a3a; } .sfe-sub { font-family: 'BJCree', Georgia, serif; font-size: .8rem; letter-spacing: .16em; line-height: 1.8; margin-top: .8rem !important; }
+/* leather covers */
+.sfp-cover { color: #e8c977; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: .25rem .6rem .6rem .25rem;
+  background-color: #0f3a28; background-image: radial-gradient(ellipse at 30% 18%, rgba(255,255,255,.12), transparent 55%), repeating-linear-gradient(45deg, rgba(0,0,0,.07) 0 2px, transparent 2px 5px), repeating-linear-gradient(-45deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px), linear-gradient(135deg, #17533a, #0a2a1c 75%);
+  box-shadow: inset 0 0 0 .55rem rgba(0,0,0,.28), inset 0 0 3rem rgba(0,0,0,.55); }
+.sfp-back { border-radius: .6rem .25rem .25rem .6rem; }
+.sfc-frame { box-sizing: border-box; position: absolute; inset: 6%; border: 2px solid #c9a24a; outline: 1px solid rgba(201,162,74,.55); outline-offset: 5px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.2rem; text-shadow: 0 1px 0 rgba(0,0,0,.6), 0 0 .6rem rgba(232,201,119,.25); }
+.sfc-frame p, .sfc-frame h2 { margin: 0; color: #e8c977 !important; font-family: 'BJCree', Georgia, serif; }
+.sfc-top { font-size: .72rem; letter-spacing: .3em; text-transform: uppercase; }
+.sfc-of { margin-top: 1.6rem !important; font-size: .9rem; letter-spacing: .22em; text-transform: uppercase; }
+.sfc-name { font-family: 'Monsieur La Doulaise', cursive !important; font-weight: 400; font-size: clamp(2.4rem, 5.6vw, 4.2rem); line-height: 1.05; color: #f2d98c !important; margin: .2rem 0 !important; }
+.sfc-orn { font-size: 1.5rem; margin: .5rem 0 !important; } .sfc-orn.big { font-size: 3.2rem; }
+.sfc-label { font-size: .82rem; letter-spacing: .2em; text-transform: uppercase; opacity: .85; }
+.sfc-title { margin-top: .9rem !important; font-size: 1.15rem; line-height: 1.35; max-width: 90%; }
+.sfc-date { margin-top: .4rem !important; font-family: 'Monsieur La Doulaise', cursive !important; font-size: 1.4rem; opacity: .85; }
+.sfc-hint { position: absolute; bottom: 7%; font-size: .72rem !important; letter-spacing: .26em; text-transform: uppercase; opacity: .7; font-style: italic; }
+.sfp-back .sfc-hint { font-family: 'Monsieur La Doulaise', cursive !important; font-size: 1.8rem !important; letter-spacing: 0; text-transform: none; position: static; margin-top: .6rem !important; }
+@media (prefers-reduced-motion: reduce) { .sfb-book * { transition: none !important; } }
+.sfe-orn { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; }
+.sfe-orn h3 { color: #5a2a3a !important; } .sfe-orn p { color: #7a5a4a !important; }
+.sfe-orn .sfe-star { color: #b08a3a !important; }
+.sfp-no { font-family: 'BJCree', Georgia, serif !important; font-size: .85rem !important; letter-spacing: .12em; color: #8a6a5a !important; }
+.sfp-no:not(:empty)::before { content: '— '; } .sfp-no:not(:empty)::after { content: ' —'; }
