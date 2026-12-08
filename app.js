@@ -120,25 +120,29 @@
   /* ---------- tiny markdown (lesson text) ---------- */
   function inline(s) {
     return esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^\w])__(.+?)__(?=[^\w]|$)/g, '$1<strong>$2</strong>')
+      .replace(/~~(.+?)~~/g, '<s>$1</s>')
       .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/(^|[^\w])_(.+?)_(?=[^\w]|$)/g, '$1<em>$2</em>')
       .replace(/\|\|(.+?)\|\|/g, '<span class="spoiler" tabindex="0" title="Click to reveal">$1</span>')
-      .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   }
   function md(text) {
-    const lines = String(text || '').split('\n');
-    let html = '', list = false;
-    const closeList = () => { if (list) { html += '</ul>'; list = false; } };
+    const lines = String(text || '').replace(/\r/g, '').split('\n');
+    let html = '', list = '';
+    const closeList = () => { if (list) { html += '</' + list + '>'; list = ''; } };
+    const open = (t) => { if (list !== t) { closeList(); html += '<' + t + '>'; list = t; } };
     lines.forEach((ln) => {
       const img = ln.trim().match(/^!\[(.*?)\]\((https:\/\/[^\s)]+)\)$/);
       if (img) { closeList(); html += '<figure><img src="' + esc(img[2]) + '" alt="' + esc(img[1]) + '" loading="lazy"></figure>'; return; }
-      if (/^\s*-\s+/.test(ln)) {
-        if (!list) { html += '<ul>'; list = true; }
-        html += '<li>' + inline(ln.replace(/^\s*-\s+/, '')) + '</li>'; return;
-      }
+      let m;
+      if ((m = ln.match(/^\s*[-*+]\s+(.*)$/)) && !/^\s*(\*\s*){3,}$/.test(ln) && !/^\s*(-\s*){3,}$/.test(ln)) { open('ul'); html += '<li>' + inline(m[1]) + '</li>'; return; }
+      if ((m = ln.match(/^\s*\d+[.)]\s+(.*)$/))) { open('ol'); html += '<li>' + inline(m[1]) + '</li>'; return; }
       closeList();
-      if (/^---+\s*$/.test(ln)) html += '<hr>';
-      else if (/^##\s+/.test(ln)) html += '<h3>' + inline(ln.replace(/^##\s+/, '')) + '</h3>';
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(ln)) html += '<hr>';
+      else if ((m = ln.match(/^(#{1,4})\s+(.*)$/))) { const lv = Math.min(4, Math.max(2, m[1].length + 1)); html += '<h' + lv + '>' + inline(m[2]) + '</h' + lv + '>'; }
       else if (/^>\s?/.test(ln)) html += '<blockquote class="say">' + inline(ln.replace(/^>\s?/, '')) + '</blockquote>';
       else if (ln.trim() !== '') html += '<p>' + inline(ln) + '</p>';
     });
@@ -2051,7 +2055,7 @@
   }
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const diaryDate = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.getDate() + ' ' + MONTHS[d.getMonth()] + ' 1890'; };   // the story is set in 1890
-  const excerpt = (t, n) => { const x = String(t || '').replace(/[#>*_`|]|\[|\]|---/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, '') + '…' : x; };
+  const excerpt = (t, n) => { const x = String(t || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/~~|[#>*_`|]|\[|\]|---/g, ' ').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n).replace(/\s+\S*$/, '') + '…' : x; };
   function pinCard(d) {
     const tilt = (((Number(d.id) * 37) % 7) - 3) * 0.7;
     const pins = ['#d9467d', '#2f9e6b', '#e0a423', '#5b6bd6'][Number(d.id) % 4];
@@ -3266,7 +3270,7 @@
           const SEC_REC = 'The Recovered Pages (entries 006–013)', SEC_NEW = 'A New Chapter (entry 014 onwards)';
           const secNow = editing ? (curNo && curNo <= 13 ? SEC_REC : SEC_NEW) : (d.section === 'rec' ? SEC_REC : SEC_NEW);
           openEditor({ title: editing ? 'Edit diary entry' : 'New diary entry',
-            fields: [{ k: 'section', l: 'Section', t: 'select', o: [SEC_REC, SEC_NEW] }, { k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'entry_date', l: 'Story date (optional, e.g. 14th September 1890)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }, { k: 'pubText', l: 'Visibility', t: 'select', o: ['Draft (private)', 'Published (shown on the public page)'] }],
+            fields: [{ k: 'section', l: 'Section', t: 'select', o: [SEC_REC, SEC_NEW] }, { k: 'title', l: 'Title (optional)', t: 'text' }, { k: 'entry_date', l: 'Story date (optional, e.g. 14th September 1890)', t: 'text' }, { k: 'body', l: 'Dear diary…', t: 'textarea', rows: 8, req: true, help: '**bold** · *italic* · ~~crossed out~~ · ## heading · - bullets · 1. numbers · > quote · [link](https://…) · ||secret|| · --- line' }, { k: 'images', l: 'Pictures (up to 12)', t: 'images', bucket: 'profile-images' }, { k: 'pubText', l: 'Visibility', t: 'select', o: ['Draft (private)', 'Published (shown on the public page)'] }],
             values: Object.assign({}, e0, { section: secNow, pubText: e0.published ? 'Published (shown on the public page)' : 'Draft (private)' }), onSave: async (v) => {
               const pub = /^Published/.test(v.pubText);
               const row = { title: v.title || '', entry_date: v.entry_date || '', body: v.body, images: v.images, published: pub };
