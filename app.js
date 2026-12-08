@@ -2327,6 +2327,7 @@
     const nav = document.createElement('div'); nav.className = 'pg-nav sfb-nav';
     nav.innerHTML = '<button type="button" class="btn small ghost" data-pg="prev">← Turn back</button><span class="pg-count" aria-live="polite"></span><button type="button" class="btn small ghost" data-pg="next">Turn the page →</button>';
     const bPrev = nav.querySelector('[data-pg="prev"]'), bNext = nav.querySelector('[data-pg="next"]'), cnt = nav.querySelector('.pg-count');
+    const FT = 1100;
     let pf = null, key = '', cur = 0, total = 1, N = 0, state = 'read', portrait = false, timer = 0;
     const reduce = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const geom = () => {
@@ -2356,7 +2357,8 @@
       holder.style.setProperty('--colw', textW + 'px'); holder.style.setProperty('--gap', GAP + 'px');
       holder.style.setProperty('--padIn', (padX + 10) + 'px'); holder.style.setProperty('--padOut', padX + 'px');
       holder.style.setProperty('--padT', padT + 'px'); holder.style.setProperty('--padB', padB + 'px');
-      holder.style.width = (g.por ? Wp : Wp * 2) + 'px'; holder.style.maxWidth = '100%';
+      holder.style.width = (g.por ? Wp : Wp * 2) + 'px'; holder.style.maxWidth = '100%'; holder.style.height = Hp + 'px';
+      const edgeL = document.createElement('div'), edgeR = document.createElement('div'); edgeL.className = 'sfb-edge l'; edgeR.className = 'sfb-edge r'; holder.append(edgeL, edgeR);
       sizePics(textW, Math.round(Hp * 0.42));
       const probe = src.cloneNode(true); probe.classList.add('sfb-col'); probe.style.visibility = 'hidden';
       const lh0 = parseFloat(getComputedStyle(probe).lineHeight);
@@ -2379,16 +2381,31 @@
       els.push(mk('sfp-cover sfp-back', 'hard', '<div class="sfc-frame"><p class="sfc-orn big">✦</p><p class="sfc-hint">as always, ♡</p></div>'));
       total = els.length;
       const el = document.createElement('div'); el.className = 'sfb-book'; holder.appendChild(el);
-      pf = new window.St.PageFlip(el, { width: Wp, height: Hp, size: 'fixed', showCover: true, usePortrait: true, drawShadow: true, maxShadowOpacity: 0.55,
-        flippingTime: reduce() ? 1 : 1050, showPageCorners: !reduce(), mobileScrollSupport: true, swipeDistance: 24, clickEventForward: true, useMouseEvents: true, autoSize: true, startZIndex: 3 });
+      pf = new window.St.PageFlip(el, { width: Wp, height: Hp, size: 'fixed', showCover: true, usePortrait: true, drawShadow: true, maxShadowOpacity: 0.42,
+        flippingTime: reduce() ? 1 : FT, showPageCorners: !reduce(), mobileScrollSupport: true, swipeDistance: 24, clickEventForward: true, useMouseEvents: true, autoSize: true, startZIndex: 3 });
       pf.loadFromHTML(els);
-      const centre = () => { const edge = g.por ? 0 : (cur <= 0 ? -1 : cur >= total - 1 ? 1 : 0); holder.style.transform = edge ? 'translateX(' + (edge * Wp / 2) + 'px)' : ''; };
-      holder.style.transition = 'transform .7s cubic-bezier(.4,.1,.2,1)';
-      pf.on('flip', (e) => { cur = e.data; setNav(); centre(); });
-      pf.on('changeState', (e) => { if (e.data !== 'read' && state === 'read' && (cur <= 0 || cur >= total - 1) && !g.por) holder.style.transform = ''; state = e.data; if (e.data === 'flipping') { try { Sound.flip(); } catch (er) { /* no sound */ } } });
+      const edgeFor = (i) => (g.por ? 0 : i <= 0 ? -1 : i >= total - 1 ? 1 : 0);
+      const layers = (n, dir) => { const o = []; for (let i = 1; i <= n; i++) o.push((dir * i) + 'px ' + i + 'px 0 ' + (i % 2 ? '#e9dab8' : '#cdb78a')); return o.join(','); };
+      const setSpot = (i, early) => {
+        const e = edgeFor(i), f = total > 1 ? Math.min(1, Math.max(0, i / (total - 1))) : 0;
+        holder.style.transform = 'translate3d(' + (e * Wp / 2) + 'px,0,0)'; if (!early || e !== 0) holder.classList.toggle('closed', e !== 0);
+        edgeL.style.boxShadow = layers(2 + Math.round(7 * f), -1); edgeR.style.boxShadow = layers(2 + Math.round(7 * (1 - f)), 1);
+      };
+      holder.style.transition = reduce() ? 'none' : 'transform ' + FT + 'ms cubic-bezier(.65,0,.35,1)';
+      pf.on('flip', (e) => { cur = e.data; setNav(); setSpot(cur); });
+      pf.on('changeState', (e) => {
+        const st = e.data;
+        if (st === 'flipping') {
+          holder.classList.add('flipping');
+          let dir = 0; try { const c = pf.getFlipController().getCalculation(); dir = c ? c.getDirection() : 0; } catch (er) { dir = 0; }
+          const nxt = dir === 0 ? Math.min(total - 1, cur <= 0 ? 1 : cur + 2) : (cur >= total - 1 ? total - 3 : cur <= 1 ? 0 : cur - 2);
+          setSpot(nxt, true); try { Sound.flip(); } catch (er) { /* no sound */ }
+        } else if (st === 'read') { holder.classList.remove('flipping'); setSpot(cur); }
+        state = st;
+      });
       cur = 0;
       if (keep > 0) { const idx = keep >= (total - 1) ? total - 1 : Math.max(1, Math.round(frac * (total - 1))); try { pf.turnToPage(idx); cur = idx; } catch (e) { /* stay on the cover */ } }
-      setNav(); holder.style.transition = 'none'; centre(); void holder.offsetWidth; holder.style.transition = 'transform .7s cubic-bezier(.4,.1,.2,1)';
+      setNav(); const tr = holder.style.transition; holder.style.transition = 'none'; setSpot(cur); void holder.offsetWidth; holder.style.transition = tr;
     };
     const go = (d) => { if (!pf || !(state === 'read' || state === 'fold_corner')) return; if (d > 0) pf.flipNext('top'); else pf.flipPrev('top'); };
     nav.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pg]'); if (b) go(b.getAttribute('data-pg') === 'next' ? 1 : -1); });
