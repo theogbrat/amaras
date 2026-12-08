@@ -2345,7 +2345,7 @@
         c.appendChild(t); return c;
       };
       const stage = document.createElement('div'); stage.className = 'pg-stage'; stage.setAttribute('aria-hidden', 'true');
-      stage.style.cssText = 'position:absolute;inset:0;perspective:2200px;pointer-events:none;z-index:5;';
+      stage.style.cssText = 'position:absolute;inset:0;perspective:5200px;pointer-events:none;z-index:5;';
       // what stays put while the leaf is in the air: the half of the old spread the leaf has not uncovered
       let stay = null;
       if (two) stay = fwd ? clip(from, 0, half, 0, paper) : clip(from, half, half, half, paper);
@@ -2354,9 +2354,9 @@
         (fwd ? 'left:' + (W - half) + 'px;transform-origin:left center;' : 'left:0;transform-origin:right center;');
       const face = (inner, back) => {
         const f = document.createElement('div');
-        f.style.cssText = 'position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;' + (back ? 'transform:rotateY(180deg);' : '');
+        f.style.cssText = 'position:absolute;inset:0;overflow:hidden;box-shadow:0 0 1.1rem rgba(40,20,40,.3);backface-visibility:hidden;-webkit-backface-visibility:hidden;' + (back ? 'transform:rotateY(180deg);' : '');
         f.appendChild(inner); const sh = document.createElement('div');
-        sh.style.cssText = 'position:absolute;inset:0;opacity:0;background:linear-gradient(' + ((fwd !== !!back) ? '90deg' : '270deg') + ',rgba(60,30,50,.0),rgba(60,30,50,.38));';
+        sh.style.cssText = 'position:absolute;inset:0;opacity:0;background:linear-gradient(' + ((fwd !== !!back) ? '90deg' : '270deg') + ',rgba(60,30,50,0),rgba(60,30,50,.16));';
         f.appendChild(sh); return [f, sh];
       };
       const frontClip = two ? (fwd ? clip(from, half, half, 0, paper) : clip(from, 0, half, 0, paper)) : clip(from, 0, W, 0, paper);
@@ -2366,7 +2366,7 @@
       if (!two) bf.style.background = '#f4ecdd';
       lf.appendChild(ff); lf.appendChild(bf);
       if (stay) stage.appendChild(stay); stage.appendChild(lf); box.appendChild(stage);
-      const end = fwd ? -180 : 180, ms = 780;
+      const end = fwd ? -180 : 180, ms = 640;
       const anim = lf.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(' + end + 'deg)' }], { duration: ms, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' });
       fs.animate([{ opacity: 0 }, { opacity: 1, offset: .5 }, { opacity: 1 }], { duration: ms, fill: 'forwards' });
       bs.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
