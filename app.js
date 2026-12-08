@@ -2199,6 +2199,158 @@
   const chHead = (k) => '<header class="dia-ch-head"><h2>' + CHAPTERS[k][0] + '</h2><p class="dia-ch-sub">' + CHAPTERS[k][1] + '</p></header>';
   const entryLabel = (n) => n ? (n <= 13 ? 'Recovered Entry — ' : 'Diary Entry — ') + String(n).padStart(3, '0') : '';
   const DIVIDER = '<div class="dia-divider" aria-hidden="true"><span></span><i>✦</i><span></span></div>';
+
+  // ---- Turn-the-page book view for the diary lists (private and public) ----
+  const bookState = {}; let bookKeys = null;
+  function bookify(root, key) {
+    const groups = [];
+    const lab = (el, d) => ((el && el.querySelector('h2')) || {}).textContent || d;
+    if (key === 'priv') {
+      Array.from(root.querySelectorAll('.dia-chapter')).forEach((sec) => {
+        const kids = Array.from(sec.children), grid = kids.find((c) => c.classList.contains('dia-grid'));
+        groups.push({ head: kids.find((c) => c.classList.contains('dia-ch-head')), title: lab(sec, 'Pages'), items: grid ? Array.from(grid.children) : [], foot: kids.filter((c) => c.classList.contains('dia-add') || c.classList.contains('dia-empty')) });
+      });
+    } else {
+      let g = null;
+      Array.from(root.children).forEach((el) => {
+        if (el.classList.contains('dia-divider')) return;
+        if (el.classList.contains('dia-ch-head')) { g = { head: el, title: lab(el, 'Pages'), items: [], foot: [] }; groups.push(g); return; }
+        if (!g) { g = { head: null, title: 'Pages', items: [], foot: [] }; groups.push(g); }
+        g.items.push(el);
+      });
+    }
+    if (!groups.length) return;
+    const bucket = () => (window.innerWidth < 600 ? 3 : window.innerWidth < 900 ? 4 : 6);
+    let per = bucket(), leaves = [], cur = 0;
+    root.classList.add('dbk-on');
+    root.innerHTML = '<nav class="dbk-nav dbk-top" aria-label="Diary pages"><button type="button" class="dbk-btn" data-dbk="prev">← Previous</button><div class="dbk-tabs"></div><button type="button" class="dbk-btn" data-dbk="next">Next →</button></nav><div class="dbk-stage"></div><nav class="dbk-nav dbk-bot" aria-label="Diary pages"><button type="button" class="dbk-btn" data-dbk="prev">← Previous</button><span class="dbk-count" aria-live="polite"></span><button type="button" class="dbk-btn" data-dbk="next">Next →</button></nav>';
+    const stage = root.querySelector('.dbk-stage'), tabs = root.querySelector('.dbk-tabs'), count = root.querySelector('.dbk-count');
+    const build = () => {
+      stage.innerHTML = ''; leaves = []; const intro = [];
+      groups.forEach((g, gi) => {
+        if (!g.items.length && !g.foot.length && g.head && gi < groups.length - 1) { intro.push(g.head); return; }   // the Lost Pages note rides at the top of the first page
+        const n = Math.max(1, Math.ceil(g.items.length / per));
+        for (let i = 0; i < n; i++) {
+          const leaf = document.createElement('section'); leaf.className = 'dbk-leaf'; leaf.hidden = true;
+          if (i === 0) { intro.splice(0).forEach((h) => { leaf.appendChild(h); leaf.insertAdjacentHTML('beforeend', DIVIDER); }); if (g.head) leaf.appendChild(g.head); }
+          else leaf.insertAdjacentHTML('beforeend', '<header class="dia-ch-head dbk-cont"><h2>' + esc(g.title) + '</h2><p class="dia-ch-sub">continued</p></header>');
+          const chunk = g.items.slice(i * per, (i + 1) * per);
+          if (chunk.length) { const grid = document.createElement('div'); grid.className = (key === 'priv' ? 'g-grid dia-grid ' : '') + 'dbk-grid'; chunk.forEach((c) => grid.appendChild(c)); leaf.appendChild(grid); }
+          if (i === n - 1) g.foot.forEach((f) => leaf.appendChild(f));
+          leaf._g = gi; leaf._first = g.items[i * per] || null; leaf._i = i;
+          stage.appendChild(leaf); leaves.push(leaf);
+        }
+      });
+      tabs.innerHTML = groups.map((g, gi) => !leaves.some((l) => l._g === gi) ? '' : '<button type="button" class="dbk-tab" data-dbk="tab" data-g="' + gi + '">' + esc(g.title) + '</button>').join('');
+    };
+    const show = (n, dir) => {
+      n = Math.max(0, Math.min(leaves.length - 1, n));
+      leaves.forEach((l, i) => { l.hidden = i !== n; l.classList.remove('turn-next', 'turn-prev'); });
+      if (dir) { const l = leaves[n]; void l.offsetWidth; l.classList.add(dir > 0 ? 'turn-next' : 'turn-prev'); }
+      cur = n; bookState[key] = n;
+      root.querySelectorAll('[data-dbk="prev"]').forEach((b) => { b.disabled = n === 0; });
+      root.querySelectorAll('[data-dbk="next"]').forEach((b) => { b.disabled = n === leaves.length - 1; b.textContent = n === 0 && leaves.length > 1 ? 'Turn the page →' : 'Next →'; });
+      count.textContent = 'Page ' + (n + 1) + ' of ' + leaves.length;
+      root.querySelectorAll('.dbk-tab').forEach((b) => { const on = Number(b.getAttribute('data-g')) === leaves[n]._g; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    };
+    const turn = (n, dir) => {
+      show(n, dir);
+      const top = root.getBoundingClientRect().top;
+      if (top < 0 && dir !== undefined) window.scrollBy({ top: top - 8, behavior: 'smooth' });
+    };
+    build(); show(Math.min(bookState[key] || 0, leaves.length - 1), 0);
+    root.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-dbk]'); if (!b || b.disabled) return;
+      const a = b.getAttribute('data-dbk');
+      if (a === 'prev') turn(cur - 1, -1);
+      else if (a === 'next') turn(cur + 1, 1);
+      else if (a === 'tab') { const gi = Number(b.getAttribute('data-g')); const i = leaves.findIndex((l) => l._g === gi); turn(i, i > cur ? 1 : -1); }
+    });
+    let sx = 0, sy = 0;
+    stage.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    stage.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 70 && Math.abs(dy) < 50) turn(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }, { passive: true });
+    if (bookKeys) document.removeEventListener('keydown', bookKeys);
+    bookKeys = (ev) => {
+      if (!document.body.contains(root) || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      const t = ev.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')) return; if (t && t.isContentEditable) return;
+      if (document.querySelector('.modal-back, .modal, dialog[open]')) return;
+      if (ev.key === 'ArrowRight') turn(cur + 1, 1); else if (ev.key === 'ArrowLeft') turn(cur - 1, -1);
+    };
+    document.addEventListener('keydown', bookKeys);
+    let rt = 0;
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => {
+      if (!document.body.contains(root) || bucket() === per) return;
+      const first = leaves[cur] && leaves[cur]._first, g = leaves[cur] ? leaves[cur]._g : 0; per = bucket(); build();
+      const li = first ? Math.floor(groups[g].items.indexOf(first) / per) : 0;
+      const i = leaves.findIndex((l) => l._g === g && l._i === li);
+      show(i < 0 ? 0 : i, 0); }, 150); });
+  }
+
+  // Turn an entry into a real book: two fixed-height pages side by side, and you turn the page instead of scrolling.
+  function pageBook(book) {
+    const box = book && book.querySelector('.book-pages'), txt = box && box.querySelector('.book-text');
+    if (!box || !txt || book.classList.contains('pgd')) return;
+    const pics = book.querySelector(':scope > .book-pics'); if (pics) txt.appendChild(pics);
+    book.classList.add('pgd');
+    const nav = document.createElement('div'); nav.className = 'pg-nav'; nav.hidden = true;
+    nav.innerHTML = '<button type="button" class="btn small ghost" data-pg="prev">← Turn back</button><span class="pg-count" aria-live="polite"></span><button type="button" class="btn small ghost" data-pg="next">Turn the page →</button>';
+    box.after(nav);
+    const bPrev = nav.querySelector('[data-pg="prev"]'), bNext = nav.querySelector('[data-pg="next"]'), cnt = nav.querySelector('.pg-count');
+    let spread = 0, spreads = 1, W = 0, G = 0, key = '';
+    const show = () => {
+      txt.style.transform = 'translateX(' + (-spread * (W + G)) + 'px)';
+      nav.hidden = spreads <= 1;
+      cnt.textContent = '📖 ' + (spread + 1) + ' of ' + spreads;
+      bPrev.disabled = spread <= 0; bNext.disabled = spread >= spreads - 1;
+    };
+    const lay = (force) => {
+      const w = box.getBoundingClientRect().width; if (!w) return;
+      const k = w + '|' + window.innerHeight + '|' + book.classList.contains('fs');
+      if (!force && k === key) return; key = k;
+      const one = window.innerWidth < 760 || w < 560, n = one ? 1 : 2;
+      G = one ? 24 : Math.round(Math.min(90, Math.max(40, w * 0.06))); W = w;
+      const colw = Math.floor((w - (n - 1) * G) / n) - 1;   // a hair under, so rounding can never drop us to one column
+      txt.style.setProperty('--colw', colw + 'px'); txt.style.setProperty('--gap', G + 'px');
+      txt.style.transition = 'none';
+      const line = parseFloat(getComputedStyle(txt).lineHeight) || 28;
+      const rows = Math.max(8, Math.floor(Math.max(340, Math.min(window.innerHeight * 0.68, 780)) / line));
+      const count = () => Math.max(1, Math.ceil(Math.ceil((txt.scrollWidth + G) / (colw + G)) / n));
+      box.style.height = rows * line + 'px'; spreads = count();
+      if (spreads === 1) {   // a short page: shrink the book to fit instead of leaving it half empty
+        let lo = 6, hi = rows;
+        while (lo < hi) { const mid = Math.floor((lo + hi) / 2); box.style.height = mid * line + 'px'; if (count() === 1) hi = mid; else lo = mid + 1; }
+        box.style.height = lo * line + 'px';
+      }
+      spread = Math.min(spread, spreads - 1); show();
+      requestAnimationFrame(() => { txt.style.transition = ''; });
+    };
+    const turn = (d) => {
+      const t = Math.max(0, Math.min(spreads - 1, spread + d)); if (t === spread) return;
+      spread = t; show(); try { Sound.flip(); } catch (e) { /* no sound */ }
+    };
+    nav.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pg]'); if (b) turn(b.getAttribute('data-pg') === 'next' ? 1 : -1); });
+    box.addEventListener('click', (ev) => {
+      if (ev.target.closest('a,button,input,textarea,select') || spreads <= 1) return;
+      const r = box.getBoundingClientRect(), x = ev.clientX - r.left;
+      if (x > r.width * 0.86) turn(1); else if (x < r.width * 0.14) turn(-1);
+    });
+    let sx = null, sy = 0;
+    box.addEventListener('touchstart', (ev) => { sx = ev.touches[0].clientX; sy = ev.touches[0].clientY; }, { passive: true });
+    box.addEventListener('touchend', (ev) => {
+      if (sx === null) return; const dx = ev.changedTouches[0].clientX - sx, dy = ev.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) turn(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    const kd = (ev) => {
+      if (!document.body.contains(book)) { document.removeEventListener('keydown', kd); return; }
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target || {}).tagName || '') || (ev.target && ev.target.isContentEditable)) return;
+      if (ev.key === 'ArrowRight') { turn(1); } else if (ev.key === 'ArrowLeft') { turn(-1); }
+    };
+    document.addEventListener('keydown', kd);
+    txt.addEventListener('load', () => lay(true), true);
+    if (window.ResizeObserver) new ResizeObserver(() => lay(false)).observe(book); else window.addEventListener('resize', () => lay(false));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => lay(true));
+    lay(true);
+  }
   async function viewPublicDiary() {
     const om = location.hash.match(/^#\/(?:public|page)\/(\d+)/), oneId = om ? Number(om[1]) : 0;
     let es, numbered = true;
@@ -2250,6 +2402,8 @@
           </section></div>`).join('') : (numbered ? lostBlock + (es.filter((e) => e.entry_no <= 13).length ? DIVIDER_P + chHead('rec').replace('dia-ch-head', 'dia-ch-head pub-ch') + es.filter((e) => e.entry_no <= 13).map(snip).join('') : '') + (es.filter((e) => e.entry_no > 13).length ? DIVIDER_P + chHead('fresh').replace('dia-ch-head', 'dia-ch-head pub-ch') + es.filter((e) => e.entry_no > 13).map(snip).join('') : '') : es.map(snip).join(''))) : (numbered && !oneId ? lostBlock : '') + '<p class="empty">' + (oneId ? 'That page is not here.' : 'No pages yet. Check back soon.') + '</p>'}${oneId ? '' : '</div>'}`,
       after() {
         const root = document.querySelector('.pub-full, .pub-list'); if (!root) return;
+        if (root.classList.contains('pub-list')) bookify(root, 'pub');
+        else pageBook(root.querySelector('.book'));
         root.addEventListener('click', async (ev) => {
           const lk = ev.target.closest('[data-pl]'), tg = ev.target.closest('[data-pt]');
           if (tg) { const box = $('#pc' + tg.getAttribute('data-pt')); box.hidden = !box.hidden; tg.setAttribute('aria-expanded', String(!box.hidden)); return; }
@@ -2329,11 +2483,12 @@
     return { html: `
       <header class="page-head"><h1>📔 Amara’s Diary</h1><p class="muted">Write entries here. Only the ones you publish appear on the public page.</p></header>
       <p><button class="btn" data-action="add-diary">＋ New diary entry</button> <a class="btn ghost" href="#/public">🌐 View public page</a></p>
-      ${chapters}${es.length ? '' : '<p class="empty">No entries yet. Write the first one!</p>'}
+      <div id="diaBook">${chapters}</div>${es.length ? '' : '<p class="empty">No entries yet. Write the first one!</p>'}
       <section class="cc-card mod-box"><div class="mod-head"><h2>💬 Comments</h2><button class="btn small ${paused ? '' : 'ghost'}" data-action="comments-pause">${paused ? 'Resume comments' : 'Pause comments'}</button></div>
         ${paused ? '<p class="muted small">Comments are paused. Visitors can still read and like.</p>' : ''}
         ${comments.length ? '<ul class="mod-list">' + comments.map((c) => '<li class="' + (c.hidden ? 'is-hidden' : '') + '"><p><b>' + esc(c.name) + '</b> <small class="muted">on ' + esc(title(c.entry_id)) + ' · ' + esc(diaryDate(c.created_at)) + '</small>' + (c.hidden ? ' <span class="pill gold">hidden</span>' : '') + '</p><p>' + esc(c.body) + '</p><p><button class="btn tiny ghost" data-action="comment-hide" data-id="' + c.id + '">' + (c.hidden ? 'Show' : 'Hide') + '</button> <button class="btn tiny danger" data-action="comment-del" data-id="' + c.id + '">Delete</button></p></li>').join('') + '</ul>' : '<p class="muted">No comments yet.</p>'}</section>`,
-      ctx: { diary: es, comments, paused, nums: numMap } };
+      ctx: { diary: es, comments, paused, nums: numMap },
+      after() { const r = $('#diaBook'); if (r) bookify(r, 'priv'); } };
   }
   async function viewDiary(id) {
     const e = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,avatar_url,house)').eq('id', id).single());
@@ -2367,7 +2522,7 @@
       </article>
       ${(mine || me.is_owner) ? '<p class="book-tools"><button class="btn small" data-action="diary-publish" data-id="' + e.id + '">' + (e.published ? '🌐 Published · Unpublish' : 'Publish to the public page') + '</button> ' + (mine ? '<button class="btn small" data-action="edit-diary" data-id="' + e.id + '">Edit this page</button> ' : '') + '<button class="btn small danger" data-action="del-diary" data-id="' + e.id + '" data-owner="' + e.owner_id + '">Delete</button></p>' : ''}`,
       ctx: { diary: [e] },
-      after() { Sound.flip(); } };
+      after() { Sound.flip(); pageBook($('#diaryBook')); } };
   }
   async function viewMember(id) {
     const [p, chars, diary, badges] = await Promise.all([

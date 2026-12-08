@@ -1925,3 +1925,41 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 @media (max-width: 480px) { .pub-login { top: .6rem; right: .6rem; padding: .32rem .9rem; font-size: .85rem; } }
 .pub-login ~ .pub-hero { margin-top: 2.9rem; }
 @media (max-width: 480px) { .pub-login ~ .pub-hero { margin-top: 2.6rem; } }
+
+/* v22: the diary as a book you turn the pages of */
+.dbk-on, .pub-list.dbk-on { display: block !important; max-width: 72rem !important; margin-left: auto; margin-right: auto; padding: 0 !important; }
+.dbk-nav { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: .6rem 0; }
+.dbk-btn { appearance: none; cursor: pointer; padding: .5rem 1.15rem; border-radius: 999px; background: #1b1219; border: 1px solid #5a3a4b; color: #f4bfd1; font: 600 .92rem/1 'Poppins', system-ui, sans-serif; letter-spacing: .02em; transition: background .15s, border-color .15s, transform .15s, opacity .15s; }
+.dbk-btn:hover:not(:disabled), .dbk-btn:focus-visible { background: #2a1822; border-color: #f4bfd1; transform: translateY(-1px); }
+.dbk-btn:disabled { opacity: .35; cursor: default; }
+.dbk-tabs { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; flex: 1 1 auto; }
+.dbk-tab { appearance: none; cursor: pointer; padding: .38rem .95rem; border-radius: 999px; background: transparent; border: 1px solid #3d2735; color: #d3a9bd; font: 500 .85rem/1 'Poppins', system-ui, sans-serif; }
+.dbk-tab:hover { border-color: #f4bfd1; color: #fbd9e6; }
+.dbk-tab.on { background: #2a1822; border-color: #f4bfd1; color: #fbd9e6; }
+.dbk-count { color: #d3a9bd; font-size: .9rem; letter-spacing: .04em; text-align: center; flex: 1 1 auto; }
+.dbk-stage { perspective: 1800px; min-height: 12rem; }
+.dbk-leaf { padding: .6rem 0 .4rem; transform-origin: left center; }
+.dbk-leaf[hidden] { display: none; }
+.dbk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; align-items: start; margin: 1rem 0 .5rem; }
+.dbk-grid > * { margin: 0 !important; transform: none; top: auto !important; }
+@media (max-width: 899px) { .dbk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599px) { .dbk-grid { grid-template-columns: minmax(0, 1fr); } .dbk-nav { gap: .5rem; } .dbk-btn { padding: .5rem .9rem; font-size: .85rem; } .dbk-tab { font-size: .78rem; padding: .34rem .7rem; } }
+.dbk-cont { text-align: center; }
+.dbk-cont .dia-ch-sub { font-size: 1.1rem; opacity: .8; }
+.dbk-leaf.turn-next { animation: dbkNext .5s ease both; }
+.dbk-leaf.turn-prev { animation: dbkPrev .5s ease both; }
+@keyframes dbkNext { from { opacity: 0; transform: rotateY(-16deg) translateX(1.6rem); } to { opacity: 1; transform: none; } }
+@keyframes dbkPrev { from { opacity: 0; transform: rotateY(16deg) translateX(-1.6rem); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dbk-leaf.turn-next, .dbk-leaf.turn-prev { animation: none; } }
+.dbk-leaf .dia-add { text-align: center; margin: 1rem 0 .4rem; }
+
+/* v22: entries read like a real book: fixed pages, turn them instead of scrolling */
+.book.pgd .book-pages { overflow: hidden; position: relative; }
+.book.pgd .book-text { column-count: auto !important; column-width: var(--colw, 20rem) !important; column-gap: var(--gap, 4rem) !important; column-fill: auto; height: 100%; transition: transform .4s cubic-bezier(.4, .1, .2, 1); will-change: transform; }
+.book.pgd .book-text .polaroid { break-inside: avoid; }
+.book.pgd .book-pics { margin-top: 1rem; }
+.pg-nav { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-top: 1rem; }
+.pg-nav[hidden] { display: none; }
+.pg-nav .btn[disabled] { opacity: .35; cursor: default; }
+.pg-count { font-family: 'Poppins', system-ui, sans-serif; font-size: .92rem; color: #55524a; letter-spacing: .03em; }
+@media (prefers-reduced-motion: reduce) { .book.pgd .book-text { transition: none; } }
