@@ -2329,9 +2329,59 @@
       spread = Math.min(spread, spreads - 1); show();
       requestAnimationFrame(() => { txt.style.transition = ''; });
     };
+    let busy = false;
+    const reduce = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /* a leaf that really turns: a copy of the page lifts, swings over the spine in 3D, and lands on the other side */
+    const flip = (from, to, done) => {
+      const two = W >= 560 && window.innerWidth >= 760, fwd = to > from, half = two ? W / 2 : W;
+      const bg = getComputedStyle(box).backgroundImage, paper = 'background-color:#fffefb;' + (bg && bg !== 'none' ? 'background-image:' + bg + ';' : '');
+      const H = box.getBoundingClientRect().height, tw = txt.offsetWidth, th = txt.offsetHeight;
+      const clip = (spreadNo, off, w, left, style) => {
+        const c = document.createElement('div');
+        c.style.cssText = 'position:absolute;top:0;height:' + H + 'px;width:' + w + 'px;left:' + left + 'px;overflow:hidden;' + (style || '');
+        const t = txt.cloneNode(true);
+        t.removeAttribute('id'); t.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+        t.style.cssText += ';position:absolute;top:0;left:' + (-off) + 'px;width:' + tw + 'px;height:' + th + 'px;transition:none;transform:translateX(' + (-spreadNo * (W + G)) + 'px)';
+        c.appendChild(t); return c;
+      };
+      const stage = document.createElement('div'); stage.className = 'pg-stage'; stage.setAttribute('aria-hidden', 'true');
+      stage.style.cssText = 'position:absolute;inset:0;perspective:2200px;pointer-events:none;z-index:5;';
+      // what stays put while the leaf is in the air: the half of the old spread the leaf has not uncovered
+      let stay = null;
+      if (two) stay = fwd ? clip(from, 0, half, 0, paper) : clip(from, half, half, half, paper);
+      const lf = document.createElement('div');
+      lf.style.cssText = 'position:absolute;top:0;height:' + H + 'px;width:' + half + 'px;transform-style:preserve-3d;will-change:transform;' +
+        (fwd ? 'left:' + (W - half) + 'px;transform-origin:left center;' : 'left:0;transform-origin:right center;');
+      const face = (inner, back) => {
+        const f = document.createElement('div');
+        f.style.cssText = 'position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;' + (back ? 'transform:rotateY(180deg);' : '');
+        f.appendChild(inner); const sh = document.createElement('div');
+        sh.style.cssText = 'position:absolute;inset:0;opacity:0;background:linear-gradient(' + ((fwd !== !!back) ? '90deg' : '270deg') + ',rgba(60,30,50,.0),rgba(60,30,50,.38));';
+        f.appendChild(sh); return [f, sh];
+      };
+      const frontClip = two ? (fwd ? clip(from, half, half, 0, paper) : clip(from, 0, half, 0, paper)) : clip(from, 0, W, 0, paper);
+      const backClip = two ? (fwd ? clip(to, 0, half, 0, paper) : clip(to, half, half, 0, paper)) : clip(to, 0, W, 0, paper);
+      frontClip.style.left = '0'; backClip.style.left = '0';
+      const [ff, fs] = face(frontClip, false), [bf, bs] = face(backClip, true);
+      if (!two) bf.style.background = '#f4ecdd';
+      lf.appendChild(ff); lf.appendChild(bf);
+      if (stay) stage.appendChild(stay); stage.appendChild(lf); box.appendChild(stage);
+      const end = fwd ? -180 : 180, ms = 780;
+      const anim = lf.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(' + end + 'deg)' }], { duration: ms, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' });
+      fs.animate([{ opacity: 0 }, { opacity: 1, offset: .5 }, { opacity: 1 }], { duration: ms, fill: 'forwards' });
+      bs.animate([{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
+      const fin = () => { stage.remove(); done(); };
+      anim.onfinish = fin; anim.oncancel = fin;
+    };
     const turn = (d) => {
+      if (busy) return;
       const t = Math.max(0, Math.min(spreads - 1, spread + d)); if (t === spread) return;
-      spread = t; show(); try { Sound.flip(); } catch (e) { /* no sound */ }
+      const from = spread; spread = t;
+      try { Sound.flip(); } catch (e) { /* no sound */ }
+      if (reduce() || !box.animate) { show(); return; }
+      busy = true; txt.style.transition = 'none';
+      flip(from, t, () => { busy = false; requestAnimationFrame(() => { txt.style.transition = ''; }); });
+      show(); txt.style.transition = 'none';
     };
     nav.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pg]'); if (b) turn(b.getAttribute('data-pg') === 'next' ? 1 : -1); });
     box.addEventListener('click', (ev) => {
