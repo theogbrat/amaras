@@ -1963,3 +1963,7 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .pg-nav .btn[disabled] { opacity: .35; cursor: default; }
 .pg-count { font-family: 'Poppins', system-ui, sans-serif; font-size: .92rem; color: #55524a; letter-spacing: .03em; }
 @media (prefers-reduced-motion: reduce) { .book.pgd .book-text { transition: none; } }
+
+/* v23: sign-off at the end of every entry */
+.book .book-text p.book-sign { font-family: 'Monsieur La Doulaise', cursive !important; font-size: 2.1rem !important; line-height: 1.15 !important; color: #7a5a6a !important; text-align: right; margin: 1.6rem .4rem .4rem 0; break-inside: avoid; }
+.book.fs .book-text p.book-sign { font-size: 2.6rem !important; }

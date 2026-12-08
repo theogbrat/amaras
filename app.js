@@ -2290,7 +2290,8 @@
   function pageBook(book) {
     const box = book && book.querySelector('.book-pages'), txt = box && box.querySelector('.book-text');
     if (!box || !txt || book.classList.contains('pgd')) return;
-    const pics = book.querySelector(':scope > .book-pics'); if (pics) txt.appendChild(pics);
+    const pics = book.querySelector(':scope > .book-pics'), sign = txt.querySelector('.book-sign');
+    if (pics) { if (sign) txt.insertBefore(pics, sign); else txt.appendChild(pics); }
     book.classList.add('pgd');
     const nav = document.createElement('div'); nav.className = 'pg-nav'; nav.hidden = true;
     nav.innerHTML = '<button type="button" class="btn small ghost" data-pg="prev">← Turn back</button><span class="pg-count" aria-live="polite"></span><button type="button" class="btn small ghost" data-pg="next">Turn the page →</button>';
@@ -2314,7 +2315,7 @@
       txt.style.transition = 'none';
       const line = parseFloat(getComputedStyle(txt).lineHeight) || 28;
       const rows = Math.max(8, Math.floor(Math.max(340, Math.min(window.innerHeight * 0.68, 780)) / line));
-      const count = () => Math.max(1, Math.ceil(Math.ceil((txt.scrollWidth + G) / (colw + G)) / n));
+      const real = (w - (n - 1) * G) / n, count = () => Math.max(1, Math.ceil(Math.round((txt.scrollWidth + G) / (real + G)) / n));
       box.style.height = rows * line + 'px'; spreads = count();
       if (spreads === 1) {   // a short page: shrink the book to fit instead of leaving it half empty
         let lo = 6, hi = rows;
@@ -2383,7 +2384,7 @@
         <div class="pub-full"><article class="book pub-book" id="e${e.id}" style="--bg:${pastelOf(e.id)}">
           <div class="book-pages"><div class="book-text">
             <header class="book-head"><p class="book-from">From the diary of Amara${e.entry_no ? ' · ' + esc(entryLabel(e.entry_no)) : ''}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${esc(e.entry_date || diaryDate(e.created_at))}</p></header>
-            <div class="body">${md(e.body)}</div></div></div>
+            <div class="body">${md(e.body)}</div><p class="book-sign">as always,<br>Amara Bellamy ♡</p></div></div>
           ${(e.images || []).length ? '<div class="polaroids book-pics">' + e.images.map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('') + '</div>' : ''}
           <footer class="book-foot pub-react">
             <a class="btn small ghost" href="#/public">← All pages</a>
@@ -2512,7 +2513,7 @@
         <button class="fs-close" data-action="diary-fs" aria-label="Close full screen">✕ Close</button>
         <div class="book-pages"><div class="book-text">
           <header class="book-head"><p class="book-from">From the diary of ${esc(who)}${(e.entry_no || (i >= 0 ? all.length - i + 5 : 0)) ? ' · ' + esc(entryLabel(e.entry_no || (all.length - i + 5))) : ''}</p><h1>${esc(e.title || 'Untitled page')}</h1><p class="book-date">${diaryDate(e.created_at)}</p></header>
-          <div class="body">${md(e.body)}</div></div></div>
+          <div class="body">${md(e.body)}</div><p class="book-sign">as always,<br>Amara Bellamy ♡</p></div></div>
         ${pics ? '<div class="polaroids book-pics">' + pics + '</div>' : ''}
         <footer class="book-foot">
           ${older ? '<a class="btn small ghost" href="#/diary/' + older.id + '">← Earlier page</a>' : '<span></span>'}
