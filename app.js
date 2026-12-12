@@ -341,12 +341,13 @@
   const navLink = (route, icon, label) => '<a href="#/' + route + '" data-route="' + route + '"><span class="nav-ico" aria-hidden="true">' + icon + '</span><span>' + label + '</span></a>';
   const navOpen = () => { try { return JSON.parse(localStorage.getItem('navopen') || '{"rp":true}'); } catch (e) { return { rp: true }; } };
   function navItems() {
+    const ME_APPR = !!(me && me.is_owner);
     if (isViewer()) return [{ r: 'apothecary', i: '🧪', l: 'Apothecary' }];
     return [
       { r: 'home', i: '🏠', l: 'Command Centre' },
       { r: 'rp', i: '🎀', l: 'Hogwarts RP', kids: [
-        { r: 'character', i: '🪪', l: 'Amara’s Dossier' }, { r: 'diaries', i: '📔', l: 'Diary' }, { r: 'lessons', i: '🎓', l: 'Lessons' }, { r: 'library', i: '📚', l: 'Library' },
-        { r: 'grimoire', i: '📖', l: 'Grimoire' }, { r: 'apothecary', i: '🧪', l: 'Apothecary' }, { r: 'relations', i: '🕸️', l: 'Bonds' }] },
+        { r: 'character', i: '🪪', l: 'Amara’s Dossier' }, { r: 'diaries', i: '📔', l: 'Diary' }, { r: 'lessons', i: '🎓', l: 'Lessons' }, ME_APPR && { r: 'apprentices', i: '⚗️', l: 'Apprentices' }, { r: 'library', i: '📚', l: 'Library' },
+        { r: 'grimoire', i: '📖', l: 'Grimoire' }, { r: 'apothecary', i: '🧪', l: 'Apothecary' }, { r: 'relations', i: '🕸️', l: 'Bonds' }].filter(Boolean) },
       { r: 'public', i: '🌐', l: 'Public diary page' }
     ];
   }
@@ -860,6 +861,108 @@
       <p><a href="#/lessons">← Back to all lessons</a></p>` };
   }
 
+
+  /* =================================================================
+     Apprentices: the Potions apprenticeship (owner only)
+  ================================================================= */
+  const AP_UNITS = ['The Curriculum Guide', 'Unit I — The Foundations of Potioneering', 'Unit II — Magical Ingredient Theory', 'Unit III — Chromatic Alchemy', 'Unit IV — The Mechanics of Brewing', 'Unit V — Potion Analysis and Troubleshooting', 'Unit VI — Applied Potion Studies', 'Unit VII — Advanced Experimental Alchemy', 'Unit VIII — The Final Examination'];
+  const AP_GRADES = [['O', 'Outstanding', 4], ['E', 'Exceeds Expectations', 3], ['A', 'Acceptable', 2], ['P', 'Poor', 1], ['D', 'Dreadful', 0]];
+  const AP_STRANDS = [['theory', 'Theory'], ['reasoning', 'Reasoning'], ['observation', 'Observation and record'], ['practical', 'Practical brewing'], ['diagnosis', 'Diagnosis'], ['research', 'Research and originality']];
+  const AP_STATUS = { not_taught: 'Not taught yet', taught: 'Taught', confirmed: 'Assessed' };
+  const apPts = (g) => { const f = AP_GRADES.find((x) => x[0] === g); return f ? f[2] : null; };
+  const apTabs = (on) => '<nav class="apo-tabs appr-tabs" aria-label="Apprentices sections">' + [['', 'All lessons'], ['guide', 'Curriculum and assessment'], ['progress', 'Progress']].map((t) => '<a href="#/apprentices' + (t[0] ? '/' + t[0] : '') + '"' + (t[0] === on ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</a>').join('') + '</nav>';
+  async function apLoad() {
+    const [ls, pr] = await Promise.all([q(sb.from('apprentice_lessons').select('id,seq,code,unit,title').order('seq')), q(sb.from('apprentice_progress').select('*'))]);
+    const byId = {}; pr.forEach((p) => { byId[p.lesson_id] = p; });
+    return { ls, byId };
+  }
+  async function viewApprentices(parts) {
+    const sub = parts[1];
+    if (!sub) return apOverview();
+    if (sub === 'progress') return apProgress();
+    if (sub === 'guide') { const g = await q(sb.from('apprentice_lessons').select('id').eq('code', 'GUIDE').maybeSingle()); if (g) return apLesson(g.id); }
+    if (parts[2] === 'edit') return apEdit(sub);
+    return apLesson(sub);
+  }
+  async function apOverview() {
+    let d;
+    try { d = await apLoad(); } catch (e) { return { html: '<div class="paper narrow"><h1>⚗️ Apprentices</h1><p>The Apprentices tables are not set up yet. Run <b>update_v24_apprentices.sql</b> in the Supabase SQL Editor, then reload.</p></div>' }; }
+    const lessons = d.ls.filter((l) => l.code !== 'GUIDE');
+    const done = lessons.filter((l) => d.byId[l.id] && d.byId[l.id].status !== 'not_taught').length;
+    const groups = [1, 2, 3, 4, 5, 6, 7, 8].map((u) => {
+      const items = lessons.filter((l) => l.unit === u);
+      const dn = items.filter((l) => d.byId[l.id] && d.byId[l.id].status !== 'not_taught').length;
+      return '<section class="appr-unit"><h2>' + esc(AP_UNITS[u]) + ' <span class="pill">' + dn + '/' + items.length + ' taught</span></h2><div class="appr-list">' + items.map((l) => {
+        const p = d.byId[l.id];
+        return '<a class="appr-card st-' + (p ? p.status : 'not_taught') + '" href="#/apprentices/' + l.id + '"><span class="appr-code">' + esc(l.code) + '</span><span class="appr-title">' + esc(l.title) + '</span><span class="appr-meta">' + (p && p.grade ? '<span class="pill gold">' + esc(p.grade) + '</span>' : '') + '<span class="pill">' + AP_STATUS[p ? p.status : 'not_taught'] + '</span></span></a>';
+      }).join('') + '</div></section>';
+    }).join('');
+    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Apprentices</p><div class="paper appr-head"><h1>⚗️ The Bellamy Potions Apprenticeship</h1><p class="muted">1890–1891 · one apprentice · ' + done + ' of ' + lessons.length + ' lessons taught. Private to you.</p>' + apTabs('') + '<p>Start with <a href="#/apprentices/guide">the curriculum and assessment system</a>. Every lesson has Amara’s opening, tagged theory, questions with answers, a practical, an exercise, an assessment and private notes.</p></div>' + groups };
+  }
+  async function apLesson(id) {
+    const l = await q(sb.from('apprentice_lessons').select('*').eq('id', id).single());
+    const p = (await q(sb.from('apprentice_progress').select('*').eq('lesson_id', id).maybeSingle())) || { status: 'not_taught', grade: null, strands: {}, notes: '' };
+    const adj = await q(sb.from('apprentice_lessons').select('id,code,title,seq').in('seq', [l.seq - 1, l.seq + 1]));
+    const prev = adj.find((x) => x.seq === l.seq - 1), next = adj.find((x) => x.seq === l.seq + 1);
+    const isGuide = l.code === 'GUIDE';
+    const sel = (name, opts, cur) => '<select data-ap="' + name + '"><option value="">—</option>' + opts.map((o) => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
+    const panel = isGuide ? '' : '<section class="paper appr-track" id="apTrack" data-id="' + l.id + '"><h2>📋 Progress for this lesson</h2><div class="appr-grid"><label class="field"><span>Status</span>' + sel('status', Object.keys(AP_STATUS).map((k) => [k, AP_STATUS[k]]), p.status).replace('<option value="">—</option>', '') + '</label><label class="field"><span>Grade</span>' + sel('grade', AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), p.grade) + '</label></div><details><summary>Strand grades (optional)</summary><div class="appr-grid">' + AP_STRANDS.map((s) => '<label class="field"><span>' + s[1] + '</span>' + sel('s:' + s[0], AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), (p.strands || {})[s[0]]) + '</label>').join('') + '</div></details><label class="field"><span>Notes on how it went</span><textarea data-ap="notes" rows="3" placeholder="What he said, what you decided, what to revisit…">' + esc(p.notes || '') + '</textarea></label><p class="muted small" id="apSaved">Changes save automatically.</p></section>';
+    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/apprentices">Apprentices</a> › ' + esc(l.code === 'GUIDE' ? 'Curriculum' : l.code) + '</p>' + apTabs(isGuide ? 'guide' : '') +
+      '<article class="paper lesson-sheet ls-potions appr-sheet"><p class="kicker">' + esc(AP_UNITS[l.unit]) + (isGuide ? '' : ' · Lesson ' + esc(l.code)) + '</p><h1>' + esc(l.title) + '</h1>' +
+      (l.objectives ? '<section class="les-sec les-obj"><h2>🎯 Lesson objectives</h2><div class="body">' + md(l.objectives) + '</div></section>' : '') +
+      '<section class="les-sec"><h2>📜 ' + (isGuide ? 'The programme' : 'The lesson') + '</h2><div class="body">' + md(l.body) + '</div></section>' +
+      (l.discussion ? '<section class="les-sec les-disc"><h2>💬 Guided discussion</h2><div class="body">' + md(l.discussion) + '</div></section>' : '') +
+      (l.homework ? '<section class="les-sec les-hw"><h2>📚 Homework</h2><div class="body">' + md(l.homework) + '</div></section>' : '') +
+      '<div class="lesson-actions"><a class="btn ghost" href="#/apprentices/' + l.id + '/edit">Edit</a><button class="btn ghost" onclick="window.print()">🖨 Print</button></div></article>' + panel +
+      '<p class="appr-nav">' + (prev ? '<a href="#/apprentices/' + prev.id + '">← ' + esc(prev.code === 'GUIDE' ? 'Curriculum' : prev.code) + '</a>' : '<span></span>') + '<a href="#/apprentices">All lessons</a>' + (next ? '<a href="#/apprentices/' + next.id + '">' + esc(next.code) + ' →</a>' : '<span></span>') + '</p>',
+      after() {
+        const box = $('#apTrack'); if (!box) return;
+        let t = null;
+        const save = async () => {
+          const strands = {}; box.querySelectorAll('[data-ap^="s:"]').forEach((e) => { if (e.value) strands[e.dataset.ap.slice(2)] = e.value; });
+          const row = { lesson_id: box.dataset.id, status: box.querySelector('[data-ap=status]').value || 'not_taught', grade: box.querySelector('[data-ap=grade]').value || null, strands, notes: box.querySelector('[data-ap=notes]').value, updated_at: new Date().toISOString() };
+          try { await q(sb.from('apprentice_progress').upsert(row, { onConflict: 'lesson_id' })); $('#apSaved').textContent = 'Saved ✓'; } catch (e) { $('#apSaved').textContent = errMsg(e); }
+        };
+        box.addEventListener('change', save);
+        box.addEventListener('input', (e) => { if (e.target.matches('textarea')) { clearTimeout(t); t = setTimeout(save, 700); } });
+      } };
+  }
+  async function apEdit(id) {
+    const l = await q(sb.from('apprentice_lessons').select('*').eq('id', id).single());
+    return { html: '<p class="crumbs"><a href="#/apprentices">Apprentices</a> › <a href="#/apprentices/' + id + '">' + esc(l.code) + '</a> › Edit</p><form class="paper" id="apForm"><h1>Edit ' + esc(l.code === 'GUIDE' ? 'the curriculum' : 'lesson ' + l.code) + '</h1>' +
+      '<label class="field"><span>Title</span><input name="title" required maxlength="160" value="' + esc(l.title) + '"></label>' +
+      '<label class="field"><span>Objectives</span><textarea name="objectives" rows="4">' + esc(l.objectives || '') + '</textarea></label>' +
+      '<label class="field"><span>The lesson</span><textarea name="body" rows="24">' + esc(l.body || '') + '</textarea><small>## heading · - bullet · &gt; Amara speaking · **bold** · *italic* · --- line</small></label>' +
+      '<label class="field"><span>Guided discussion</span><textarea name="discussion" rows="10">' + esc(l.discussion || '') + '</textarea></label>' +
+      '<label class="field"><span>Homework</span><textarea name="homework" rows="4">' + esc(l.homework || '') + '</textarea></label>' +
+      '<p id="apMsg" class="form-msg" role="alert"></p><div class="dialog-actions"><a class="btn ghost" href="#/apprentices/' + id + '">Cancel</a><button class="btn" type="submit">Save changes</button></div></form>',
+      after() {
+        $('#apForm').addEventListener('submit', async (e) => {
+          e.preventDefault(); const fd = new FormData(e.target);
+          try { await q(sb.from('apprentice_lessons').update({ title: String(fd.get('title')).trim(), objectives: fd.get('objectives') || '', body: fd.get('body') || '', discussion: fd.get('discussion') || '', homework: fd.get('homework') || '', updated_at: new Date().toISOString() }).eq('id', id)); toast('Saved ✓'); location.hash = '#/apprentices/' + id; }
+          catch (err) { $('#apMsg').textContent = errMsg(err); }
+        });
+      } };
+  }
+  async function apProgress() {
+    const d = await apLoad();
+    const lessons = d.ls.filter((l) => l.code !== 'GUIDE');
+    const unitRows = [1, 2, 3, 4, 5, 6, 7, 8].map((u) => {
+      const items = lessons.filter((l) => l.unit === u);
+      const taught = items.filter((l) => d.byId[l.id] && d.byId[l.id].status !== 'not_taught').length;
+      const graded = items.map((l) => d.byId[l.id]).filter((p) => p && p.grade);
+      const gate = items[items.length - 1], gp = gate && d.byId[gate.id];
+      const st = gp && gp.strands ? AP_STRANDS.filter((s) => gp.strands[s[0]]).map((s) => s[1] + ' ' + gp.strands[s[0]]).join(', ') : '';
+      return '<tr><td><a href="#/apprentices">' + esc(AP_UNITS[u]) + '</a></td><td>' + taught + '/' + items.length + '</td><td>' + (graded.length ? (graded.reduce((a, p) => a + apPts(p.grade), 0) / graded.length).toFixed(1) : '—') + '</td><td>' + (gp && gp.grade ? '<b>' + esc(gp.grade) + '</b>' : '—') + (st ? ' <span class="muted small">(' + esc(st) + ')</span>' : '') + '</td></tr>';
+    }).join('');
+    const fin = lessons.filter((l) => l.unit === 8 && /^VIII\.[1-4]$/.test(l.code)).map((l) => d.byId[l.id]).filter((p) => p && p.grade);
+    let cls = 'Not yet assessed';
+    if (fin.length === 4) { const a = fin.reduce((s, p) => s + apPts(p.grade), 0) / 4; cls = (a >= 3.5 ? 'Distinction' : a >= 2.5 ? 'Pass with Merit' : a >= 1.5 ? 'Pass' : 'Not yet') + ' (average ' + a.toFixed(2) + ')'; }
+    else if (fin.length) cls = fin.length + ' of 4 examination parts graded';
+    const taughtAll = lessons.filter((l) => d.byId[l.id] && d.byId[l.id].status !== 'not_taught').length;
+    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/apprentices">Apprentices</a> › Progress</p><div class="paper"><h1>📋 Apprentice progress</h1>' + apTabs('progress') + '<p><b>' + taughtAll + '</b> of ' + lessons.length + ' lessons taught. <b>Final classification:</b> ' + esc(cls) + '.</p><div class="table-wrap"><table class="calc appr-table"><thead><tr><th>Unit</th><th>Taught</th><th>Average grade</th><th>Gate lesson</th></tr></thead><tbody>' + unitRows + '</tbody></table></div><p class="muted small">Grades count O = 4, E = 3, A = 2, P = 1, D = 0. Record grades on each lesson’s page. The gate is the last lesson of a unit; the final classification uses VIII.1 to VIII.4 only.</p></div>' };
+  }
+
   const LESSON_TEMPLATE = `## Introduction
 > "Good evening, class. Today we are going to talk about..."
 
@@ -1340,7 +1443,7 @@
     tower: { x: 31, y: 43, name: 'Astronomy Tower' }, 'map-room': { x: 51, y: 44, name: 'The Hidden Passage' }, dungeons: { x: 9, y: 55, name: 'The Dungeons' },
     owlery: { x: 51, y: 65, name: 'The Owlery' }, potions: { x: 19, y: 78, name: 'Spell & Potion Rooms' }, 'common-room': { x: 83, y: 68, name: 'Common Rooms' }, entrance: { x: 51, y: 89, name: 'Entrance Hall' }
   };
-  const placeOf = (r) => ({ faculty: 'classrooms', grimoire: 'potions', apothecary: 'potions', character: 'entrance',  common: 'great-hall', lessons: 'classrooms', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', diaries: 'owlery', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
+  const placeOf = (r) => ({ faculty: 'classrooms', grimoire: 'potions', apothecary: 'potions', character: 'entrance',  common: 'great-hall', lessons: 'classrooms', apprentices: 'potions', library: 'library', spellbook: 'potions', members: 'entrance', member: 'entrance', diary: 'entrance', commonroom: 'common-room', relations: 'tower', map: 'map-room', diaries: 'owlery', profile: 'owlery', admin: 'owlery', serpents: 'dungeons' }[r] || 'great-hall');
   const M_PATHS = [['great-hall', 'classrooms'], ['great-hall', 'library'], ['great-hall', 'map-room'], ['classrooms', 'tower'], ['classrooms', 'dungeons'], ['tower', 'map-room'], ['dungeons', 'potions'], ['map-room', 'owlery'], ['owlery', 'entrance'], ['entrance', 'potions'], ['entrance', 'common-room'], ['library', 'common-room'], ['owlery', 'common-room'], ['potions', 'owlery']];
   const M_BG = '<svg class="m-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
     M_PATHS.map((e) => { const a = PLACES[e[0]], b = PLACES[e[1]], mx = (a.x + b.x) / 2 + ((a.y - b.y) % 7) * .6, my = (a.y + b.y) / 2 + ((b.x - a.x) % 5) * .5; return '<path class="m-wall" d="M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y + '"/>'; }).join('') +
@@ -2086,6 +2189,7 @@
     ['character', '🪪', 'Amara’s Dossier', 'Her character page: portrait, magic, family, timeline and more.'],
     ['diaries', '📔', 'Diary', 'Write entries and choose which ones go on the public page.'],
     ['lessons', '🎓', 'Lessons', 'Her lesson notes, homework and house points.'],
+    ['apprentices', '⚗️', 'Apprentices', 'The Potions apprenticeship: curriculum, 54 lessons and a progress record.'],
     ['library', '📚', 'Library', 'Books and references she has collected.'],
     ['grimoire', '📖', 'Grimoire', 'Every spell: words, effects, year and her mastery.'],
     ['apothecary', '🧪', 'Apothecary', 'Potions, ingredients, her cupboard and research journal.'],
@@ -2197,7 +2301,7 @@
   function viewRp() {
     return { html: `
       <section class="hub hub-cc"><p class="eyebrow">✦ Section</p><h1>🎀 Hogwarts RP</h1><p class="hub-sub">Amara’s world, all of it private to you.</p></section>
-      <div class="g-grid cc-grid">${RP_SECTIONS.map((x) => '<a class="gcard" href="#/' + x[0] + '"><span class="g-name">' + x[1] + ' ' + esc(x[2]) + '</span><span class="g-effect">' + esc(x[3]) + '</span></a>').join('')}</div>` };
+      <div class="g-grid cc-grid">${RP_SECTIONS.filter((x) => x[0] !== 'apprentices' || (me && me.is_owner)).map((x) => '<a class="gcard" href="#/' + x[0] + '"><span class="g-name">' + x[1] + ' ' + esc(x[2]) + '</span><span class="g-effect">' + esc(x[3]) + '</span></a>').join('')}</div>` };
   }
   const PASTELS = ['#fff3c4', '#ffd9e6', '#d6efe0', '#d9e6ff', '#ead9ff', '#ffe2cc', '#d3f0f0', '#f1fbc9'];
   const pastelOf = (id) => PASTELS[Number(id) % PASTELS.length];
@@ -2993,6 +3097,7 @@
   /* ---------- Magical loading screens (shown only while a page really is loading) ---------- */
   const LOAD_FX = {
     lessons: ['🪶', ['Sharpening the quills…', 'Fetching the lesson plans…', 'Dusting the blackboard…']],
+    apprentices: ['⚗️', ['Setting out the cauldrons…', 'Opening the ledger…']],
     library: ['📚', ['Dusting the shelves…', 'Fetching a ladder for the top shelf…', 'Shushing the portraits…']],
     faculty: ['🏛️', ['Opening the staffroom door…']],
     grimoire: ['📖', ['Turning the pages of the Grimoire…', 'Whispering the old words…', 'Waving a wand over the index…']],
@@ -3040,6 +3145,7 @@
       else if (r === 'diary') view = await viewDiary(parts[1]);
       else if (r === 'admin') view = await viewAdmin();
       else if (r === 'character') view = await viewCharacter(parts);
+      else if (r === 'apprentices') view = me.is_owner ? await viewApprentices(parts) : { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>This section is private to the owner.</p></div>' };
       else if (r === 'faculty') view = (can('lessons') || can('library')) ? await viewFaculty() : { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this wing for your login.</p></div>' };
       else if (r === 'grimoire' || r === 'apothecary') { if (can('spellbook') || (isViewer() && r === 'apothecary')) { if (r === 'grimoire') view = parts[1] ? await viewSpell(parts[1]) : await viewGrimoire(); else view = await viewApothecary(parts); } else view = { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>The owner has not opened this page for your login.</p></div>' }; }
       else if (!PAGES.some((p) => p.k === r)) view = { html: '<div class="paper narrow"><h1>Page not found</h1><p>That page seems to have wandered off. <a href="#/">Back home</a>.</p></div>' };
