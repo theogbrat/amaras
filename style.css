@@ -2084,3 +2084,4 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .appr-pub summary::-webkit-details-marker { display: none }
 .appr-pub .body { margin-top: .5rem; font-weight: 400 }
 .appr-pub summary { justify-content: flex-start !important; gap: .6rem } .appr-pub summary::before { display: none !important }
+.appr-pub { background: var(--bg2) !important; color: var(--ink) !important; border-color: var(--line) } .appr-pub .appr-code { color: var(--pink-deep) }

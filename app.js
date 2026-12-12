@@ -180,7 +180,8 @@
 
   const can = (page) => !!me && (me.is_owner || (me.pages || []).indexOf(page) >= 0);
   const isViewer = () => !!me && !me.is_owner && (me.pages || []).indexOf('apothecary_view') >= 0;   // read-only Apothecary login
-  const firstPage = () => (isViewer() ? 'apothecary' : 'home');
+  const isApprentice = () => !!me && !me.is_owner && (me.pages || []).indexOf('apprentice_view') >= 0;   // login for the apprentice: syllabus page only
+  const firstPage = () => (isViewer() ? 'apothecary' : isApprentice() ? 'apprentice' : 'home');
 
   function avatar(p, cls) {
     const name = (p && p.display_name) || '?';
@@ -343,6 +344,7 @@
   function navItems() {
     const ME_APPR = !!(me && me.is_owner);
     if (isViewer()) return [{ r: 'apothecary', i: '🧪', l: 'Apothecary' }];
+    if (isApprentice()) return [{ r: 'apprentice', i: '⚗️', l: 'My Syllabus' }];
     return [
       { r: 'home', i: '🏠', l: 'Command Centre' },
       { r: 'rp', i: '🎀', l: 'Hogwarts RP', kids: [
@@ -368,7 +370,7 @@
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
         <div class="menu-pop">
           <div class="menu-head">${esc(me.display_name)}</div>
-          ${isViewer() ? '' : '<a href="#/profile">Profile &amp; settings</a><a href="#/profile/password">Change password</a>'}
+          ${(isViewer() || isApprentice()) ? '' : '<a href="#/profile">Profile &amp; settings</a><a href="#/profile/password">Change password</a>'}
           <button class="linklike" data-action="toggle-sound">${Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off'}</button>
           <button class="linklike" data-action="toggle-loadfx">${loadFxOn() ? '✨ Loading magic: on' : '✨ Loading magic: off'}</button>
           <button class="linklike" data-action="sign-out">Sign out</button>
@@ -3141,6 +3143,7 @@
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     let r = parts[0] || firstPage();
     if (isViewer() && r !== 'apothecary') { location.hash = '#/apothecary'; return; }
+    if (isApprentice() && r !== 'apprentice') { location.hash = '#/apprentice'; return; }
     document.body.classList.toggle('pubview', r === 'public');
     if (['common', 'commonroom', 'map', 'members', 'member', 'serpents', 'register', 'quests', 'faculty', 'admin'].indexOf(r) >= 0) { location.hash = r === 'faculty' ? '#/rp' : '#/home'; return; }
     setNav(r === 'profile' ? '' : r === 'diary' ? 'diaries' : r === 'spellbook' ? 'grimoire' : r);
@@ -3747,7 +3750,7 @@
       $('#app').innerHTML = '<div class="paper narrow"><h1>Almost…</h1><p>You are signed in, but your profile could not be found. Ask the owner for help.</p><p class="muted small">' + esc(errMsg(err)) + '</p><button class="btn" data-action="sign-out">Sign out</button></div>';
       return;
     }
-    if (!me.is_owner && !isViewer()) {
+    if (!me.is_owner && !isViewer() && !isApprentice()) {
       authNote = 'This is a private space. Only the owner can sign in here.';
       location.hash = '#/login';
       await sb.auth.signOut(); me = null; anonRoute(); return;
