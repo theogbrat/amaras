@@ -179,9 +179,9 @@
   let authMode = 'signin';
 
   const can = (page) => !!me && (me.is_owner || (me.pages || []).indexOf(page) >= 0);
-  const isViewer = () => !!me && !me.is_owner && (me.pages || []).indexOf('apothecary_view') >= 0;   // read-only Apothecary login
+  const isViewer = () => !!me && !me.is_owner && ((me.pages || []).indexOf('apothecary_view') >= 0 || (me.pages || []).indexOf('apprentice_view') >= 0);   // read-only Apothecary login
   const isApprentice = () => !!me && !me.is_owner && (me.pages || []).indexOf('apprentice_view') >= 0;   // login for the apprentice: syllabus page only
-  const firstPage = () => (isViewer() ? 'apothecary' : isApprentice() ? 'apprentice' : 'home');
+  const firstPage = () => (isApprentice() ? 'apprentice' : isViewer() ? 'apothecary' : 'home');
 
   function avatar(p, cls) {
     const name = (p && p.display_name) || '?';
@@ -343,8 +343,8 @@
   const navOpen = () => { try { return JSON.parse(localStorage.getItem('navopen') || '{"rp":true}'); } catch (e) { return { rp: true }; } };
   function navItems() {
     const ME_APPR = !!(me && me.is_owner);
+    if (isApprentice()) return [{ r: 'apprentice', i: '⚗️', l: 'My Syllabus' }, { r: 'apothecary', i: '🧪', l: 'Apothecary' }];
     if (isViewer()) return [{ r: 'apothecary', i: '🧪', l: 'Apothecary' }];
-    if (isApprentice()) return [{ r: 'apprentice', i: '⚗️', l: 'My Syllabus' }];
     return [
       { r: 'home', i: '🏠', l: 'Command Centre' },
       { r: 'rp', i: '🎀', l: 'Hogwarts RP', kids: [
@@ -3142,8 +3142,8 @@
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     let r = parts[0] || firstPage();
-    if (isViewer() && r !== 'apothecary') { location.hash = '#/apothecary'; return; }
-    if (isApprentice() && r !== 'apprentice') { location.hash = '#/apprentice'; return; }
+    if (isApprentice() && r !== 'apprentice' && r !== 'apothecary') { location.hash = '#/apprentice'; return; }
+    if (isViewer() && !isApprentice() && r !== 'apothecary') { location.hash = '#/apothecary'; return; }
     document.body.classList.toggle('pubview', r === 'public');
     if (['common', 'commonroom', 'map', 'members', 'member', 'serpents', 'register', 'quests', 'faculty', 'admin'].indexOf(r) >= 0) { location.hash = r === 'faculty' ? '#/rp' : '#/home'; return; }
     setNav(r === 'profile' ? '' : r === 'diary' ? 'diaries' : r === 'spellbook' ? 'grimoire' : r);
