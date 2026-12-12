@@ -872,7 +872,7 @@
   const apPts = (g) => { const f = AP_GRADES.find((x) => x[0] === g); return f ? f[2] : null; };
   const apTabs = (on) => '<nav class="apo-tabs appr-tabs" aria-label="Apprentices sections">' + [['', 'All lessons'], ['guide', 'Curriculum and assessment'], ['progress', 'Progress']].map((t) => '<a href="#/apprentices' + (t[0] ? '/' + t[0] : '') + '"' + (t[0] === on ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</a>').join('') + '</nav>';
   async function apLoad() {
-    const [ls, pr] = await Promise.all([q(sb.from('apprentice_lessons').select('id,seq,code,unit,title').order('seq')), q(sb.from('apprentice_progress').select('*'))]);
+    const [ls, pr] = await Promise.all([q(sb.from('apprentice_lessons').select('id,seq,code,unit,title,show_apprentice').order('seq')), q(sb.from('apprentice_progress').select('*'))]);
     const byId = {}; pr.forEach((p) => { byId[p.lesson_id] = p; });
     return { ls, byId };
   }
@@ -884,6 +884,16 @@
     if (parts[2] === 'edit') return apEdit(sub);
     return apLesson(sub);
   }
+
+  async function viewApprenticePublic() {
+    let rows = [];
+    try { rows = await q(sb.from('apprentice_syllabus').select('*').order('seq')); } catch (e) { rows = []; }
+    const units = [1, 2, 3, 4, 5, 6, 7, 8].map((u) => {
+      const items = rows.filter((r) => r.unit === u);
+      return '<section class="paper appr-unit appr-pubunit"><h2>' + esc(AP_UNITS[u]) + '</h2>' + (items.length ? '<div class="appr-pub-list">' + items.map((l) => '<details class="appr-pub"><summary><span class="appr-code">' + esc(l.code) + '</span> ' + esc(l.title) + '</summary><div class="body">' + md(l.objectives || '') + '</div></details>').join('') + '</div>' : '<p class="muted">Not yet revealed.</p>') + '</section>';
+    }).join('');
+    return { html: '<div class="paper appr-head"><p class="kicker">Hogwarts, 1890 – 1891</p><h1>The Bellamy Potions Apprenticeship</h1><p class="muted">A syllabus for the apprentice of Professor Amara Bellamy. Lessons appear here as they are set.</p></div>' + units };
+  }
   async function apOverview() {
     let d;
     try { d = await apLoad(); } catch (e) { return { html: '<div class="paper narrow"><h1>⚗️ Apprentices</h1><p>The Apprentices tables are not set up yet. Run <b>update_v24_apprentices.sql</b> in the Supabase SQL Editor, then reload.</p></div>' }; }
@@ -894,10 +904,10 @@
       const dn = items.filter((l) => d.byId[l.id] && d.byId[l.id].status !== 'not_taught').length;
       return '<section class="appr-unit"><h2>' + esc(AP_UNITS[u]) + ' <span class="pill">' + dn + '/' + items.length + ' taught</span></h2><div class="appr-list">' + items.map((l) => {
         const p = d.byId[l.id];
-        return '<a class="appr-card st-' + (p ? p.status : 'not_taught') + '" href="#/apprentices/' + l.id + '"><span class="appr-code">' + esc(l.code) + '</span><span class="appr-title">' + esc(l.title) + '</span><span class="appr-meta">' + (p && p.grade ? '<span class="pill gold">' + esc(p.grade) + '</span>' : '') + '<span class="pill">' + AP_STATUS[p ? p.status : 'not_taught'] + '</span></span></a>';
+        return '<a class="appr-card st-' + (p ? p.status : 'not_taught') + '" href="#/apprentices/' + l.id + '"><span class="appr-code">' + esc(l.code) + '</span><span class="appr-title">' + esc(l.title) + '</span><span class="appr-meta">' + (l.show_apprentice ? '<span class="pill" title="On the apprentice page">👁</span>' : '') + (p && p.grade ? '<span class="pill gold">' + esc(p.grade) + '</span>' : '') + '<span class="pill">' + AP_STATUS[p ? p.status : 'not_taught'] + '</span></span></a>';
       }).join('') + '</div></section>';
     }).join('');
-    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Apprentices</p><div class="paper appr-head"><h1>⚗️ The Bellamy Potions Apprenticeship</h1><p class="muted">1890–1891 · one apprentice · ' + done + ' of ' + lessons.length + ' lessons taught. Private to you.</p>' + apTabs('') + '<p>Start with <a href="#/apprentices/guide">the curriculum and assessment system</a>. Every lesson has Amara’s opening, tagged theory, questions with answers, a practical, an exercise, an assessment and private notes.</p></div>' + groups };
+    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Apprentices</p><div class="paper appr-head"><h1>⚗️ The Bellamy Potions Apprenticeship</h1><p class="muted">1890–1891 · one apprentice · ' + done + ' of ' + lessons.length + ' lessons taught. Private to you.</p>' + apTabs('') + '<p><a href="#/apprentice">Open the apprentice’s page</a> (share this link with him: <code>…/#/apprentice</code>; it shows only the lessons you tick).</p><p>Start with <a href="#/apprentices/guide">the curriculum and assessment system</a>. Every lesson has Amara’s opening, tagged theory, questions with answers, a practical, an exercise, an assessment and private notes.</p></div>' + groups };
   }
   async function apLesson(id) {
     const l = await q(sb.from('apprentice_lessons').select('*').eq('id', id).single());
@@ -906,7 +916,7 @@
     const prev = adj.find((x) => x.seq === l.seq - 1), next = adj.find((x) => x.seq === l.seq + 1);
     const isGuide = l.code === 'GUIDE';
     const sel = (name, opts, cur) => '<select data-ap="' + name + '"><option value="">—</option>' + opts.map((o) => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
-    const panel = isGuide ? '' : '<section class="paper appr-track" id="apTrack" data-id="' + l.id + '"><h2>📋 Progress for this lesson</h2><div class="appr-grid"><label class="field"><span>Status</span>' + sel('status', Object.keys(AP_STATUS).map((k) => [k, AP_STATUS[k]]), p.status).replace('<option value="">—</option>', '') + '</label><label class="field"><span>Grade</span>' + sel('grade', AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), p.grade) + '</label></div><details><summary>Strand grades (optional)</summary><div class="appr-grid">' + AP_STRANDS.map((s) => '<label class="field"><span>' + s[1] + '</span>' + sel('s:' + s[0], AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), (p.strands || {})[s[0]]) + '</label>').join('') + '</div></details><label class="field"><span>Notes on how it went</span><textarea data-ap="notes" rows="3" placeholder="What he said, what you decided, what to revisit…">' + esc(p.notes || '') + '</textarea></label><p class="muted small" id="apSaved">Changes save automatically.</p></section>';
+    const panel = isGuide ? '' : '<section class="paper appr-track" id="apTrack" data-id="' + l.id + '"><h2>📋 Progress for this lesson</h2><div class="appr-grid"><label class="field"><span>Status</span>' + sel('status', Object.keys(AP_STATUS).map((k) => [k, AP_STATUS[k]]), p.status).replace('<option value="">—</option>', '') + '</label><label class="field"><span>Grade</span>' + sel('grade', AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), p.grade) + '</label></div><details><summary>Strand grades (optional)</summary><div class="appr-grid">' + AP_STRANDS.map((s) => '<label class="field"><span>' + s[1] + '</span>' + sel('s:' + s[0], AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), (p.strands || {})[s[0]]) + '</label>').join('') + '</div></details><label class="field"><span>Notes on how it went</span><textarea data-ap="notes" rows="3" placeholder="What he said, what you decided, what to revisit…">' + esc(p.notes || '') + '</textarea></label><label class="check"><input type="checkbox" id="apShow"' + (l.show_apprentice ? ' checked' : '') + '> Show to apprentice (syllabus page: title and objectives only)</label><p class="muted small" id="apSaved">Changes save automatically.</p></section>';
     return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/apprentices">Apprentices</a> › ' + esc(l.code === 'GUIDE' ? 'Curriculum' : l.code) + '</p>' + apTabs(isGuide ? 'guide' : '') +
       '<article class="paper lesson-sheet ls-potions appr-sheet"><p class="kicker">' + esc(AP_UNITS[l.unit]) + (isGuide ? '' : ' · Lesson ' + esc(l.code)) + '</p><h1>' + esc(l.title) + '</h1>' +
       (l.objectives ? '<section class="les-sec les-obj"><h2>🎯 Lesson objectives</h2><div class="body">' + md(l.objectives) + '</div></section>' : '') +
@@ -923,7 +933,8 @@
           const row = { lesson_id: box.dataset.id, status: box.querySelector('[data-ap=status]').value || 'not_taught', grade: box.querySelector('[data-ap=grade]').value || null, strands, notes: box.querySelector('[data-ap=notes]').value, updated_at: new Date().toISOString() };
           try { await q(sb.from('apprentice_progress').upsert(row, { onConflict: 'lesson_id' })); $('#apSaved').textContent = 'Saved ✓'; } catch (e) { $('#apSaved').textContent = errMsg(e); }
         };
-        box.addEventListener('change', save);
+        $('#apShow').addEventListener('change', async (e) => { try { await q(sb.from('apprentice_lessons').update({ show_apprentice: e.target.checked }).eq('id', box.dataset.id)); $('#apSaved').textContent = e.target.checked ? 'Now on the apprentice page ✓' : 'Hidden from the apprentice page ✓'; } catch (er) { $('#apSaved').textContent = errMsg(er); } });
+        box.addEventListener('change', (e) => { if (e.target.id !== 'apShow') save(); });
         box.addEventListener('input', (e) => { if (e.target.matches('textarea')) { clearTimeout(t); t = setTimeout(save, 700); } });
       } };
   }
@@ -2740,13 +2751,14 @@
     document.body.classList.toggle('cc', isLogin); document.body.classList.toggle('pub', !isLogin);
     document.title = DIARY_TITLE;
     if (isLogin) { renderAuth(); return; }
+    if (/^#\/apprentice\/?$/.test(location.hash)) { publicPage(viewApprenticePublic); return; }
     publicPage();
   }
-  async function publicPage() {
+  async function publicPage(fn) {
     const tok = ++routeTok;
     $('#app').innerHTML = loadingHtml('diary');
     let view;
-    try { view = await viewPublicDiary(); } catch (e) { view = { html: '<div class="paper narrow"><h1>' + esc(DIARY_TITLE) + '</h1><p class="muted">The diary could not be opened right now. Please try again later.</p></div>' }; }
+    try { view = await (fn || viewPublicDiary)(); } catch (e) { view = { html: '<div class="paper narrow"><h1>' + esc(DIARY_TITLE) + '</h1><p class="muted">The diary could not be opened right now. Please try again later.</p></div>' }; }
     if (tok !== routeTok || me) return;
     $('#app').innerHTML = '<a class="pub-login" href="#/login">Login</a>' + view.html;
     if (view.after) view.after();
@@ -3140,6 +3152,7 @@
       if (r === 'home') view = await viewHome();
       else if (r === 'rp') view = viewRp();
       else if (r === 'public') view = await viewPublicDiary();
+      else if (r === 'apprentice') view = await viewApprenticePublic();
       else if (r === 'profile') view = await viewProfile(parts[1]);
       else if (r === 'member' && (can('members') || parts[1] === me.id)) view = await viewMember(parts[1]);
       else if (r === 'diary') view = await viewDiary(parts[1]);

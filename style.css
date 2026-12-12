@@ -2074,3 +2074,13 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .appr-table th, .appr-table td { text-align: left; padding: .55rem .6rem; border-bottom: 1px solid var(--line) }
 .table-wrap { overflow-x: auto }
 .appr-table th { white-space: nowrap }
+.appr-pub-list { display: grid; gap: .5rem }
+.appr-pub { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem 1rem }
+.appr-pub summary { cursor: pointer; font-weight: 700 }
+.appr-pubunit { margin: 1rem 0 }
+.appr-pubunit h2 { margin-top: 0 }
+.appr-pub { background: rgba(255,255,255,.7); color: #4a2a3c }
+.appr-pub summary { display: flex; gap: .6rem; align-items: baseline; list-style: none; text-align: left }
+.appr-pub summary::-webkit-details-marker { display: none }
+.appr-pub .body { margin-top: .5rem; font-weight: 400 }
+.appr-pub summary { justify-content: flex-start !important; gap: .6rem } .appr-pub summary::before { display: none !important }
