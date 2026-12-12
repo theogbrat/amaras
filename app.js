@@ -909,7 +909,7 @@
         return '<a class="appr-card st-' + (p ? p.status : 'not_taught') + '" href="#/apprentices/' + l.id + '"><span class="appr-code">' + esc(l.code) + '</span><span class="appr-title">' + esc(l.title) + '</span><span class="appr-meta">' + (l.show_apprentice ? '<span class="pill" title="On the apprentice page">👁</span>' : '') + (p && p.grade ? '<span class="pill gold">' + esc(p.grade) + '</span>' : '') + '<span class="pill">' + AP_STATUS[p ? p.status : 'not_taught'] + '</span></span></a>';
       }).join('') + '</div></section>';
     }).join('');
-    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Apprentices</p><div class="paper appr-head"><h1>⚗️ The Bellamy Potions Apprenticeship</h1><p class="muted">1890–1891 · one apprentice · ' + done + ' of ' + lessons.length + ' lessons taught. Private to you.</p>' + apTabs('') + '<p><a href="#/apprentice">Open the apprentice’s page</a> (share this link with him: <code>…/#/apprentice</code>; it shows only the lessons you tick).</p><p>Start with <a href="#/apprentices/guide">the curriculum and assessment system</a>. Every lesson has Amara’s opening, tagged theory, questions with answers, a practical, an exercise, an assessment and private notes.</p></div>' + groups };
+    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Apprentices</p><div class="paper appr-head"><h1>⚗️ The Bellamy Potions Apprenticeship</h1><p class="muted">1890–1891 · one apprentice · ' + done + ' of ' + lessons.length + ' lessons taught. Private to you.</p>' + apTabs('') + '<p><a href="#/apprentice">Open the apprentice’s page</a> (he signs in with his own login and sees only the lessons you tick).</p><p>Start with <a href="#/apprentices/guide">the curriculum and assessment system</a>. Every lesson has Amara’s opening, tagged theory, questions with answers, a practical, an exercise, an assessment and private notes.</p></div>' + groups };
   }
   async function apLesson(id) {
     const l = await q(sb.from('apprentice_lessons').select('*').eq('id', id).single());
@@ -2753,7 +2753,7 @@
     document.body.classList.toggle('cc', isLogin); document.body.classList.toggle('pub', !isLogin);
     document.title = DIARY_TITLE;
     if (isLogin) { renderAuth(); return; }
-    if (/^#\/apprentice\/?$/.test(location.hash)) { publicPage(viewApprenticePublic); return; }
+    if (/^#\/apprentice\/?$/.test(location.hash)) { location.hash = '#/login'; return; }
     publicPage();
   }
   async function publicPage(fn) {
