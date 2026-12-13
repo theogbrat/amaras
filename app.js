@@ -2059,7 +2059,7 @@
       const list = rows.filter((r) => !af.rs || r.status === af.rs);
       if (!list.length) return '<p class="empty">' + (rows.length ? 'No entries with that status.' : 'No experiments recorded yet. Start your first!') + '</p>';
       return '<div class="g-grid">' + list.map((r) => `<div class="gcard research"><span class="g-name">${esc(r.title)}</span><span class="g-tags"><span class="pill st-${esc(r.status.toLowerCase())}">${R_ICON[r.status]} ${esc(r.status)}</span>${r.shared ? '<span class="pill">Shared</span>' : '<span class="pill gold">🔒 Private</span>'}${r.potion ? '<a class="pill" href="#/apothecary/potion/' + r.potion.id + '">' + esc(r.potion.name) + '</a>' : ''}</span>
-        ${r.method ? '<span class="g-effect">' + esc(r.method) + '</span>' : ''}${r.results ? '<span class="g-effect"><b>Results:</b> ' + esc(r.results) + '</span>' : ''}
+        ${r.method ? '<details class="res-more"><summary>Method</summary><div class="body">' + md(r.method) + '</div></details>' : ''}${r.results ? '<span class="g-effect"><b>Results:</b> ' + esc(r.results) + '</span>' : ''}${r.notes ? '<details class="res-more"><summary>📝 Notes and questions</summary><div class="body">' + md(r.notes) + '</div></details>' : ''}
         <span class="muted small">${r.user_id === me.id ? 'Mine' : esc(r.who ? r.who.display_name : 'someone')} · ${fmtDate(r.updated_at)}</span>
         ${(r.user_id === me.id || me.is_owner) ? '<span><button class="btn tiny ghost" data-action="edit-research" data-id="' + r.id + '">Edit</button> <button class="btn tiny danger" data-action="del-research" data-id="' + r.id + '">Delete</button></span>' : ''}</div>`).join('') + '</div>';
     };

@@ -2085,3 +2085,4 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .appr-pub .body { margin-top: .5rem; font-weight: 400 }
 .appr-pub summary { justify-content: flex-start !important; gap: .6rem } .appr-pub summary::before { display: none !important }
 .appr-pub { background: var(--bg2) !important; color: var(--ink) !important; border-color: var(--line) } .appr-pub .appr-code { color: var(--pink-deep) }
+.res-more { margin: .35rem 0 } .res-more summary { cursor: pointer; font-weight: 700 } .res-more .body { margin-top: .4rem; font-size: .95rem }
