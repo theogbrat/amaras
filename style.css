@@ -2086,3 +2086,15 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .appr-pub summary { justify-content: flex-start !important; gap: .6rem } .appr-pub summary::before { display: none !important }
 .appr-pub { background: var(--bg2) !important; color: var(--ink) !important; border-color: var(--line) } .appr-pub .appr-code { color: var(--pink-deep) }
 .res-more { margin: .35rem 0 } .res-more summary { cursor: pointer; font-weight: 700 } .res-more .body { margin-top: .4rem; font-size: .95rem }
+
+/* apprentice page: overview */
+.appr-quote { margin: 1rem 0; padding: .6rem 1rem; border-left: .3rem solid var(--pink-deep); font-style: italic; background: var(--bg2) }
+.appr-quote cite { display: block; margin-top: .3rem; font-style: normal; font-size: .85rem; opacity: .75 }
+.appr-quote cite::before { content: '— ' }
+.appr-facts { display: flex; flex-wrap: wrap; gap: .4rem }
+.appr-how li { margin: .45rem 0 }
+.appr-strands { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem; margin: .75rem 0 1rem }
+.appr-strands div { display: flex; flex-direction: column; gap: .2rem; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg2) }
+.appr-strands span { font-size: .9rem; opacity: .85 }
+.appr-goal { font-size: .95rem }
+.appr-syl-h { margin: 1.75rem 0 .25rem; text-align: center }

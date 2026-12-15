@@ -887,14 +887,52 @@
     return apLesson(sub);
   }
 
+  // What the apprentice sees about each unit: lesson count and what he will be able to do by the end.
+  const AP_PUB_UNITS = {
+    1: [7, 'What a potion actually is, where its power comes from, what you as the brewer add to it, and how to keep a notebook and a workstation the way a potioneer should.', 'Tell a potion from a mere mixture and say why; separate what you saw from what you think it means; set up and clear a station safely.'],
+    2: [9, 'Ingredients: botanical, creature-derived and mineral; the roles they play in a recipe; how cutting, crushing, juicing and steeping change them; and which pairs agree or quarrel. Ends with your first guided brew, a Wiggenweld Potion.', 'Classify an ingredient, name its role in a recipe, and predict with a reason whether two ingredients will work together.'],
+    3: [6, 'Colour: where it comes from, how it changes as a brew cooks, and how to read clarity, glow and depth. Above all, why a colour is evidence and never proof.', 'Explain why a brew is the colour it is in that recipe, and tell a healthy colour change from a warning sign.'],
+    4: [7, 'The mechanics of the cauldron: heat, stirring, the order and timing of additions, vessels, and strength and stability. Includes a controlled brew of the Edurus Potion and a practical examination.', 'Say what heat, stirring, order and timing each do to a brew, and brew a simple potion under control with a full record.'],
+    5: [6, 'When things go wrong: diagnosing failed brews, contamination, strange reactions, unstable and dangerous brews, and safe disposal. Ends with an assessed blind diagnosis.', 'Work out why a brew failed from its evidence, and recognise a dangerous brew before it is too late.'],
+    6: [7, 'Six real potions studied in depth: Wiggenweld, Edurus, Focus, Maxima, Invisibility and Thunderbrew. For each, what is known and what is only theory.', 'Analyse a potion by its ingredients, process and effect, and compare potions with one another.'],
+    7: [7, 'Research: making a hypothesis, mapping how ingredients interact, fair tests and controls, keeping a record others could repeat, refining a recipe, and the ethics of experiment. Ends with a draft research proposal.', 'Design a fair test, keep a record a stranger could follow, and argue where an experiment must stop.'],
+    8: [5, 'The final examination: an unknown potion to identify, a practical brew, a failed brew to diagnose, and your own research proposal to defend. Professor Bellamy gives her verdict in person.', 'Show that you can work as a potioneer on your own.']
+  };
   async function viewApprenticePublic() {
     let rows = [];
     try { rows = await q(sb.from('apprentice_syllabus').select('*').order('seq')); } catch (e) { rows = []; }
+    const total = Object.keys(AP_PUB_UNITS).reduce((a, k) => a + AP_PUB_UNITS[k][0], 0);
+    const latest = rows.length ? rows[rows.length - 1] : null;
+    const head = '<div class="paper appr-head"><p class="kicker">Hogwarts, 1890 – 1891</p><h1>The Bellamy Potions Apprenticeship</h1>' +
+      '<p>An advanced, one-to-one apprenticeship in Potions under Professor Amara Bellamy. It is not about following recipes. By the end you should be able to <b>explain</b> why a potion behaves as it does, <b>analyse</b> one you have never seen, and eventually <b>predict</b> what a new one will do.</p>' +
+      '<blockquote class="appr-quote">“I do not wish to hear that a potion turned green. I wish to hear why.”<cite>Professor Amara Bellamy</cite></blockquote>' +
+      '<div class="appr-facts"><span class="pill">8 units</span><span class="pill">' + total + ' lessons</span><span class="pill">' + rows.length + ' revealed so far</span>' + (latest ? '<span class="pill gold">Latest: ' + esc(latest.code) + '</span>' : '') + '</div></div>';
+    const how = '<section class="paper appr-unit"><h2>📜 How the apprenticeship works</h2><ul class="appr-how">' +
+      '<li><b>One lesson at a time.</b> Each session is short and taught in person. Lessons appear on this page as the Professor sets them.</li>' +
+      '<li><b>Every session opens with a question</b> on the last lesson. If you cannot answer it, the lesson is gone over again before you move on.</li>' +
+      '<li><b>Keep a notebook.</b> Write it in three columns: <i>what I saw</i>, <i>what I infer</i>, <i>what I suspect</i>. Never mix them.</li>' +
+      '<li><b>Know what kind of claim you are making.</b> The Professor marks what is <span class="pill">Canon</span> (established), what is <span class="pill">Theory</span> (a reasonable reading of it) and what is <span class="pill">Original</span> (her own working view, always prefaced “in my view”).</li>' +
+      '<li><b>You will be allowed to fail.</b> A ruined brew is not wasted. It is graded on how well you work out what went wrong.</li>' +
+      '</ul></section>';
+    const assess = '<section class="paper appr-unit"><h2>🎓 How you are assessed</h2>' +
+      '<p>Nothing counts as learned until the Professor has seen you show it. Each lesson is judged on whichever of six strands it touches:</p>' +
+      '<div class="appr-strands">' + [['Theory', 'Can you explain the mechanism, not just the fact?'], ['Reasoning', 'Can you predict what will happen, and defend it?'], ['Observation and record', 'Do you keep what you saw apart from what you think it means?'], ['Practical brewing', 'Do you prepare, add, heat and stir correctly and safely?'], ['Diagnosis', 'Can you work out why something went wrong?'], ['Research and originality', 'Can you ask a testable question and design a fair test?']].map((x) => '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>').join('') + '</div>' +
+      '<div class="table-wrap"><table class="calc appr-table"><thead><tr><th>Grade</th><th>What it means</th></tr></thead><tbody>' +
+      '<tr><td><b>O</b> · Outstanding</td><td>Explains the mechanism, predicts correctly, could teach it back, and names the limits of what you know.</td></tr>' +
+      '<tr><td><b>E</b> · Exceeds Expectations</td><td>Secure, with a small gap or a little overconfidence.</td></tr>' +
+      '<tr><td><b>A</b> · Acceptable</td><td>Follows the reasoning when prompted, but falls back on “it is magic” or on memory.</td></tr>' +
+      '<tr><td><b>P</b> · Poor</td><td>Can repeat the facts but cannot apply them.</td></tr>' +
+      '<tr><td><b>D</b> · Dreadful</td><td>Has not understood, or has guessed.</td></tr></tbody></table></div>' +
+      '<p><b>Unit gates.</b> Each unit ends with a review. To go on you need at least E in Theory and Reasoning and at least A in everything else. Miss a gate and you repeat the weakest lessons and try again. It is information, not punishment.</p>' +
+      '<p><b>The final verdict.</b> After Unit VIII your examination grades are averaged into a final classification, which the Professor gives you herself, with her reasons. Effort is noticed, but it is understanding that is graded.</p></section>';
     const units = [1, 2, 3, 4, 5, 6, 7, 8].map((u) => {
       const items = rows.filter((r) => r.unit === u);
-      return '<section class="paper appr-unit appr-pubunit"><h2>' + esc(AP_UNITS[u]) + '</h2>' + (items.length ? '<div class="appr-pub-list">' + items.map((l) => '<details class="appr-pub"><summary><span class="appr-code">' + esc(l.code) + '</span> ' + esc(l.title) + '</summary><div class="body">' + md(l.objectives || '') + '</div></details>').join('') + '</div>' : '<p class="muted">Not yet revealed.</p>') + '</section>';
+      const info = AP_PUB_UNITS[u];
+      return '<section class="paper appr-unit appr-pubunit"><h2>' + esc(AP_UNITS[u]) + ' <span class="pill">' + items.length + ' / ' + info[0] + ' revealed</span></h2>' +
+        '<p>' + esc(info[1]) + '</p><p class="appr-goal"><b>By the end:</b> ' + esc(info[2]) + '</p>' +
+        (items.length ? '<div class="appr-pub-list">' + items.map((l) => '<details class="appr-pub"><summary><span class="appr-code">' + esc(l.code) + '</span> ' + esc(l.title) + '</summary><div class="body">' + md(l.objectives || '') + '</div></details>').join('') + '</div>' : '<p class="muted">Lessons not yet revealed.</p>') + '</section>';
     }).join('');
-    return { html: '<div class="paper appr-head"><p class="kicker">Hogwarts, 1890 – 1891</p><h1>The Bellamy Potions Apprenticeship</h1><p class="muted">A syllabus for the apprentice of Professor Amara Bellamy. Lessons appear here as they are set.</p></div>' + units };
+    return { html: head + how + assess + '<h2 class="appr-syl-h">The syllabus</h2>' + units };
   }
   async function apOverview() {
     let d;
