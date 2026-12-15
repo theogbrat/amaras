@@ -2098,3 +2098,16 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .appr-strands span { font-size: .9rem; opacity: .85 }
 .appr-goal { font-size: .95rem }
 .appr-syl-h { margin: 1.75rem 0 .25rem; text-align: center }
+
+/* apprentice page: lesson cards, feedback, glossary */
+.appr-pub summary { flex-wrap: wrap }
+.appr-pub-t { flex: 1 1 12rem }
+.appr-badges { display: inline-flex; gap: .3rem; margin-left: auto }
+.appr-sub { font-size: .95rem; margin: 1rem 0 .3rem }
+.appr-feedback { margin-top: .75rem; padding: .5rem .9rem .7rem; border-left: .3rem solid #d9a441; border-radius: .4rem; background: var(--card) }
+.appr-now { border-left: .35rem solid var(--pink-deep) }
+.appr-gloss { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: .6rem; margin: .75rem 0 0 }
+.appr-gloss div { padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg2) }
+.appr-gloss dt { font-weight: 800; display: flex; justify-content: space-between; gap: .5rem; align-items: baseline }
+.appr-gloss dd { margin: .25rem 0 0; font-size: .92rem }
+.appr-forhim { border-top: 1px dashed var(--line); padding-top: .5rem }

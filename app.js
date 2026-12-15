@@ -925,14 +925,36 @@
       '<tr><td><b>D</b> · Dreadful</td><td>Has not understood, or has guessed.</td></tr></tbody></table></div>' +
       '<p><b>Unit gates.</b> Each unit ends with a review. To go on you need at least E in Theory and Reasoning and at least A in everything else. Miss a gate and you repeat the weakest lessons and try again. It is information, not punishment.</p>' +
       '<p><b>The final verdict.</b> After Unit VIII your examination grades are averaged into a final classification, which the Professor gives you herself, with her reasons. Effort is noticed, but it is understanding that is graded.</p></section>';
+    const gradeName = (g) => { const f = AP_GRADES.find((x) => x[0] === g); return f ? f[0] + ' · ' + f[1] : g; };
+    const lessonCard = (l) => {
+      const taught = l.status && l.status !== 'not_taught';
+      const badges = (taught ? '<span class="pill st-done">' + (l.status === 'confirmed' ? 'Assessed' : 'Taught') + '</span>' : '<span class="pill">Coming up</span>') + (l.grade ? '<span class="pill gold">' + esc(l.grade) + '</span>' : '');
+      let inner = '<h3 class="appr-sub">🎯 Objectives</h3>' + md(l.objectives || '');
+      if (l.summary) inner += '<h3 class="appr-sub">📝 Lesson summary</h3>' + md(l.summary);
+      if (l.homework) inner += '<h3 class="appr-sub">📚 Your task</h3>' + md(l.homework);
+      if (l.grade || l.feedback) inner += '<div class="appr-feedback"><h3 class="appr-sub">🖋 From Professor Bellamy</h3>' + (l.grade ? '<p><b>Grade:</b> ' + esc(gradeName(l.grade)) + '</p>' : '') + (l.feedback ? md(l.feedback) : '') + '</div>';
+      if (!taught) inner += '<p class="muted small">The summary and your task appear here once the lesson has been taught.</p>';
+      return '<details class="appr-pub"' + (l === current ? ' open' : '') + '><summary><span class="appr-code">' + esc(l.code) + '</span> <span class="appr-pub-t">' + esc(l.title) + '</span><span class="appr-badges">' + badges + '</span></summary><div class="body">' + inner + '</div></details>';
+    };
+    const taughtRows = rows.filter((r) => r.status && r.status !== 'not_taught');
+    const current = taughtRows.length ? taughtRows[taughtRows.length - 1] : null;
     const units = [1, 2, 3, 4, 5, 6, 7, 8].map((u) => {
       const items = rows.filter((r) => r.unit === u);
       const info = AP_PUB_UNITS[u];
       return '<section class="paper appr-unit appr-pubunit"><h2>' + esc(AP_UNITS[u]) + ' <span class="pill">' + items.length + ' / ' + info[0] + ' revealed</span></h2>' +
         '<p>' + esc(info[1]) + '</p><p class="appr-goal"><b>By the end:</b> ' + esc(info[2]) + '</p>' +
-        (items.length ? '<div class="appr-pub-list">' + items.map((l) => '<details class="appr-pub"><summary><span class="appr-code">' + esc(l.code) + '</span> ' + esc(l.title) + '</summary><div class="body">' + md(l.objectives || '') + '</div></details>').join('') + '</div>' : '<p class="muted">Lessons not yet revealed.</p>') + '</section>';
+        (items.length ? '<div class="appr-pub-list">' + items.map(lessonCard).join('') + '</div>' : '<p class="muted">Lessons not yet revealed.</p>') + '</section>';
     }).join('');
-    return { html: head + how + assess + '<h2 class="appr-syl-h">The syllabus</h2>' + units };
+    // Glossary: every "- **Term** — definition" line from taught lessons, alphabetical
+    const gl = [];
+    taughtRows.forEach((r) => String(r.terms || '').replace(/\r/g, '').split('\n').forEach((ln) => {
+      const m = ln.match(/^\s*[-*]\s+\*\*(.+?)\*\*\s*[—–-]\s*(.+)$/);
+      if (m) gl.push({ t: m[1], d: m[2], c: r.code });
+    }));
+    gl.sort((a, b) => a.t.localeCompare(b.t));
+    const glossary = gl.length ? '<section class="paper appr-unit" id="glossary"><h2>📖 Glossary <span class="pill">' + gl.length + ' terms</span></h2><p class="muted">Every term from the lessons taught so far. It grows as you go.</p><dl class="appr-gloss">' + gl.map((g) => '<div><dt>' + esc(g.t) + ' <span class="appr-code">' + esc(g.c) + '</span></dt><dd>' + inline(g.d) + '</dd></div>').join('') + '</dl></section>' : '';
+    const nowBox = current ? '<section class="paper appr-unit appr-now"><h2>⏳ Before your next lesson</h2><p>Your most recent lesson was <b>' + esc(current.code) + ' · ' + esc(current.title) + '</b>.' + (current.homework ? ' Your task for it is under that lesson below.' : '') + '</p>' + (function () { const m = String(current.summary || '').match(/\*\*Next lesson opens with:\*\*\s*(.+)/); return m ? '<p><b>Be ready to answer:</b> ' + inline(m[1].trim()) + '</p>' : ''; })() + '</section>' : '';
+    return { html: head + nowBox + how + assess + '<h2 class="appr-syl-h">The syllabus</h2>' + units + glossary };
   }
   async function apOverview() {
     let d;
@@ -951,18 +973,19 @@
   }
   async function apLesson(id) {
     const l = await q(sb.from('apprentice_lessons').select('*').eq('id', id).single());
-    const p = (await q(sb.from('apprentice_progress').select('*').eq('lesson_id', id).maybeSingle())) || { status: 'not_taught', grade: null, strands: {}, notes: '' };
+    const p = (await q(sb.from('apprentice_progress').select('*').eq('lesson_id', id).maybeSingle())) || { status: 'not_taught', grade: null, strands: {}, notes: '', feedback: '' };
     const adj = await q(sb.from('apprentice_lessons').select('id,code,title,seq').in('seq', [l.seq - 1, l.seq + 1]));
     const prev = adj.find((x) => x.seq === l.seq - 1), next = adj.find((x) => x.seq === l.seq + 1);
     const isGuide = l.code === 'GUIDE';
     const sel = (name, opts, cur) => '<select data-ap="' + name + '"><option value="">—</option>' + opts.map((o) => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
-    const panel = isGuide ? '' : '<section class="paper appr-track" id="apTrack" data-id="' + l.id + '"><h2>📋 Progress for this lesson</h2><div class="appr-grid"><label class="field"><span>Status</span>' + sel('status', Object.keys(AP_STATUS).map((k) => [k, AP_STATUS[k]]), p.status).replace('<option value="">—</option>', '') + '</label><label class="field"><span>Grade</span>' + sel('grade', AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), p.grade) + '</label></div><details><summary>Strand grades (optional)</summary><div class="appr-grid">' + AP_STRANDS.map((s) => '<label class="field"><span>' + s[1] + '</span>' + sel('s:' + s[0], AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), (p.strands || {})[s[0]]) + '</label>').join('') + '</div></details><label class="field"><span>Notes on how it went</span><textarea data-ap="notes" rows="3" placeholder="What he said, what you decided, what to revisit…">' + esc(p.notes || '') + '</textarea></label><label class="check"><input type="checkbox" id="apShow"' + (l.show_apprentice ? ' checked' : '') + '> Show to apprentice (syllabus page: title and objectives only)</label><p class="muted small" id="apSaved">Changes save automatically.</p></section>';
+    const panel = isGuide ? '' : '<section class="paper appr-track" id="apTrack" data-id="' + l.id + '"><h2>📋 Progress for this lesson</h2><div class="appr-grid"><label class="field"><span>Status</span>' + sel('status', Object.keys(AP_STATUS).map((k) => [k, AP_STATUS[k]]), p.status).replace('<option value="">—</option>', '') + '</label><label class="field"><span>Grade</span>' + sel('grade', AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), p.grade) + '</label></div><details><summary>Strand grades (optional)</summary><div class="appr-grid">' + AP_STRANDS.map((s) => '<label class="field"><span>' + s[1] + '</span>' + sel('s:' + s[0], AP_GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]), (p.strands || {})[s[0]]) + '</label>').join('') + '</div></details><label class="field"><span>Notes on how it went</span><textarea data-ap="notes" rows="3" placeholder="What he said, what you decided, what to revisit…">' + esc(p.notes || '') + '</textarea><small>Private: he never sees these.</small></label><label class="field"><span>Feedback for the apprentice</span><textarea data-ap="feedback" rows="3" placeholder="One or two lines from Amara. He sees this, with his grade, once the lesson is Taught.">' + esc(p.feedback || '') + '</textarea></label><label class="check"><input type="checkbox" id="apShow"' + (l.show_apprentice ? ' checked' : '') + '> Show to apprentice (title and objectives; once Taught, also the summary, homework, grade and feedback)</label><p class="muted small" id="apSaved">Changes save automatically.</p></section>';
     return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/apprentices">Apprentices</a> › ' + esc(l.code === 'GUIDE' ? 'Curriculum' : l.code) + '</p>' + apTabs(isGuide ? 'guide' : '') +
       '<article class="paper lesson-sheet ls-potions appr-sheet"><p class="kicker">' + esc(AP_UNITS[l.unit]) + (isGuide ? '' : ' · Lesson ' + esc(l.code)) + '</p><h1>' + esc(l.title) + '</h1>' +
       (l.objectives ? '<section class="les-sec les-obj"><h2>🎯 Lesson objectives</h2><div class="body">' + md(l.objectives) + '</div></section>' : '') +
       '<section class="les-sec"><h2>📜 ' + (isGuide ? 'The programme' : 'The lesson') + '</h2><div class="body">' + md(l.body) + '</div></section>' +
       (l.discussion ? '<section class="les-sec les-disc"><h2>💬 Guided discussion</h2><div class="body">' + md(l.discussion) + '</div></section>' : '') +
       (l.homework ? '<section class="les-sec les-hw"><h2>📚 Homework</h2><div class="body">' + md(l.homework) + '</div></section>' : '') +
+      (!isGuide && (l.summary || l.terms) ? '<section class="les-sec appr-forhim"><h2>👁 What the apprentice sees after this lesson</h2><p class="muted small">Shown on his page once the lesson is marked Taught, with the homework above.</p>' + (l.summary ? '<h3>Lesson summary</h3><div class="body">' + md(l.summary) + '</div>' : '') + (l.terms ? '<h3>Glossary terms</h3><div class="body">' + md(l.terms) + '</div>' : '') + '</section>' : '') +
       '<div class="lesson-actions"><a class="btn ghost" href="#/apprentices/' + l.id + '/edit">Edit</a><button class="btn ghost" onclick="window.print()">🖨 Print</button></div></article>' + panel +
       '<p class="appr-nav">' + (prev ? '<a href="#/apprentices/' + prev.id + '">← ' + esc(prev.code === 'GUIDE' ? 'Curriculum' : prev.code) + '</a>' : '<span></span>') + '<a href="#/apprentices">All lessons</a>' + (next ? '<a href="#/apprentices/' + next.id + '">' + esc(next.code) + ' →</a>' : '<span></span>') + '</p>',
       after() {
@@ -970,7 +993,7 @@
         let t = null;
         const save = async () => {
           const strands = {}; box.querySelectorAll('[data-ap^="s:"]').forEach((e) => { if (e.value) strands[e.dataset.ap.slice(2)] = e.value; });
-          const row = { lesson_id: box.dataset.id, status: box.querySelector('[data-ap=status]').value || 'not_taught', grade: box.querySelector('[data-ap=grade]').value || null, strands, notes: box.querySelector('[data-ap=notes]').value, updated_at: new Date().toISOString() };
+          const row = { lesson_id: box.dataset.id, status: box.querySelector('[data-ap=status]').value || 'not_taught', grade: box.querySelector('[data-ap=grade]').value || null, strands, notes: box.querySelector('[data-ap=notes]').value, feedback: box.querySelector('[data-ap=feedback]').value, updated_at: new Date().toISOString() };
           try { await q(sb.from('apprentice_progress').upsert(row, { onConflict: 'lesson_id' })); $('#apSaved').textContent = 'Saved ✓'; } catch (e) { $('#apSaved').textContent = errMsg(e); }
         };
         $('#apShow').addEventListener('change', async (e) => { try { await q(sb.from('apprentice_lessons').update({ show_apprentice: e.target.checked }).eq('id', box.dataset.id)); $('#apSaved').textContent = e.target.checked ? 'Now on the apprentice page ✓' : 'Hidden from the apprentice page ✓'; } catch (er) { $('#apSaved').textContent = errMsg(er); } });
@@ -985,12 +1008,14 @@
       '<label class="field"><span>Objectives</span><textarea name="objectives" rows="4">' + esc(l.objectives || '') + '</textarea></label>' +
       '<label class="field"><span>The lesson</span><textarea name="body" rows="24">' + esc(l.body || '') + '</textarea><small>## heading · - bullet · &gt; Amara speaking · **bold** · *italic* · --- line</small></label>' +
       '<label class="field"><span>Guided discussion</span><textarea name="discussion" rows="10">' + esc(l.discussion || '') + '</textarea></label>' +
-      '<label class="field"><span>Homework</span><textarea name="homework" rows="4">' + esc(l.homework || '') + '</textarea></label>' +
+      '<label class="field"><span>Homework</span><textarea name="homework" rows="4">' + esc(l.homework || '') + '</textarea><small>The apprentice sees this once the lesson is marked Taught.</small></label>' +
+      (l.code === 'GUIDE' ? '' : '<label class="field"><span>Lesson summary (for the apprentice)</span><textarea name="summary" rows="8">' + esc(l.summary || '') + '</textarea><small>Shown to him once the lesson is Taught. End with a line starting <b>**Next lesson opens with:**</b> and it appears in his “Before your next lesson” box.</small></label>' +
+      '<label class="field"><span>Glossary terms (for the apprentice)</span><textarea name="terms" rows="6">' + esc(l.terms || '') + '</textarea><small>One per line: <b>- **Term** — definition</b>. They join his glossary once the lesson is Taught.</small></label>') +
       '<p id="apMsg" class="form-msg" role="alert"></p><div class="dialog-actions"><a class="btn ghost" href="#/apprentices/' + id + '">Cancel</a><button class="btn" type="submit">Save changes</button></div></form>',
       after() {
         $('#apForm').addEventListener('submit', async (e) => {
           e.preventDefault(); const fd = new FormData(e.target);
-          try { await q(sb.from('apprentice_lessons').update({ title: String(fd.get('title')).trim(), objectives: fd.get('objectives') || '', body: fd.get('body') || '', discussion: fd.get('discussion') || '', homework: fd.get('homework') || '', updated_at: new Date().toISOString() }).eq('id', id)); toast('Saved ✓'); location.hash = '#/apprentices/' + id; }
+          try { await q(sb.from('apprentice_lessons').update({ title: String(fd.get('title')).trim(), objectives: fd.get('objectives') || '', body: fd.get('body') || '', discussion: fd.get('discussion') || '', homework: fd.get('homework') || '', ...(l.code === 'GUIDE' ? {} : { summary: fd.get('summary') || '', terms: fd.get('terms') || '' }), updated_at: new Date().toISOString() }).eq('id', id)); toast('Saved ✓'); location.hash = '#/apprentices/' + id; }
           catch (err) { $('#apMsg').textContent = errMsg(err); }
         });
       } };
