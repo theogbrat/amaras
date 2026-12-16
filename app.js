@@ -868,11 +868,11 @@
      Apprentices: the Potions apprenticeship (owner only)
   ================================================================= */
   const AP_UNITS = ['The Curriculum Guide', 'Unit I — The Foundations of Potioneering', 'Unit II — Magical Ingredient Theory', 'Unit III — Chromatic Alchemy', 'Unit IV — The Mechanics of Brewing', 'Unit V — Potion Analysis and Troubleshooting', 'Unit VI — Applied Potion Studies', 'Unit VII — Advanced Experimental Alchemy', 'Unit VIII — The Final Examination'];
-  const AP_GRADES = [['O', 'Outstanding', 4], ['E', 'Exceeds Expectations', 3], ['A', 'Acceptable', 2], ['P', 'Poor', 1], ['D', 'Dreadful', 0]];
+  const AP_GRADES = [['O', 'Outstanding', 4], ['E', 'Exceeds Expectations', 3], ['A', 'Acceptable', 2], ['P', 'Poor', 1], ['D', 'Dreadful', 0], ['T', 'Troll', 0]];
   const AP_STRANDS = [['theory', 'Theory'], ['reasoning', 'Reasoning'], ['observation', 'Observation and record'], ['practical', 'Practical brewing'], ['diagnosis', 'Diagnosis'], ['research', 'Research and originality']];
-  const AP_STATUS = { not_taught: 'Not taught yet', taught: 'Taught', confirmed: 'Assessed' };
+  const AP_STATUS = { not_taught: 'Not taught yet', taught: 'Taught', confirmed: 'Completed' };
   const apPts = (g) => { const f = AP_GRADES.find((x) => x[0] === g); return f ? f[2] : null; };
-  const apTabs = (on) => '<nav class="apo-tabs appr-tabs" aria-label="Apprentices sections">' + [['', 'All lessons'], ['notebook', 'Notebooks'], ['progress', 'Progress'], ['guide', 'Curriculum and assessment']].map((t) => '<a href="#/apprentices' + (t[0] ? '/' + t[0] : '') + '"' + (t[0] === on ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</a>').join('') + '</nav>';
+  const apTabs = (on) => '<nav class="apo-tabs appr-tabs" aria-label="Apprentices sections">' + [['', 'All lessons'], ['notebook', 'Notebooks'], ['progress', 'Progress'], ['guide', 'Curriculum and assessment'], ['manage', '⚗ The Apothecary']].map((t) => '<a href="#/apprentices' + (t[0] ? '/' + t[0] : '') + '"' + (t[0] === on ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</a>').join('') + '</nav>';
   const AP_SEL_KEY = 'apprSel';
   const NO_ID = '00000000-0000-0000-0000-000000000000';
   const apName = (a) => a ? (a.display_name || a.username) : 'no apprentice';
@@ -899,6 +899,7 @@
     if (sub === 'progress') return apProgress();
     if (sub === 'notebook') return apNotebook(parts[2]);
     if (sub === 'add') return apAdd();
+    if (sub === 'manage') return window.ApothecaryAdmin ? window.ApothecaryAdmin.view(parts.slice(2), { sb, q, esc, md, toast, errMsg, route, toEmail, genCode, CFG, fmtDate, me, AP_GRADES, apTabs, AP_SEL_KEY, $ }) : { html: '<div class="paper"><h1>The Apothecary</h1><p>The management module did not load. Reload the page.</p></div>' };
     if (sub === 'guide') { const g = await q(sb.from('apprentice_lessons').select('id').eq('code', 'GUIDE').maybeSingle()); if (g) return apLesson(g.id); }
     if (parts[2] === 'edit') return apEdit(sub);
     return apLesson(sub);
@@ -913,7 +914,7 @@
     5: [6, 'When things go wrong: diagnosing failed brews, contamination, strange reactions, unstable and dangerous brews, and safe disposal. Ends with an assessed blind diagnosis.', 'Work out why a brew failed from its evidence, and recognise a dangerous brew before it is too late.'],
     6: [7, 'Six real potions studied in depth: Wiggenweld, Edurus, Focus, Maxima, Invisibility and Thunderbrew. For each, what is known and what is only theory.', 'Analyse a potion by its ingredients, process and effect, and compare potions with one another.'],
     7: [7, 'Research: making a hypothesis, mapping how ingredients interact, fair tests and controls, keeping a record others could repeat, refining a recipe, and the ethics of experiment. Ends with a draft research proposal.', 'Design a fair test, keep a record a stranger could follow, and argue where an experiment must stop.'],
-    8: [5, 'The final examination: an unknown potion to identify, a practical brew, a failed brew to diagnose, and your own research proposal to defend. Professor Bellamy gives her verdict in person.', 'Show that you can work as a potioneer on your own.']
+    8: [5, 'The final examination: an unknown potion to identify, a practical brew, a failed brew to diagnose, and your own research proposal to defend. Mistress Bellamy gives her verdict in person.', 'Show that you can work as a potioneer on your own.']
   };
   async function viewApprenticePublic() {
     let rows = [];
@@ -924,8 +925,8 @@
     const total = Object.keys(AP_PUB_UNITS).reduce((a, k) => a + AP_PUB_UNITS[k][0], 0);
     const latest = rows.length ? rows[rows.length - 1] : null;
     const head = ownerNote + '<div class="paper appr-head"><p class="kicker">Hogwarts, 1890 – 1891</p><h1>The Bellamy Potions Apprenticeship</h1>' +
-      '<p>An advanced, one-to-one apprenticeship in Potions under Professor Amara Bellamy. It is not about following recipes. By the end you should be able to <b>explain</b> why a potion behaves as it does, <b>analyse</b> one you have never seen, and eventually <b>predict</b> what a new one will do.</p>' +
-      '<blockquote class="appr-quote">“I do not wish to hear that a potion turned green. I wish to hear why.”<cite>Professor Amara Bellamy</cite></blockquote>' +
+      '<p>An advanced, one-to-one apprenticeship in Potions under Mistress Amara Bellamy. It is not about following recipes. By the end you should be able to <b>explain</b> why a potion behaves as it does, <b>analyse</b> one you have never seen, and eventually <b>predict</b> what a new one will do.</p>' +
+      '<blockquote class="appr-quote">“I do not wish to hear that a potion turned green. I wish to hear why.”<cite>Mistress Amara Bellamy</cite></blockquote>' +
       '<div class="appr-facts"><span class="pill">8 units</span><span class="pill">' + total + ' lessons</span><span class="pill">' + rows.length + ' revealed so far</span>' + (latest ? '<span class="pill gold">Latest: ' + esc(latest.code) + '</span>' : '') + '</div></div>';
     const how = '<section class="paper appr-unit"><h2>📜 How the apprenticeship works</h2><ul class="appr-how">' +
       '<li><b>One lesson at a time.</b> Each session is short and taught in person. Lessons appear on this page as the Professor sets them.</li>' +
@@ -952,7 +953,7 @@
       let inner = '<h3 class="appr-sub">🎯 Objectives</h3>' + md(l.objectives || '');
       if (l.summary) inner += '<h3 class="appr-sub">📝 Lesson summary</h3>' + md(l.summary);
       if (l.homework) { const hn = hwBy[l.id]; inner += '<h3 class="appr-sub">📚 Your task</h3>' + md(l.homework) + '<p class="appr-hand"><a class="btn' + (hn && hn.status !== 'draft' ? ' ghost' : '') + '" href="#/notebook/task/' + l.id + '">' + (!hn ? '✍️ Write it in my notebook' : hn.status === 'draft' ? '✍️ Carry on with my draft' : hn.status === 'handed_in' ? '📓 Handed in: open it' : '📓 Marked: read the reply') + '</a>' + (hn ? ' ' + nbPill(hn) : '') + '</p>'; }
-      if (l.grade || l.feedback) inner += '<div class="appr-feedback"><h3 class="appr-sub">🖋 From Professor Bellamy</h3>' + (l.grade ? '<p><b>Grade:</b> ' + esc(gradeName(l.grade)) + '</p>' : '') + (l.feedback ? md(l.feedback) : '') + '</div>';
+      if (l.grade || l.feedback) inner += '<div class="appr-feedback"><h3 class="appr-sub">🖋 From Mistress Bellamy</h3>' + (l.grade ? '<p><b>Grade:</b> ' + esc(gradeName(l.grade)) + '</p>' : '') + (l.feedback ? md(l.feedback) : '') + '</div>';
       if (!taught) inner += '<p class="muted small">The summary and your task appear here once the lesson has been taught.</p>';
       return '<details class="appr-pub"' + (l === current ? ' open' : '') + '><summary><span class="appr-code">' + esc(l.code) + '</span> <span class="appr-pub-t">' + esc(l.title) + '</span><span class="appr-badges">' + badges + '</span></summary><div class="body">' + inner + '</div></details>';
     };
@@ -989,7 +990,7 @@
         return '<a class="appr-card st-' + (p ? p.status : 'not_taught') + '" href="#/apprentices/' + l.id + '"><span class="appr-code">' + esc(l.code) + '</span><span class="appr-title">' + esc(l.title) + '</span><span class="appr-meta">' + (d.rev.has(l.id) ? '<span class="pill" title="Revealed to ' + esc(apName(d.sel)) + '">👁</span>' : '') + (p && p.grade ? '<span class="pill gold">' + esc(p.grade) + '</span>' : '') + '<span class="pill">' + AP_STATUS[p ? p.status : 'not_taught'] + '</span></span></a>';
       }).join('') + '</div></section>';
     }).join('');
-    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Apprentices</p><div class="paper appr-head"><h1>⚗️ The Bellamy Potions Apprenticeship</h1>' + apPicker(d) + '<p class="muted">1890–1891 · ' + d.apps.length + ' apprentice' + (d.apps.length === 1 ? '' : 's') + (d.sel ? ' · ' + esc(apName(d.sel)) + ': ' + done + ' of ' + lessons.length + ' lessons taught' : '') + '. Private to you.</p>' + apTabs('') + (d.sel ? '<p><a href="#/apprentice">Open ' + esc(apName(d.sel)) + '’s page</a> (each apprentice signs in with their own login and sees only the lessons you reveal to them). 👁 marks a lesson revealed to ' + esc(apName(d.sel)) + '.</p>' : '') + '<p>Start with <a href="#/apprentices/guide">the curriculum and assessment system</a>. Every lesson has Amara’s opening, tagged theory, questions with answers, a practical, an exercise, an assessment and private notes.</p></div>' + groups, after: apPickerWire };
+    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Apprentices</p><div class="paper appr-head"><h1>⚗️ The Bellamy Potions Apprenticeship</h1>' + apPicker(d) + '<p class="muted">1890–1891 · ' + d.apps.length + ' apprentice' + (d.apps.length === 1 ? '' : 's') + (d.sel ? ' · ' + esc(apName(d.sel)) + ': ' + done + ' of ' + lessons.length + ' lessons taught' : '') + '. Private to you.</p>' + apTabs('') + (d.sel ? '<p><a href="apothecary/#/study">Preview ' + esc(apName(d.sel)) + '’s portal in The Bellamy Apothecary</a> (each apprentice signs in there with their own login and sees only what you release to them). <a href="#/apprentices/manage">Manage the Apothecary →</a> 👁 marks a lesson revealed to ' + esc(apName(d.sel)) + '.</p>' : '') + '<p>Start with <a href="#/apprentices/guide">the curriculum and assessment system</a>. Every lesson has Amara’s opening, tagged theory, questions with answers, a practical, an exercise, an assessment and private notes.</p></div>' + groups, after: apPickerWire };
   }
   async function apLesson(id) {
     const l = await q(sb.from('apprentice_lessons').select('*').eq('id', id).single());
@@ -1065,9 +1066,9 @@
   }
 
   /* ---------- Notebooks ---------- */
-  const NB_STATUS = { draft: 'Draft', handed_in: 'Handed in', marked: 'Marked' };
+  const NB_STATUS = { draft: 'Draft', handed_in: 'Handed in', under_review: 'Under review', revision_required: 'Revision required', marked: 'Marked' };
   const nbPill = (n) => '<span class="pill nb-' + n.status + '">' + NB_STATUS[n.status] + '</span>' + (n.grade ? '<span class="pill gold">' + esc(n.grade) + '</span>' : '');
-  const nbReply = (n) => (n.reply || n.grade) ? '<div class="appr-feedback"><h3 class="appr-sub">🖋 Professor Bellamy’s reply' + (n.replied_at ? ' <span class="muted small">· ' + fmtDate(n.replied_at) + '</span>' : '') + '</h3>' + (n.grade ? '<p><b>Grade:</b> ' + esc(n.grade) + ' · ' + esc((AP_GRADES.find((g) => g[0] === n.grade) || ['', ''])[1]) + '</p>' : '') + (n.reply ? md(n.reply) : '') + '</div>' : '';
+  const nbReply = (n) => (n.reply || n.grade) ? '<div class="appr-feedback"><h3 class="appr-sub">🖋 Mistress Bellamy’s reply' + (n.replied_at ? ' <span class="muted small">· ' + fmtDate(n.replied_at) + '</span>' : '') + '</h3>' + (n.grade ? '<p><b>Grade:</b> ' + esc(n.grade) + ' · ' + esc((AP_GRADES.find((g) => g[0] === n.grade) || ['', ''])[1]) + '</p>' : '') + (n.reply ? md(n.reply) : '') + '</div>' : '';
 
   // Owner: read, grade and reply
   async function apNotebook(entryId) {
@@ -1078,22 +1079,22 @@
       const l = n.lesson_id ? await q(sb.from('apprentice_lessons').select('id,code,title').eq('id', n.lesson_id).maybeSingle()) : null;
       return { html: '<p class="crumbs"><a href="#/apprentices">Apprentices</a> › <a href="#/apprentices/notebook">Notebooks</a> › ' + esc(n.kind === 'homework' && l ? 'Task for ' + l.code : n.title || 'Note') + '</p>' +
         '<article class="paper nb-entry"><p class="kicker">' + esc(apName(who.apps.find((a) => a.id === n.apprentice_id))) + ' · ' + (n.kind === 'homework' ? 'Homework' : 'Note') + ' · ' + fmtDate(n.updated_at) + '</p><h1>' + esc(n.kind === 'homework' && l ? l.code + ' · ' + l.title : n.title || 'Untitled note') + '</h1><p>' + nbPill(n) + (n.handed_in_at ? ' <span class="muted small">handed in ' + fmtDate(n.handed_in_at) + '</span>' : '') + '</p><div class="body nb-body">' + (n.body ? md(n.body) : '<p class="muted">Nothing written yet.</p>') + '</div></article>' +
-        '<form class="paper" id="nbMark"><h2>🖋 Your reply</h2>' + (n.kind === 'homework' ? '<label class="field"><span>Grade</span><select name="grade"><option value="">—</option>' + AP_GRADES.map((g) => '<option value="' + g[0] + '"' + (n.grade === g[0] ? ' selected' : '') + '>' + g[0] + ' · ' + g[1] + '</option>').join('') + '</select></label>' : '') +
+        '<form class="paper" id="nbMark"><h2>🖋 Your reply</h2>' + (n.kind === 'homework' ? '<label class="field"><span>Grade</span><select name="grade"><option value="">—</option>' + AP_GRADES.map((g) => '<option value="' + g[0] + '"' + (n.grade === g[0] ? ' selected' : '') + '>' + g[0] + ' · ' + g[1] + '</option>').join('') + '</select></label><label class="field"><span>Status</span><select name="status">' + [['marked', 'Marked'], ['under_review', 'Under review'], ['revision_required', 'Revision required (they can revise and hand in again)']].map((o) => '<option value="' + o[0] + '"' + ((n.status === o[0] || (o[0] === 'marked' && ['handed_in', 'draft'].indexOf(n.status) >= 0)) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' : '') +
         '<label class="field"><span>Reply (they see this)</span><textarea name="reply" rows="6" placeholder="What was good, what was wrong, what you expect instead.">' + esc(n.reply || '') + '</textarea></label><p id="nbMsg" class="form-msg" role="alert"></p><div class="dialog-actions"><a class="btn ghost" href="#/apprentices/notebook">Back</a><button class="btn" type="submit">' + (n.kind === 'homework' ? 'Save and mark' : 'Save reply') + '</button></div></form>',
         after() {
           $('#nbMark').addEventListener('submit', async (ev) => {
             ev.preventDefault(); const fd = new FormData(ev.target);
             const upd = { reply: fd.get('reply') || '', replied_at: new Date().toISOString() };
-            if (n.kind === 'homework') { upd.grade = fd.get('grade') || null; upd.status = 'marked'; }
+            if (n.kind === 'homework') { upd.grade = fd.get('grade') || null; upd.status = fd.get('status') || 'marked'; }
             try { await q(sb.from('apprentice_notebook').update(upd).eq('id', n.id)); toast('Saved ✓ They can see your reply.'); location.hash = '#/apprentices/notebook'; } catch (e) { $('#nbMsg').textContent = errMsg(e); }
           });
         } };
     }
     const [ents, ls] = await Promise.all([q(sb.from('apprentice_notebook').select('id,kind,lesson_id,title,status,grade,handed_in_at,updated_at,reply').eq('apprentice_id', who.sel.id).order('updated_at', { ascending: false })), q(sb.from('apprentice_lessons').select('id,code,title'))]);
     const lById = {}; ls.forEach((l) => { lById[l.id] = l; });
-    const row = (n) => { const l = lById[n.lesson_id]; return '<a class="appr-card nb-card' + (n.status === 'handed_in' ? ' nb-new' : '') + '" href="#/apprentices/notebook/' + n.id + '"><span class="appr-code">' + (n.kind === 'homework' ? '📚 ' + esc(l ? l.code : 'Task') : '✒️ Note') + '</span><span class="appr-title">' + esc(n.kind === 'homework' ? (l ? l.title : 'Homework') : (n.title || 'Untitled note')) + '</span><span class="appr-meta">' + nbPill(n) + '<span class="pill">' + fmtDate(n.updated_at) + '</span></span></a>'; };
+    const row = (n) => { const l = lById[n.lesson_id]; return '<a class="appr-card nb-card' + (n.status === 'handed_in' || n.status === 'under_review' ? ' nb-new' : '') + '" href="#/apprentices/notebook/' + n.id + '"><span class="appr-code">' + (n.kind === 'homework' ? '📚 ' + esc(l ? l.code : 'Task') : '✒️ Note') + '</span><span class="appr-title">' + esc(n.kind === 'homework' ? (l ? l.title : 'Homework') : (n.title || 'Untitled note')) + '</span><span class="appr-meta">' + nbPill(n) + '<span class="pill">' + fmtDate(n.updated_at) + '</span></span></a>'; };
     const hw = ents.filter((n) => n.kind === 'homework' && n.status !== 'draft'), notes = ents.filter((n) => n.kind === 'note');
-    const toMark = hw.filter((n) => n.status === 'handed_in').length;
+    const toMark = hw.filter((n) => n.status === 'handed_in' || n.status === 'under_review').length;
     return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/apprentices">Apprentices</a> › Notebooks</p><div class="paper"><h1>📓 ' + esc(apName(who.sel)) + '’s notebook</h1>' + apPicker(who) + apTabs('notebook') +
       '<p class="muted">You see homework once it is handed in (drafts stay private to them), and every note they write. ' + (toMark ? '<b>' + toMark + ' to mark.</b>' : 'Nothing waiting to be marked.') + '</p></div>' +
       '<section class="appr-unit"><h2>📚 Homework handed in</h2>' + (hw.length ? '<div class="appr-list">' + hw.map(row).join('') + '</div>' : '<p class="muted">None yet.</p>') + '</section>' +
@@ -1111,7 +1112,7 @@
     const notes = ents.filter((n) => n.kind === 'note');
     const taskRow = (r) => { const n = hwBy[r.id]; return '<a class="appr-card nb-card" href="#/notebook/task/' + r.id + '"><span class="appr-code">📚 ' + esc(r.code) + '</span><span class="appr-title">' + esc(r.title) + '</span><span class="appr-meta">' + (n ? nbPill(n) : '<span class="pill">Not started</span>') + (n && n.reply ? '<span class="pill gold">Reply</span>' : '') + '</span></a>'; };
     const noteRow = (n) => '<a class="appr-card nb-card" href="#/notebook/note/' + n.id + '"><span class="appr-code">✒️ ' + fmtDate(n.updated_at) + '</span><span class="appr-title">' + esc(n.title || 'Untitled note') + '</span><span class="appr-snip muted small">' + esc(String(n.body || '').replace(/[#>*_`-]/g, '').slice(0, 110)) + '</span>' + (n.reply ? '<span class="appr-meta"><span class="pill gold">Reply</span></span>' : '') + '</a>';
-    return { html: '<div class="paper appr-head"><p class="kicker">Hogwarts, 1890 – 1891</p><h1>📓 My Notebook</h1><p>Your own pages. Only you and Professor Bellamy can read them. Homework stays a private draft until you hand it in.</p><p class="muted small">The Professor’s rule: write what you <i>saw</i>, then what you <i>infer</i>, then what you <i>suspect</i>, and never mix them.</p></div>' +
+    return { html: '<div class="paper appr-head"><p class="kicker">Hogwarts, 1890 – 1891</p><h1>📓 My Notebook</h1><p>Your own pages. Only you and Mistress Bellamy can read them. Homework stays a private draft until you hand it in.</p><p class="muted small">The Professor’s rule: write what you <i>saw</i>, then what you <i>infer</i>, then what you <i>suspect</i>, and never mix them.</p></div>' +
       '<section class="paper appr-unit"><h2>📚 My tasks</h2>' + (tasks.length ? '<div class="appr-list">' + tasks.map(taskRow).join('') + '</div>' : '<p class="muted">No tasks yet. A lesson’s task appears here once it has been taught.</p>') + '</section>' +
       '<section class="paper appr-unit"><h2>✒️ My notes <a class="btn" href="#/notebook/note/new">＋ New note</a></h2>' + (notes.length ? '<div class="appr-list">' + notes.map(noteRow).join('') + '</div>' : '<p class="muted">No notes yet. Use them for anything: what happened in a lesson, ideas, questions for the Professor.</p>') + '</section>' };
   }
@@ -1160,7 +1161,7 @@
           try {
             if (n.id) await q(sb.from('apprentice_notebook').update({ body, status: want }).eq('id', n.id));
             else await q(sb.from('apprentice_notebook').insert({ kind: 'homework', apprentice_id: me.id, lesson_id: lessonId, title: l.code, body, status: want }));
-            toast(want === 'handed_in' ? 'Handed in ✓ Professor Bellamy will read it.' : 'Draft saved ✓'); location.hash = '#/notebook';
+            toast(want === 'handed_in' ? 'Handed in ✓ Mistress Bellamy will read it.' : 'Draft saved ✓'); location.hash = '#/notebook';
           } catch (e) { $('#nbMsg').textContent = errMsg(e); }
         });
       } };
@@ -1198,10 +1199,10 @@
     }).join('');
     const fin = lessons.filter((l) => l.unit === 8 && /^VIII\.[1-4]$/.test(l.code)).map((l) => d.byId[l.id]).filter((p) => p && p.grade);
     let cls = 'Not yet assessed';
-    if (fin.length === 4) { const a = fin.reduce((s, p) => s + apPts(p.grade), 0) / 4; cls = (a >= 3.5 ? 'Distinction' : a >= 2.5 ? 'Pass with Merit' : a >= 1.5 ? 'Pass' : 'Not yet') + ' (average ' + a.toFixed(2) + ')'; }
+    if (fin.length === 4) { const a = fin.reduce((s, p) => s + apPts(p.grade), 0) / 4; cls = (a >= 3.5 ? 'Outstanding' : a >= 2.5 ? 'Exceeds Expectations' : a >= 1.5 ? 'Acceptable' : 'Not yet') + ' (average ' + a.toFixed(2) + ')'; }
     else if (fin.length) cls = fin.length + ' of 4 examination parts graded';
     const taughtAll = lessons.filter((l) => d.byId[l.id] && d.byId[l.id].status !== 'not_taught').length;
-    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/apprentices">Apprentices</a> › Progress</p><div class="paper"><h1>📋 ' + esc(d.sel ? apName(d.sel) + '’s progress' : 'Apprentice progress') + '</h1>' + apPicker(d) + apTabs('progress') + '<p><b>' + taughtAll + '</b> of ' + lessons.length + ' lessons taught. <b>Final classification:</b> ' + esc(cls) + '.</p><div class="table-wrap"><table class="calc appr-table"><thead><tr><th>Unit</th><th>Taught</th><th>Average grade</th><th>Gate lesson</th></tr></thead><tbody>' + unitRows + '</tbody></table></div><p class="muted small">Grades count O = 4, E = 3, A = 2, P = 1, D = 0. Record grades on each lesson’s page. The gate is the last lesson of a unit; the final classification uses VIII.1 to VIII.4 only.</p></div>', after: apPickerWire };
+    return { html: '<p class="crumbs"><a href="#/rp">Hogwarts RP</a> › <a href="#/apprentices">Apprentices</a> › Progress</p><div class="paper"><h1>📋 ' + esc(d.sel ? apName(d.sel) + '’s progress' : 'Apprentice progress') + '</h1>' + apPicker(d) + apTabs('progress') + '<p><b>' + taughtAll + '</b> of ' + lessons.length + ' lessons taught. <b>Final classification:</b> ' + esc(cls) + '.</p><div class="table-wrap"><table class="calc appr-table"><thead><tr><th>Unit</th><th>Taught</th><th>Average grade</th><th>Gate lesson</th></tr></thead><tbody>' + unitRows + '</tbody></table></div><p class="muted small">Grades count O = 4, E = 3, A = 2, P = 1, D = 0, T = 0. Record grades on each lesson’s page. The gate is the last lesson of a unit; the final classification uses VIII.1 to VIII.4 only.</p></div>', after: apPickerWire };
   }
 
   const LESSON_TEMPLATE = `## Introduction
@@ -3371,7 +3372,7 @@
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     let r = parts[0] || firstPage();
-    if (isApprentice() && r !== 'apprentice' && r !== 'apothecary' && r !== 'notebook') { location.hash = '#/apprentice'; return; }
+    if (isApprentice()) { location.replace('apothecary/#/study'); return; }
     if (isViewer() && !isApprentice() && r !== 'apothecary') { location.hash = '#/apothecary'; return; }
     document.body.classList.toggle('pubview', r === 'public');
     if (['common', 'commonroom', 'map', 'members', 'member', 'serpents', 'register', 'quests', 'faculty', 'admin'].indexOf(r) >= 0) { location.hash = r === 'faculty' ? '#/rp' : '#/home'; return; }
@@ -3986,6 +3987,7 @@
       await sb.auth.signOut(); me = null; anonRoute(); return;
     }
     authNote = '';
+    if (isApprentice()) { location.replace('apothecary/#/study'); return; }
     document.body.classList.remove('night', 'serpent', 'tn', 'pub'); document.body.classList.add('cc');
     document.title = 'Command Centre';
     renderHeader();

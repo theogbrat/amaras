@@ -2125,3 +2125,32 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .nb-body { white-space: normal }
 .appr-unit h2 .btn { margin-left: auto; font-size: .85rem }
 .appr-picker label span { white-space: nowrap }
+
+/* ===== The Bellamy Apothecary: owner management (Command Centre) ===== */
+.adm-tabs { margin-top: .8rem; }
+.adm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .4rem 1rem; align-items: end; }
+.adm-sec > summary { cursor: pointer; list-style: none; }
+.adm-sec > summary::-webkit-details-marker { display: none; }
+.adm-sec > summary h2 { display: inline; margin: 0; }
+.adm-sec > summary::before { content: '▸ '; color: var(--pink-deep); }
+.adm-sec[open] > summary::before { content: '▾ '; }
+.adm-sec[open] > summary { margin-bottom: .8rem; }
+.adm-table select, .adm-table input { width: auto; max-width: 100%; }
+.adm-table td input[data-k=note] { width: 100%; min-width: 160px; }
+.adm-inline { display: flex; gap: .8rem; align-items: flex-end; flex-wrap: wrap; margin: .8rem 0; }
+.adm-inline .field, .adm-inline input[type=search] { flex: 1; min-width: 200px; margin: 0; }
+.adm-list { list-style: none; padding: 0; margin: 0 0 1rem; }
+.adm-list li { padding: .45rem 0; border-bottom: 1px dashed var(--line); }
+.adm-who { border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem 1rem; margin: 0 0 1rem; }
+.adm-who .check { display: inline-flex; margin-right: 1.2rem; }
+.adm-thread { display: flex; flex-direction: column; gap: .7rem; margin-bottom: 1rem; }
+.adm-letter { border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .9rem; background: var(--card); }
+.adm-letter.mine { margin-left: 10%; background: var(--bg2); }
+.adm-letter.theirs { margin-right: 10%; }
+.adm-sec > summary { display: flex; align-items: center; justify-content: flex-start; gap: .6rem; text-align: left; }
+.adm-sec > summary::before { order: -1; }
+.adm-table td, .adm-table th { word-break: normal; overflow-wrap: normal; hyphens: none; }
+.adm-table th { white-space: nowrap; }
+table.adm-table select { width: auto !important; min-width: 0; padding-top: .35em; padding-bottom: .35em; }
+table.adm-table td:first-child { min-width: 14rem; }
+table.adm-table select { font-size: .9rem; max-width: 12rem; }
