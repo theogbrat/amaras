@@ -15,7 +15,10 @@
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
   const GRADES = [['O', 'Outstanding'], ['E', 'Exceeds Expectations'], ['A', 'Acceptable'], ['P', 'Poor'], ['D', 'Dreadful'], ['T', 'Troll']];
   const LESSON_STATUS = [['planned', 'Planned'], ['draft', 'Draft'], ['ready', 'Ready'], ['released', 'Released'], ['archived', 'Archived']];
-  const REL = [['locked', 'Locked'], ['available', 'Available'], ['taught', 'Taught'], ['completed', 'Completed']];
+  const REL = [['locked', 'Locked'], ['available', 'Released'], ['taught', 'Taught'], ['completed', 'Completed']];
+  const TEACH = [['locked', 'Locked · not released'], ['released', 'Released · not yet taught'], ['taught', 'Taught'], ['completed', 'Completed']];
+  const ASTAT = [['not_assessed', 'Not Assessed'], ['awaiting_submission', 'Awaiting Submission'], ['awaiting_review', 'Awaiting Review'], ['revision_required', 'Revision Required'], ['assessed', 'Assessed']];
+  const COMPS = [['theory', 'Theoretical Understanding'], ['ingredients', 'Ingredient Knowledge'], ['observation', 'Observation'], ['practical', 'Practical Technique'], ['reasoning', 'Reasoning & Analysis'], ['safety', 'Safety & Professional Conduct']];
   const STANDING = [['active', 'Active'], ['suspended', 'Suspended'], ['archived', 'Archived']];
   const WSTAT = [['not_started', 'Not Started'], ['in_progress', 'In Progress'], ['submitted', 'Submitted'], ['under_review', 'Under Review'], ['revision_required', 'Revision Required'], ['completed', 'Completed']];
   const NSTAT = [['draft', 'Draft'], ['handed_in', 'Handed in'], ['under_review', 'Under Review'], ['revision_required', 'Revision Required'], ['marked', 'Marked']];
@@ -44,7 +47,7 @@
     ['The Research Laboratory', [['lab', 'Research Projects', '⚛'], ['formulas', 'Experimental Formulations', '♀'], ['experiments', 'Brewing Observations', '◉'], ['archive', 'Research Archive', '❖']]],
     ['Administration', [['accounts', 'Apprentice Accounts', '⚿'], ['access', 'Access & Permissions', '⛨'], ['settings', 'Settings', '⚙'], ['audit', 'Audit History', '☰']]]
   ];
-  const NAV_KEY = { a: 'apprentices', new: 'apprentices', lesson: 'curriculum', assignment: 'assessments', work: 'reviews', homework: 'reviews', research: 'reviews', ledger: 'reviews', potion: 'potions', ingredient: 'ingredients', term: 'lexicon', project: 'lab', formula: 'formulas', experiment: 'experiments' };
+  const NAV_KEY = { a: 'apprentices', assess: 'apprentices', new: 'apprentices', lesson: 'curriculum', assignment: 'assessments', work: 'reviews', homework: 'reviews', research: 'reviews', ledger: 'reviews', potion: 'potions', ingredient: 'ingredients', term: 'lexicon', project: 'lab', formula: 'formulas', experiment: 'experiments' };
   const EMBLEM = '<svg class="mo-emblem" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width=".5" stroke-dasharray="1.5 2.5"/><path d="M27 14h10M29 14v10l-9 16a5 5 0 0 0 4.4 7.6h15.2A5 5 0 0 0 44 40l-9-16V14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M23.5 37h17l3 5.5a3 3 0 0 1-2.6 4.5H23a3 3 0 0 1-2.6-4.5z" fill="currentColor" opacity=".35"/></svg>';
   const navHtml = (key, badges) => NAV.map((g) => '<div class="mo-navg"><p>' + g[0] + '</p><ul>' + g[1].map((i) => '<li><a href="' + BASE + '/' + i[0] + '"' + (i[0] === key ? ' class="on" aria-current="page"' : '') + '><span aria-hidden="true">' + i[2] + '︎</span>' + i[1].replace('&', '&amp;') + (badges && badges[i[0]] ? '<b>' + badges[i[0]] + '</b>' : '') + '</a></li>').join('') + '</ul></div>').join('');
   const sideHtml = (key, badges) => '<aside class="mo-side"><a class="mo-back" href="#/home">← Command Centre</a><a class="mo-brand" href="' + BASE + '/dashboard">' + EMBLEM + '<span><strong>The Master’s Office</strong><small>The Bellamy Apothecary — Administration &amp; Research</small></span></a>' +
@@ -129,7 +132,7 @@
       if (st === 'taught') return (hwStatus === 'handed_in' || hwStatus === 'under_review') ? 'awaiting' : 'taught';
       return 'available';
     }
-    const REL_LABEL = { locked: ['Locked', ''], available: ['Available', 'plum'], taught: ['Taught', 'ok'], awaiting: ['Awaiting Assessment', 'warn'], completed: ['Completed', 'gold'] };
+    const REL_LABEL = { locked: ['Locked', ''], available: ['Released', 'plum'], taught: ['Taught', 'ok'], awaiting: ['Awaiting Assessment', 'warn'], completed: ['Completed', 'gold'] };
     const relPill = (r) => pill(REL_LABEL[r][0], REL_LABEL[r][1]);
 
     /* =================================================================
@@ -435,10 +438,10 @@
       const d = await lessonsFor(a.id);
       const gOpts = GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]);
       return {
-        body: panel('Lesson access and teaching', '<p class="mo-small"><b>Locked</b>: not released. <b>Available</b>: released, not yet taught. <b>Taught</b>: they can read the summary, full lesson and revision. <b>Completed</b>: finished; set it back to Taught to reopen it for revision. <b>Awaiting Assessment</b> appears by itself when homework is handed in. Opening a lesson never changes any of this.</p>' +
+        body: panel('Lesson access and teaching', '<p class="mo-small"><b>Locked</b>: not released. <b>Released</b>: title and objectives visible, not yet taught. <b>Taught</b>: delivered. <b>Completed</b>: confirmed finished by you. Teaching status never publishes anything: the full lesson, summary, homework, grade and feedback each stay private until you release them in the lesson’s <b>Assessment Ledger</b>. <b>Awaiting Assessment</b> appears by itself when homework is handed in.</p>' +
           '<div class="mo-tools"><select id="lsU" aria-label="Unit"><option value="">All units</option>' + [1, 2, 3, 4, 5, 6, 7, 8].map((u) => '<option value="' + u + '">Unit ' + ROMAN[u] + '</option>').join('') + '</select></div>' +
           '<div class="mo-table"><table id="lsT"><thead><tr><th>Lesson</th><th>Content</th><th>Standing</th><th>Set to</th><th>Grade</th><th></th></tr></thead><tbody>' +
-          d.L.map((l) => { const p = d.pBy[l.id], h = d.hBy[l.id]; const r = relOf(!!d.rvBy[l.id], p, h && h.status); const setv = r === 'awaiting' ? 'taught' : r; return '<tr data-l="' + l.id + '" data-u="' + l.unit + '"><td><b>' + esc(l.code) + '</b> ' + esc(l.title) + '</td><td>' + pill(label(LESSON_STATUS, l.lesson_status), l.lesson_status === 'ready' || l.lesson_status === 'released' ? '' : 'warn') + '</td><td>' + relPill(r) + '</td><td><select data-k="rel" aria-label="Set ' + esc(l.code) + '">' + opt(REL, setv) + '</select></td><td><select data-k="grade" aria-label="Grade for ' + esc(l.code) + '"' + (d.rvBy[l.id] ? '' : ' disabled') + '>' + opt(gOpts, p && p.grade, '—') + '</select></td><td><a href="#/apprentices/' + l.id + '" data-sel="' + a.id + '">Teach</a></td></tr>'; }).join('') + '</tbody></table></div>'),
+          d.L.map((l) => { const p = d.pBy[l.id], h = d.hBy[l.id]; const r = relOf(!!d.rvBy[l.id], p, h && h.status); const setv = r === 'awaiting' ? 'taught' : r; return '<tr data-l="' + l.id + '" data-u="' + l.unit + '"><td><b>' + esc(l.code) + '</b> ' + esc(l.title) + '</td><td>' + pill(label(LESSON_STATUS, l.lesson_status), l.lesson_status === 'ready' || l.lesson_status === 'released' ? '' : 'warn') + '</td><td>' + relPill(r) + '</td><td><select data-k="rel" aria-label="Set ' + esc(l.code) + '">' + opt(REL, setv) + '</select></td><td>' + (p && p.grade ? gpill(p.grade) + ' ' + (p.grade_published ? pill('Published', 'ok') : pill('Private')) : '<span class="mo-small">Not yet graded</span>') + (p && p.assessment_status && p.assessment_status !== 'not_assessed' ? '<br><span class="mo-small">' + esc(label(ASTAT, p.assessment_status)) + '</span>' : '') + '</td><td class="mo-nowrap"><a class="btn small" href="' + BASE + '/assess/' + a.id + '/' + l.id + '">Assess</a> <a href="#/apprentices/' + l.id + '" data-sel="' + a.id + '">Teach</a></td></tr>'; }).join('') + '</tbody></table></div>'),
         after() {
           wireSel();
           $('#lsU').addEventListener('change', (e) => { $$('#lsT tr[data-l]').forEach((tr) => { tr.hidden = !!e.target.value && tr.dataset.u !== e.target.value; }); });
@@ -446,7 +449,7 @@
             const tr = ev.target.closest('tr'), l = d.L.find((x) => x.id === tr.dataset.l), k = ev.target.dataset.k;
             try {
               if (k === 'rel') { await setRelation(a.id, l, ev.target.value, nameOf(a)); toast('Saved ✓'); route(); }
-              else { await q(sb.from('apprentice_progress').upsert({ apprentice_id: a.id, lesson_id: l.id, grade: ev.target.value || null, status: (d.pBy[l.id] && d.pBy[l.id].status) || 'not_taught', updated_at: new Date().toISOString() }, { onConflict: 'apprentice_id,lesson_id' })); toast('Grade recorded ✓'); }
+              
             } catch (e) { toast(errMsg(e)); route(); }
           });
         }
@@ -1139,11 +1142,161 @@
       }, () => { const f = () => { const a = $('#auA').value, k = $('#auK').value; $$('#auL li').forEach((li) => { li.hidden = !!((a && li.dataset.a !== a) || (k && li.dataset.k !== k)); }); }; $('#auA').addEventListener('change', f); $('#auK').addEventListener('change', f); });
     }
 
+    /* ---------- assessment ledger: one apprentice, one lesson ----------
+       Teaching, assessing, completing and publishing are separate actions.
+       Nothing becomes visible to the apprentice without a save that lists it first. */
+    async function assessEditor(aId, lId) {
+      const [A, L] = await Promise.all([apprentices(), lessonList()]);
+      const a = A.find((x) => x.id === aId) || A[0];
+      if (!a) return page({ title: 'Assessment Ledger', body: panel('', empty('Add an apprentice first.')) });
+      const l = L.find((x) => x.id === lId) || L[0];
+      if (!l) return notFound('That lesson');
+      const [p0, rv, hwRows] = await Promise.all([
+        q(sb.from('apprentice_progress').select('*').eq('apprentice_id', a.id).eq('lesson_id', l.id).maybeSingle()),
+        q(sb.from('apprentice_reveals').select('created_at').eq('apprentice_id', a.id).eq('lesson_id', l.id).maybeSingle()),
+        q(sb.from('apprentice_notebook').select('id,status,updated_at').eq('apprentice_id', a.id).eq('lesson_id', l.id).eq('kind', 'homework').order('updated_at', { ascending: false }).limit(1))
+      ]);
+      const p = Object.assign({ status: 'not_taught', grade: null, assessment_status: 'not_assessed', competencies: {}, notes: '', strengths: '', improvements: '', feedback: '', taught_on: null, duration: '', show_content: false, show_summary: false, show_homework: false, grade_published: false, grade_published_at: null, feedback_published: '', feedback_published_at: null, feedback_prev: '', feedback_prev_at: null }, p0 || {});
+      const revealed = !!rv, hw = hwRows[0];
+      const who = esc(nameOf(a));
+      const teachOf = (st, shown) => st === 'confirmed' ? 'completed' : st === 'taught' ? 'taught' : shown ? 'released' : 'locked';
+      const t0 = teachOf(p.status, revealed);
+      const gOpts = GRADES.map((g) => [g[0], g[0] + ' — ' + g[1]]);
+      const fbState = (draft) => !p.feedback_published ? (String(draft || '').trim() ? ['Draft · not published', 'warn'] : ['None written', '']) : (draft !== p.feedback_published ? ['Published · newer draft not yet published', 'warn'] : ['Published ' + fmtDT(p.feedback_published_at), 'ok']);
+      const VIS = [['vis_title', 'Lesson title & objectives', revealed], ['vis_content', 'Full lesson content', p.show_content], ['vis_summary', 'Summary & revision notes', p.show_summary], ['vis_homework', 'Homework', p.show_homework], ['vis_grade', 'Grade', p.grade_published]];
+      const idx = L.findIndex((x) => x.id === l.id), prev = L[idx - 1], next = L[idx + 1];
+      const href = (x) => BASE + '/assess/' + a.id + '/' + x.id;
+      const comps = p.competencies || {};
+      const fb = fbState(p.feedback);
+      const contentOk = ['ready', 'released'].indexOf(l.lesson_status) >= 0;
+      return page({
+        title: 'Assessment Ledger', sub: '<b>' + esc(l.code) + ' · ' + esc(l.title) + '</b> — ' + who + '. Teaching, assessing, completing and publishing are separate: nothing here reaches ' + who + ' until you save it and it is marked Visible or Published.',
+        crumbs: [['My Apprentices', BASE + '/apprentices'], [nameOf(a), BASE + '/a/' + a.id + '/lessons'], ['Assessment · ' + l.code]],
+        actions: (prev ? '<a class="btn ghost small" href="' + href(prev) + '">← ' + esc(prev.code) + '</a>' : '') + '<a class="btn ghost small" href="#/apprentices/' + l.id + '" data-sel="' + a.id + '">Teaching view</a>' + (next ? '<a class="btn ghost small" href="' + href(next) + '">' + esc(next.code) + ' →</a>' : ''),
+        body: '<form id="asF" class="mo-edit mo-assess" novalidate><div class="mo-edit-main">' +
+          panel('A. Lesson Details', '<div class="mo-cols">' + fieldS('Apprentice', 'appr', A.map((x) => [x.id, nameOf(x) + (x.appr_status !== 'active' ? ' (' + label(STANDING, x.appr_status) + ')' : '')]), a.id) + fieldS('Lesson', 'lesson', L.map((x) => [x.id, x.code + ' · ' + x.title]), l.id) +
+            fieldI('Teaching date', 'taught_on', p.taught_on || '', { type: 'date' }) + fieldI('Duration (optional)', 'duration', p.duration, { ph: 'e.g. one evening, two sessions', max: 80 }) +
+            fieldS('Teaching status', 'teach', TEACH, t0, { hint: 'Changing this never publishes content, a grade or feedback. Only you can mark a lesson Completed.' }) + '</div>' +
+            (contentOk ? '' : '<div class="mo-note warn">This lesson’s content is <b>' + esc(label(LESSON_STATUS, l.lesson_status)) + '</b>, so it cannot be released yet. Mark it Ready in the <a href="' + BASE + '/lesson/' + l.id + '">lesson editor</a> first.</div>')) +
+          panel('B. Assessment', '<div class="mo-cols">' + fieldS('Assessment status', 'astat', ASTAT, p.assessment_status) + fieldS('Overall grade', 'grade', gOpts, p.grade, { blank: 'Not yet graded' }) + '</div>' +
+            '<label class="mo-f wide" id="whyBox" hidden><span>Reason for changing the grade (kept in the grade history)</span><input name="why" maxlength="300" placeholder="Optional"></label>' +
+            (hw && hw.status !== 'draft' ? '<div class="mo-note">' + who + '’s homework for this lesson is <b>' + esc(label(NSTAT, hw.status)) + '</b> (' + esc(fmtD(hw.updated_at)) + '). <a href="' + BASE + '/homework/' + hw.id + '">Open it →</a></div>' : '') +
+            '<h3 class="mo-h3">Practical &amp; Theoretical Competencies</h3><p class="mo-small">Tick only those this lesson assessed. Each may have a grade, a short observation, or both. They reach ' + who + ' only with the overall grade, once you publish it.</p><div class="mo-comps">' +
+            COMPS.map((c) => { const x = comps[c[0]]; return '<div class="mo-comp' + (x ? ' on' : '') + '" data-c="' + c[0] + '"><label class="mo-check"><input type="checkbox" data-k="on"' + (x ? ' checked' : '') + '> <b>' + esc(c[1]) + '</b></label><div class="mo-comp-f"' + (x ? '' : ' hidden') + '><select data-k="grade" aria-label="Grade for ' + esc(c[1]) + '">' + opt(gOpts, x && x.grade, 'Not yet graded') + '</select><input data-k="note" maxlength="300" value="' + esc((x && x.note) || '') + '" placeholder="Short observation" aria-label="Observation for ' + esc(c[1]) + '"></div></div>'; }).join('') + '</div>') +
+          panel('C. Instructor’s Private Record ' + tag({ priv: true }), '<p class="mo-small">Visible only to you. It is never sent to ' + who + '’s portal, whatever the visibility settings say.</p>' +
+            fieldT('Account of the lesson', 'notes', p.notes, { rows: 8, wide: true, ph: 'Write it naturally: what was discussed, how they answered, misconceptions, practical difficulties, topics to revise, what to do next…' }) +
+            '<div class="mo-cols">' + fieldT('Strengths demonstrated', 'strengths', p.strengths, { rows: 3 }) + fieldT('Areas for improvement', 'improvements', p.improvements, { rows: 3 }) + '</div>') +
+          panel('D. Feedback from Mistress Bellamy ' + tag({ appr: true }), '<p class="mo-small">Status: <span id="fbState">' + pill(fb[0], fb[1]) + '</span></p>' +
+            fieldT('Written feedback', 'feedback', p.feedback, { rows: 6, wide: true, hint: 'Saving keeps this as a draft. ' + who + ' sees it only after you press <b>Publish feedback</b>.' }) +
+            (p.feedback_published && p.feedback_published !== p.feedback ? '<details class="mo-sec"><summary>What ' + who + ' currently sees (published ' + esc(fmtDT(p.feedback_published_at)) + ')</summary>' + md(p.feedback_published) + '</details>' : '') +
+            (p.feedback_prev ? '<details class="mo-sec"><summary>Previous published version (' + esc(fmtDT(p.feedback_prev_at)) + ')</summary>' + md(p.feedback_prev) + '</details>' : '') +
+            (p.feedback_published ? '<div class="mo-bar"><button class="btn ghost small" type="button" id="fbWd">Withdraw published feedback</button></div>' : '')) +
+          '</div><aside class="mo-edit-side"><div class="mo-sticky">' +
+          panel('E. Visibility &amp; Save', '<p class="mo-small">What ' + who + ' can see. Nothing changes until you save, and you are shown the list first.</p><ul class="mo-vis">' +
+            VIS.map((v) => '<li><label class="mo-check"><input type="checkbox" name="' + v[0] + '"' + (v[2] ? ' checked' : '') + '> ' + v[1] + '</label><span data-st="' + v[0] + '"></span></li>').join('') +
+            '<li><span>Written feedback</span><span id="fbState2">' + pill(fb[0].split(' · ')[0].replace(/ \d.*$/, ''), fb[1]) + '</span></li>' +
+            '<li class="mo-small"><span>Instructor’s record &amp; suggested answers</span><span>' + pill('Always private') + '</span></li></ul>' +
+            '<div id="asConfirm"></div><p class="mo-saved mo-small">' + (p0 ? 'Saved ' + esc(fmtDT(p0.updated_at)) : 'Nothing recorded yet') + '</p>' +
+            '<div class="mo-bar col"><button class="btn ghost" type="button" data-save="draft">Save draft</button><button class="btn" type="button" data-save="assess">Save assessment</button><button class="btn" type="button" data-save="publish">Publish feedback…</button></div>' +
+            '<p class="mo-small">Save draft keeps everything as it is. Save assessment also marks the assessment <b>Assessed</b>. Neither publishes feedback.</p>') +
+          '</div></aside></form>'
+      }, () => {
+        wireSel();
+        const f = $('#asF'), el = (n) => f.elements[n];
+        markDirty(f);
+        ['appr', 'lesson'].forEach((n) => {
+          const s = el(n), orig = s.value;
+          s.addEventListener('input', (e) => e.stopPropagation());
+          s.addEventListener('change', () => {
+            if (dirty && !window.confirm('You have unsaved changes. Leave this assessment without saving them?')) { s.value = orig; return; }
+            go(BASE + '/assess/' + el('appr').value + '/' + el('lesson').value);
+          });
+        });
+        const SAVED = { vis_title: revealed, vis_content: p.show_content, vis_summary: p.show_summary, vis_homework: p.show_homework, vis_grade: p.grade_published };
+        const paint = () => {
+          VIS.forEach((v) => { const on = el(v[0]).checked, was = SAVED[v[0]]; const nm = v[0] === 'vis_grade' ? ['Published', 'Private'] : v[0] === 'vis_homework' ? ['Published', 'Private'] : ['Visible', 'Private']; $('[data-st=' + v[0] + ']', f).innerHTML = on === was ? pill(on ? nm[0] : nm[1], on ? 'ok' : '') : pill((on ? nm[0] : nm[1]) + ' on save', 'warn'); });
+          const s = fbState(el('feedback').value); $('#fbState').innerHTML = pill(s[0], s[1]);
+          $('#whyBox').hidden = !(p.grade && el('grade').value !== p.grade);
+        };
+        paint();
+        f.addEventListener('input', paint);
+        el('teach').addEventListener('change', () => {
+          const t = el('teach').value;
+          if (t === 'locked') el('vis_title').checked = false;
+          if (t === 'released') el('vis_title').checked = true;
+          if ((t === 'taught' || t === 'completed') && !el('taught_on').value) el('taught_on').value = today();
+          paint();
+        });
+        el('vis_title').addEventListener('change', () => { const t = el('teach').value; if (t === 'locked' && el('vis_title').checked) el('teach').value = 'released'; if (t === 'released' && !el('vis_title').checked) el('teach').value = 'locked'; paint(); });
+        $$('.mo-comp', f).forEach((box) => $('[data-k=on]', box).addEventListener('change', (e) => { box.classList.toggle('on', e.target.checked); $('.mo-comp-f', box).hidden = !e.target.checked; }));
+        const collect = () => {
+          const c = {}; $$('.mo-comp', f).forEach((box) => { if ($('[data-k=on]', box).checked) c[box.dataset.c] = { grade: $('[data-k=grade]', box).value || null, note: $('[data-k=note]', box).value.trim() }; });
+          return { teach: el('teach').value, taught_on: el('taught_on').value || null, duration: el('duration').value.trim(), astat: el('astat').value, grade: el('grade').value || null, why: (el('why').value || '').trim(), competencies: c, notes: el('notes').value, strengths: el('strengths').value, improvements: el('improvements').value, feedback: el('feedback').value, vis_title: el('vis_title').checked, vis_content: el('vis_content').checked, vis_summary: el('vis_summary').checked, vis_homework: el('vis_homework').checked, vis_grade: el('vis_grade').checked };
+        };
+        const box = $('#asConfirm');
+        const ask = (items, warn, okText, fn) => {
+          box.innerHTML = '<div class="mo-note warn"><h3>Before saving</h3>' + (items.length ? '<p>This makes the following visible to ' + who + ':</p><ul class="mo-list">' + items.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>' : '') + (warn ? '<p>' + warn + '</p>' : '') + '<div class="mo-bar"><button class="btn ghost small" type="button" id="asNo">Cancel</button><button class="btn small" type="button" id="asYes">' + esc(okText) + '</button></div></div>';
+          $('#asNo').addEventListener('click', () => { box.innerHTML = ''; });
+          $('#asYes').addEventListener('click', async (e) => { e.target.disabled = true; await fn(); });
+          box.scrollIntoView({ block: 'nearest' });
+        };
+        const commit = async (v, mode, items) => {
+          try {
+            const now = new Date().toISOString();
+            if (v.vis_title && !revealed && !contentOk) throw new Error(l.code + ' is ' + label(LESSON_STATUS, l.lesson_status) + '. Mark its content Ready in the lesson editor before releasing it.');
+            const row = { apprentice_id: a.id, lesson_id: l.id, status: v.teach === 'completed' ? 'confirmed' : v.teach === 'taught' ? 'taught' : 'not_taught', assessment_status: mode === 'assess' ? 'assessed' : v.astat, grade: v.grade, competencies: v.competencies, notes: v.notes, strengths: v.strengths, improvements: v.improvements, taught_on: v.taught_on, duration: v.duration, feedback: v.feedback, show_content: v.vis_content, show_summary: v.vis_summary, show_homework: v.vis_homework, grade_published: v.vis_grade, grade_published_at: v.vis_grade ? (p.grade_published && p.grade === v.grade ? p.grade_published_at : now) : null, updated_at: now };
+            if (mode === 'publish') {
+              if (p.feedback_published && p.feedback_published !== v.feedback) { row.feedback_prev = p.feedback_published; row.feedback_prev_at = p.feedback_published_at; }
+              row.feedback_published = v.feedback; row.feedback_published_at = now;
+            }
+            await q(sb.from('apprentice_progress').upsert(row, { onConflict: 'apprentice_id,lesson_id' }));
+            if (v.vis_title && !revealed) {
+              await q(sb.from('apprentice_reveals').upsert({ apprentice_id: a.id, lesson_id: l.id }, { onConflict: 'apprentice_id,lesson_id' }));
+              if (l.lesson_status === 'ready') await q(sb.from('apprentice_lessons').update({ lesson_status: 'released' }).eq('id', l.id));
+              await audit('lesson.released', 'lesson', l.id, a.id, { code: l.code, names: nameOf(a) });
+            } else if (!v.vis_title && revealed) {
+              await q(sb.from('apprentice_reveals').delete().eq('apprentice_id', a.id).eq('lesson_id', l.id));
+              await audit('lesson.withdrawn', 'lesson', l.id, a.id, { code: l.code, names: nameOf(a) });
+            }
+            if (v.why && v.grade !== p.grade) { const g = await q(sb.from('grade_history').select('id').eq('apprentice_id', a.id).eq('kind', 'lesson').eq('ref_id', l.id).order('created_at', { ascending: false }).limit(1)); if (g[0]) await q(sb.from('grade_history').update({ explanation: v.why }).eq('id', g[0].id)); }
+            await audit(mode === 'publish' ? 'feedback.published' : 'assessment.saved', 'lesson', l.id, a.id, { code: l.code, mode, made_visible: items });
+            dirty = false;
+            toast((mode === 'publish' ? 'Feedback published to ' + nameOf(a) + ' ✓' : mode === 'assess' ? 'Assessment saved ✓' : 'Draft saved ✓') + (items.length ? ' Now visible: ' + items.join(', ') + '.' : ' Nothing new was made visible.'));
+            route();
+          } catch (e) { box.innerHTML = ''; toast(errMsg(e)); }
+        };
+        const attempt = (mode) => {
+          const v = collect();
+          if (v.vis_grade && !v.grade) { toast('Choose an overall grade before publishing it, or untick Grade.'); return; }
+          if (mode === 'publish' && !v.feedback.trim()) { toast('Write the feedback before publishing it.'); return; }
+          const items = [];
+          if (v.vis_title && !revealed) items.push('Lesson title and objectives');
+          if (v.vis_content && !p.show_content) items.push('Full lesson content');
+          if (v.vis_summary && !p.show_summary) items.push('Summary and revision notes');
+          if (v.vis_homework && !p.show_homework) items.push('Homework');
+          if (v.vis_grade && (!p.grade_published || v.grade !== p.grade)) items.push('Grade: ' + v.grade + ' — ' + label(GRADES, v.grade) + (Object.keys(v.competencies).length ? ', with competency grades and observations' : ''));
+          if (v.vis_grade && p.grade_published && v.grade === p.grade && JSON.stringify(v.competencies) !== JSON.stringify(p.competencies || {})) items.push('Updated competency grades and observations');
+          if (mode === 'publish') items.push('Written feedback' + (p.feedback_published ? ' (replacing the version they see now; the old one is kept)' : ''));
+          const warn = mode === 'assess' && !v.grade ? 'No overall grade is chosen. It will be marked Assessed without a grade.' : '';
+          if (!items.length && !warn) { commit(v, mode, items); return; }
+          ask(items, warn, mode === 'publish' ? 'Publish to ' + nameOf(a) : 'Confirm and save', () => commit(v, mode, items));
+        };
+        $$('[data-save]', f).forEach((b) => b.addEventListener('click', () => attempt(b.dataset.save)));
+        f.addEventListener('submit', (e) => { e.preventDefault(); attempt('draft'); });
+        twoStep($('#fbWd'), async () => {
+          if (dirty) { toast('Save or discard your other changes first.'); return; }
+          await q(sb.from('apprentice_progress').update({ feedback_prev: p.feedback_published, feedback_prev_at: p.feedback_published_at, feedback_published: '', feedback_published_at: null, updated_at: new Date().toISOString() }).eq('apprentice_id', a.id).eq('lesson_id', l.id));
+          await audit('feedback.withdrawn', 'lesson', l.id, a.id, { code: l.code });
+          toast('Feedback withdrawn. ' + nameOf(a) + ' no longer sees it ✓'); route();
+        });
+      });
+    }
+
     /* ---------- router ---------- */
     const p1 = (parts[1] || '').split('?')[0], p2 = (parts[2] || '').split('?')[0];
     const R = {
       dashboard, reviews, activity: activityPage, apprentices: directory, new: () => Promise.resolve(createApprentice()), a: () => profile(p1, p2),
-      curriculum, lesson: () => lessonEditor(p1), release: releaseManager, assessments, assignment: () => assignment(p1), work: () => reviewWork(p1), homework: () => reviewHomework(p1), research: () => reviewResearch(p1), ledger: () => reviewLedger(p1),
+      curriculum, lesson: () => lessonEditor(p1), assess: () => assessEditor(p1, p2), release: releaseManager, assessments, assignment: () => assignment(p1), work: () => reviewWork(p1), homework: () => reviewHomework(p1), research: () => reviewResearch(p1), ledger: () => reviewLedger(p1),
       progress, letters: () => letters(p1),
       potions: compendium, potion: () => potionEditor(p1), ingredients, ingredient: () => ingredientEditor(p1), lexicon, term: () => termEditor(p1), publication,
       lab: () => lab(false), archive: () => lab(true), project: () => project(p1), formulas, formula: () => formula(p1), experiments, experiment: () => experiment(p1),
