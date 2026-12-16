@@ -567,7 +567,7 @@
       ((x.related_terms || []).filter((t) => byTerm[t.toLowerCase()]).length ? ' · See also: ' + x.related_terms.filter((t) => byTerm[t.toLowerCase()]).map((t) => '<a class="lex" href="' + lexHref(t) + '">' + esc(t) + '</a>').join(', ') : '') +
       ((x.lesson_codes || []).filter((c) => taughtCodes.has(c)).length ? ' · Lessons: ' + x.lesson_codes.filter((c) => taughtCodes.has(c)).map((c) => '<a href="#/lesson/' + encodeURIComponent(c) + '">' + esc(c) + '</a>').join(', ') : '') +
       ((x.ingredients || []).length ? ' · Ingredients: ' + x.ingredients.map(esc).join(', ') : '') +
-      ((x.potions || []).length ? ' · Potions: ' + x.potions.map((p) => potBy[p.toLowerCase()] ? '<a href="#/apothecary/' + potBy[p.toLowerCase()].id + '">' + esc(p) + '</a>' : esc(p)).join(', ') : '') + '</p></article>';
+      ((x.potions || []).filter((p) => potBy[p.toLowerCase()]).length ? ' · Potions: ' + x.potions.filter((p) => potBy[p.toLowerCase()]).map((p) => '<a href="#/apothecary/' + potBy[p.toLowerCase()].id + '">' + esc(p) + '</a>').join(', ') : '') + '</p></article>';
     return head('Reference', 'The Alchemical Lexicon', 'Your lexicon grows with every lesson taught. ' + L.length + ' entr' + (L.length === 1 ? 'y' : 'ies') + ' open to you.') +
       '<div class="toolbar"><input type="search" id="lxQ" placeholder="Search terms and definitions" aria-label="Search the Lexicon"><select id="lxC" aria-label="Category"><option value="">All categories</option>' + cats.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select></div>' +
       '<div class="chips" role="group" aria-label="Designation">' + ['All', 'Canon', 'Theory', 'Original'].map((d, i) => '<button type="button" data-d="' + d + '" class="' + (i ? '' : 'on') + '">' + d + '</button>').join('') + '</div>' +
@@ -598,24 +598,24 @@
   /* ------------------------------------------------------------------
      The Apothecary (potion references)
   ------------------------------------------------------------------ */
+  /* The apprentice's Apothecary: the same records and cards as Mistress Bellamy's, showing only what is open to them. */
+  const apState = {};
   async function pageApothecary() {
     const P = await pot();
-    const cls = (p) => (CLASSES.indexOf(p.category) > 0 ? p.category : 'Other');
-    return head('Reference', 'The Apothecary', 'The formulations on Mistress Bellamy’s shelves that are open to you.') +
-      '<div class="chips" role="group" aria-label="Classification">' + CLASSES.map((c, i) => '<button type="button" data-k="' + c + '" class="' + (i ? '' : 'on') + '">' + c + (i ? ' <span class="small">(' + P.filter((p) => cls(p) === c).length + ')</span>' : '') + '</button>').join('') + '</div>' +
-      '<div class="toolbar"><input type="search" id="apQ" placeholder="Search the shelves" aria-label="Search the Apothecary"></div>' +
-      (P.length ? '<div class="bottles">' + P.map((p) => '<a class="bottle" href="#/apothecary/' + p.id + '" data-k="' + esc(cls(p)) + '" data-s="' + esc((p.name + ' ' + (p.effect || '') + ' ' + (p.description || '')).toLowerCase()) + '">' + bottleSvg(p.name) + '<span><span class="c">' + esc(cls(p)) + (p.restricted ? ' · Restricted' : '') + '</span><span class="n" style="display:block">' + esc(p.name) + '</span><span class="tag ' + esc(String(p.designation || 'Canon').toLowerCase()) + '">' + esc(p.designation || 'Canon') + '</span></span></a>').join('') + '</div><div class="paper" id="apNone" hidden><p class="empty">Nothing on these shelves matches.</p></div>'
-        : '<div class="paper"><p class="empty">No formulations are open to you yet.</p></div>');
+    apCache = P;
+    return head('Reference', 'The Apothecary', 'The formulations on Mistress Bellamy’s shelves that are open to you. Each label says how sure we are: what canon records, and whether it existed in 1890.') +
+      (P.length ? '<div id="apKit"></div>' : '<div class="paper"><p class="empty">No formulations are open to you yet.</p></div>');
   }
+  let apCache = [];
   function wireApothecary() {
-    let k = 'All';
-    const apply = () => { const v = ($('#apQ').value || '').trim().toLowerCase(); let any = false; $$('.bottle').forEach((b) => { const ok = (k === 'All' || b.dataset.k === k) && (!v || b.dataset.s.indexOf(v) >= 0); b.hidden = !ok; any = any || ok; }); const n = $('#apNone'); if (n) n.hidden = any; };
-    const qi = $('#apQ'); if (!qi) return;
-    qi.addEventListener('input', apply);
-    $$('.chips button').forEach((b) => b.addEventListener('click', () => { $$('.chips button').forEach((x) => x.classList.toggle('on', x === b)); k = b.dataset.k; apply(); }));
+    const root = $('#apKit'); if (!root || !window.PotionKit) return;
+    const K = window.PotionKit;
+    K.mount({ root, items: apCache, groups: K.STD_GROUPS(), state: apState, noun: ['formulation', 'formulations'], placeholder: 'Search the shelves: name, effect or ingredient',
+      render: (list) => '<div class="pk-grid">' + list.map((p) => K.card(p, { href: '#/apothecary/' + p.id, flags: p.restricted ? '<span class="pk-tag priv">Opened to you</span>' : '' })).join('') + '</div>' });
   }
   async function pagePotion(id) {
-    const [P, rows] = await Promise.all([pot(), syl()]);
+    const [P, rows, lexs] = await Promise.all([pot(), syl(), lex().catch(() => [])]);
+    const K = window.PotionKit;
     const p = P.find((x) => String(x.id) === String(id));
     if (!p) return head('', 'Not on your shelves', 'This formulation is not open to you.') + '<p><a href="#/apothecary">← The Apothecary</a></p>';
     const released = new Set(rows.map((r) => r.code));
@@ -627,12 +627,32 @@
     const stepHtml = steps.length ? '<ol class="brew-steps">' + steps.map((x) => '<li>' + inline(x.instruction || '') + (SF.some((k) => x[k[0]]) ? '<div class="step-meta">' + SF.filter((k) => x[k[0]]).map((k) => '<span><b>' + k[1] + ':</b> ' + esc(x[k[0]]) + '</span>').join('') + '</div>' : '') + (x.warning ? '<div class="step-warn">⚠ ' + inline(x.warning) + '</div>' : '') + '</li>').join('') + '</ol>' : (p.method ? md(p.method) : '');
     const looks = [['Appearance', p.appearance], ['Colour', p.colour], ['Consistency', p.consistency], ['Scent', p.scent], ['Duration', p.duration]].filter((x) => x[1]);
     return '<p class="crumbs"><a href="#/apothecary">The Apothecary</a> › ' + esc(p.category || 'Other') + '</p>' +
-      head(esc(p.category || 'Other') + ((p.secondary_classes || []).length ? ' · ' + esc(p.secondary_classes.join(', ')) : '') + (p.restricted ? ' · Restricted, opened to you' : ''), esc(p.name), p.effect ? esc(p.effect) : '', '<div class="row"><span class="tag ' + esc(String(p.designation || 'Canon').toLowerCase()) + '">' + esc(p.designation || 'Canon') + '</span>' + (p.difficulty ? '<span class="pill">' + esc(p.difficulty) + '</span>' : '') + (p.alt_names ? '<span class="pill">Also: ' + esc(p.alt_names) + '</span>' : '') + '</div>') +
+      head(esc(K.classesOf(p).join(' · ')) + (p.restricted ? ' · Opened to you' : ''), esc(p.name), p.alt_names ? 'Also known as ' + esc(p.alt_names) : '', '') +
+      '<section class="paper"><dl class="pk-facts">' +
+        '<div><dt>Classification</dt><dd>' + esc(K.primary(p)) + ((p.secondary_classes || []).length ? '<small>Also: ' + esc(p.secondary_classes.join(', ')) + '</small>' : '') + '</dd></div>' +
+        '<div><dt>Difficulty</dt><dd>' + K.diff(p.difficulty) + '</dd></div>' +
+        '<div><dt>Historical status (1890)</dt><dd>' + K.histTag(p) + '<small>' + esc((K.HIST.find((h) => h[0] === K.histKey(p)) || [0, 0, 0, ''])[3]) + '</small></dd></div>' +
+        '<div><dt>Canon status</dt><dd>' + K.desTag(p) + '<small>' + esc((K.DESIG.find((d) => d[0] === K.desig(p)) || [0, 0, ''])[2]) + '</small></dd></div>' +
+        (p.brew_time ? '<div><dt>Brewing time</dt><dd>' + esc(p.brew_time) + '</dd></div>' : '') +
+        (p.year_required ? '<div><dt>Usually taught</dt><dd>Year ' + esc(p.year_required) + '</dd></div>' : '') + '</dl></section>' +
       '<section class="paper label-card">' + bottleSvg(p.name) + '<dl class="kv">' + row('Description', p.description, true) + row('Purpose', p.purpose, true) + row('Effects', p.effect, true) + row('Limitations', p.limitations, true) + looks.map((x) => row(x[0], x[1])).join('') + '</dl></section>' +
       (ingHtml ? '<section class="paper prose"><h2><span class="orn">❦</span>Ingredients</h2>' + ingHtml + '</section>' : '') +
       (stepHtml ? '<section class="paper prose"><h2><span class="orn">♄</span>Preparation</h2>' + stepHtml + (p.brew_time ? '<p class="muted small">Brewing time: ' + esc(p.brew_time) + '</p>' : '') + '</section>' : '') +
       '<section class="paper"><dl class="kv">' + row('Complications and warnings', p.side_effects, true) + row('Incompatibilities', p.incompatibilities, true) + row('Storage', p.storage, true) + row('History', p.history, true) + row('Canon references', p.canon_refs, true) + row('Research notes', p.research_notes, true) +
-      ((p.related_lessons || []).filter((c) => released.has(c)).length ? '<dt>Related lessons</dt><dd>' + p.related_lessons.filter((c) => released.has(c)).map((c) => '<a href="#/lesson/' + encodeURIComponent(c) + '">' + esc(c) + '</a>').join(', ') + '</dd>' : '') + '</dl></section>';
+      ((p.related_lessons || []).filter((c) => released.has(c)).length ? '<dt>Related lessons</dt><dd>' + p.related_lessons.filter((c) => released.has(c)).map((c) => '<a href="#/lesson/' + encodeURIComponent(c) + '">' + esc(c) + '</a>').join(', ') + '</dd>' : '') + '</dl></section>' +
+      relatedBox(p, P, lexs);
+  }
+  /* Related references: only entries already open to this apprentice (the server sends nothing else). */
+  function relatedBox(p, P, lexs) {
+    const base = String(p.name).split(' — ')[0].toLowerCase();
+    const terms = lexs.filter((x) => (x.potions || []).some((n) => { const l = n.toLowerCase(); return l === base || l === p.name.toLowerCase(); }));
+    const names = (x) => ((Array.isArray(x.ingredient_lines) && x.ingredient_lines.length) ? x.ingredient_lines.map((l) => l && l.name) : String(x.ingredients || '').split(/[,;\n]/).map((t) => t.replace(/\s+[x×]\s*[\d.\/]+.*$/i, ''))).map((n) => String(n || '').trim().toLowerCase()).filter(Boolean);
+    const mine = names(p);
+    const kin = P.filter((x) => x.id !== p.id).map((x) => [x, names(x).filter((n) => mine.indexOf(n) >= 0)]).filter((r) => r[1].length).sort((a, b) => b[1].length - a[1].length).slice(0, 6);
+    if (!terms.length && !kin.length) return '';
+    return '<section class="paper"><h2><span class="orn">☿</span>Related references</h2>' +
+      (terms.length ? '<h3>In the Lexicon</h3><p>' + terms.map((x) => '<a class="lex" href="' + lexHref(x.term) + '">' + esc(x.term) + '</a>').join(' · ') + '</p>' : '') +
+      (kin.length ? '<h3>Shares ingredients with</h3><ul class="kin">' + kin.map((r) => '<li><a href="#/apothecary/' + r[0].id + '">' + esc(r[0].name) + '</a> <span class="small muted">— ' + esc(r[1].join(', ')) + '</span></li>').join('') + '</ul>' : '') + '</section>';
   }
 
   /* ------------------------------------------------------------------
