@@ -2083,13 +2083,15 @@
   }
 
   /* ----- potion compendium -----
-     Amara's Apothecary (owner) and the guest view share the potion cards of the
-     apprentice portal (potion-kit.js). The owner reads the records directly; the
-     guest gets only published, public entries with safe fields from the server. */
+     Amara's Apothecary (owner) and the guest view share the cards and the
+     reference page of the apprentice portal (potion-kit.js). The owner reads
+     the records directly; the guest gets only published, public entries with
+     safe fields from the server. */
   const PK = () => window.PotionKit;
   const potState = {};
   const PUB_L = { draft: 'Draft', under_research: 'Under research', ready: 'Ready for review', published: 'Published', archived: 'Archived' };
-  const VIS_L = { public: 'Everyone who may read', apprentices: 'All apprentices', selected: 'Selected apprentices', owner: 'Only you' };
+  const VIS_L = { public: 'Everyone who may read the Apothecary', apprentices: 'All apprentices', selected: 'Selected apprentices', owner: 'Only you' };
+  const VIS_S = { public: 'Public', apprentices: 'All apprentices', selected: 'Selected', owner: 'Only you' };
   const OFFICE = '#/apprentices/manage';
   const needsReview = (x) => !x.hist_reviewed && x.tier !== 'Confirmed';
   const hasPrivate = (x) => !!(String(x.notes || '').trim() || String(x.theory || '').trim() || String(x.sources || '').trim());
@@ -2102,117 +2104,219 @@
     const [R, V, X] = await Promise.all([q(sb.from('research_projects').select('id,title,status,spell_ids')).catch(() => []), q(sb.from('formula_versions').select('id,potion_name,version,status,spell_id')).catch(() => []), q(sb.from('lab_experiments').select('id,title,outcome,experiment_date,spell_id')).catch(() => [])]);
     const by = {}; const add = (sid, k, v) => { if (sid == null) return; (by[sid] = by[sid] || { projects: [], versions: [], exps: [] })[k].push(v); };
     R.forEach((r) => (r.spell_ids || []).forEach((sid) => add(sid, 'projects', r))); V.forEach((v) => add(v.spell_id, 'versions', v)); X.forEach((x) => add(x.spell_id, 'exps', x));
+    by.__projects = R;
     return by;
   }
+  const potAudit = (action, x, details) => q(sb.from('audit_log').insert({ action, target_type: 'potion', target_id: String(x.id), details: Object.assign({ name: x.name }, details || {}) })).catch(() => {});
   async function setPub(x, status) {
     await q(sb.from('spells').update({ pub_status: status }).eq('id', x.id));
-    await q(sb.from('audit_log').insert({ action: 'potion.' + (status === 'published' ? 'published' : status === 'archived' ? 'archived' : 'unpublished'), target_type: 'potion', target_id: String(x.id), details: { name: x.name, from: x.pub_status, to: status } })).catch(() => {});
+    await potAudit('potion.' + (status === 'published' ? 'published' : status === 'archived' ? 'archived' : 'unpublished'), x, { from: x.pub_status, to: status });
     x.pub_status = status;
   }
+  async function duplicateDraft(x) {
+    const copy = Object.assign({}, x);
+    ['id', 'created_at', 'updated_at', 'author', 'author_id', 'source_version_id'].forEach((k) => { delete copy[k]; });
+    Object.assign(copy, { name: x.name + ' (draft copy)', pub_status: 'draft', visibility: 'owner', hist_reviewed: x.hist_reviewed });
+    const n = await q(sb.from('spells').insert(copy).select('id').single());
+    await potAudit('potion.duplicated', x, { copy_id: n.id });
+    return n.id;
+  }
+  /* A small in-page dialog for confirmations and visibility (no browser pop-ups) */
+  function pkDialog(title, bodyHtml, okText, onOk, danger) {
+    const old = $('#pkDlg'); if (old) old.remove();
+    document.body.insertAdjacentHTML('beforeend', '<div class="pk-dlgback" id="pkDlg"><div class="pk-dlg" role="dialog" aria-modal="true" aria-labelledby="pkDlgT"><h2 id="pkDlgT">' + title + '</h2><div class="pk-dlgbody">' + bodyHtml + '</div><div class="pk-dlgbar"><button type="button" class="btn ghost" data-dlg="no">Cancel</button><button type="button" class="btn' + (danger ? ' danger' : '') + '" data-dlg="ok">' + esc(okText) + '</button></div></div></div>');
+    const box = $('#pkDlg'), prev = document.activeElement;
+    const close = () => { box.remove(); if (prev && prev.focus) prev.focus(); };
+    box.addEventListener('click', async (e) => {
+      if (e.target === box || e.target.closest('[data-dlg=no]')) { close(); return; }
+      const ok = e.target.closest('[data-dlg=ok]'); if (!ok) return;
+      ok.disabled = true;
+      try { const keep = await onOk(box); if (keep !== true) close(); else ok.disabled = false; } catch (er) { toast(errMsg(er)); ok.disabled = false; }
+    });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    const f = box.querySelector('select, input, textarea, [data-dlg=ok]'); if (f) f.focus();
+  }
+  async function visibilityDialog(x, after) {
+    const [A, acc] = await Promise.all([q(sb.from('profiles').select('id,display_name,username,appr_status').contains('pages', ['apprentice_view']).eq('is_owner', false).order('created_at')), q(sb.from('potion_access').select('apprentice_id').eq('spell_id', x.id))]);
+    const has2 = new Set(acc.map((a) => a.apprentice_id));
+    pkDialog('Publication and readers · ' + esc(x.name),
+      '<p class="muted small">Publication and readers are separate: a published entry is read only by the readers chosen here.</p>' +
+      '<label class="field"><span>Publication</span><select id="pvPub">' + Object.keys(PUB_L).map((k) => '<option value="' + k + '"' + (x.pub_status === k ? ' selected' : '') + '>' + PUB_L[k] + '</option>').join('') + '</select></label>' +
+      '<label class="field"><span>Who may read it once published</span><select id="pvVis">' + Object.keys(VIS_L).map((k) => '<option value="' + k + '"' + (x.visibility === k ? ' selected' : '') + '>' + VIS_L[k] + '</option>').join('') + '</select></label>' +
+      '<fieldset id="pvWho" class="pk-who"' + (x.visibility === 'selected' ? '' : ' hidden') + '><legend>Selected apprentices</legend>' + (A.length ? A.map((a) => '<label class="check"><input type="checkbox" value="' + a.id + '"' + (has2.has(a.id) ? ' checked' : '') + '> ' + esc(a.display_name || a.username) + '</label>').join('') : '<p class="muted">No apprentices yet.</p>') + '</fieldset>' +
+      '<p id="pvSum" class="pk-dlgsum"></p>', 'Save', async (box) => {
+        const pub = $('#pvPub', box).value, vis = $('#pvVis', box).value;
+        const picked = Array.from(box.querySelectorAll('#pvWho input:checked')).map((i) => i.value);
+        await q(sb.from('spells').update({ pub_status: pub, visibility: vis }).eq('id', x.id));
+        if (vis === 'selected') {
+          const gone = acc.map((a) => a.apprentice_id).filter((id) => picked.indexOf(id) < 0), add = picked.filter((id) => !has2.has(id));
+          if (gone.length) await q(sb.from('potion_access').delete().eq('spell_id', x.id).in('apprentice_id', gone));
+          if (add.length) await q(sb.from('potion_access').insert(add.map((id) => ({ spell_id: x.id, apprentice_id: id }))));
+        }
+        await potAudit('potion.access_changed', x, { pub_from: x.pub_status, pub_to: pub, vis_from: x.visibility, vis_to: vis, selected: picked.length });
+        x.pub_status = pub; x.visibility = vis;
+        toast('Saved ✓ ' + (pub === 'published' ? 'Readers: ' + VIS_L[vis] + (vis === 'selected' ? ' (' + picked.length + ')' : '') : PUB_L[pub] + ': no reader but you sees it.'));
+        if (after) after();
+      });
+    const sum = () => { const pub = $('#pvPub').value, vis = $('#pvVis').value; $('#pvWho').hidden = vis !== 'selected'; $('#pvSum').textContent = pub !== 'published' ? 'While it is ' + PUB_L[pub].toLowerCase() + ', only you can read it.' : 'Once saved, ' + (vis === 'owner' ? 'still only you' : vis === 'selected' ? 'only the ticked apprentices' : VIS_L[vis].toLowerCase()) + ' can read it.'; };
+    $('#pvPub').addEventListener('change', sum); $('#pvVis').addEventListener('change', sum); sum();
+  }
+  function potMenu(p) {
+    return PK().menu('Manage ' + p.name, [['Read', 'href="#/apothecary/potion/' + p.id + '"'], ['Edit in the Office', 'href="' + OFFICE + '/potion/' + p.id + '"'], ['Duplicate as draft', 'data-pa="dup" data-id="' + p.id + '"'], ['Publication and readers…', 'data-pa="vis" data-id="' + p.id + '"'], ['Historical review', 'href="' + OFFICE + '/history/' + p.id + '"']].concat(p.pub_status === 'archived' ? [['Restore as draft', 'data-pa="restore" data-id="' + p.id + '"']] : [['Archive…', 'data-pa="archive" data-id="' + p.id + '"', 'danger']]));
+  }
+  function potIcons(p, links, nMarg) {
+    const l = links[p.id], nres = l ? l.projects.length + l.versions.length + l.exps.length : 0;
+    const pub = p.pub_status === 'published' ? ['pub', '●', 'Published'] : p.pub_status === 'archived' ? ['arch', '▢', 'Archived'] : ['draft', '◌', PUB_L[p.pub_status] || 'Draft'];
+    const ic = (cls, sym, label, txt) => '<span class="pk-ic ' + cls + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + sym + (txt ? '<small>' + esc(txt) + '</small>' : '') + '</span>';
+    return ic(pub[0], pub[1], pub[2], pub[2]) + ic('aud', '👁', 'Readers: ' + (VIS_L[p.visibility] || 'Only you'), VIS_S[p.visibility] || 'Only you') +
+      (nMarg || hasPrivate(p) ? ic('priv', '✒', (nMarg ? nMarg + ' marginal note' + (nMarg === 1 ? '' : 's') : '') + (hasPrivate(p) ? (nMarg ? ' and ' : '') + 'private notes' : '') + ' (only you)', nMarg ? String(nMarg) : '') : '') +
+      (nres ? ic('res', '⚗', nres + ' linked research record' + (nres === 1 ? '' : 's'), String(nres)) : '') + (needsReview(p) ? ic('rev', '◷', 'Historical review needed', '') : '');
+  }
+
   async function viewPotions() {
     const owner = !!me.is_owner, K = PK();
-    const [all, links] = await Promise.all([potionRecords(), researchLinks()]);
+    const [all, links, marg] = await Promise.all([potionRecords(), researchLinks(), owner ? q(sb.from('potion_marginalia').select('spell_id')).catch(() => []) : Promise.resolve([])]);
+    const mBy = {}; marg.forEach((m) => { mBy[m.spell_id] = (mBy[m.spell_id] || 0) + 1; });
     const groups = K.STD_GROUPS();
     if (owner) groups.push(
-      { key: 'pub', label: 'Publication', options: Object.keys(PUB_L).map((k) => [k, PUB_L[k]]), test: (p, v) => (p.pub_status || 'draft') === v },
-      { key: 'vis', label: 'Who may read it', options: Object.keys(VIS_L).map((k) => [k, VIS_L[k]]), test: (p, v) => (p.visibility || 'owner') === v },
+      { key: 'pub', label: 'Publication status', options: Object.keys(PUB_L).map((k) => [k, PUB_L[k]]), test: (p, v) => (p.pub_status || 'draft') === v },
+      { key: 'vis', label: 'Reader access', options: Object.keys(VIS_S).map((k) => [k, VIS_S[k]]), test: (p, v) => (p.visibility || 'owner') === v },
       { key: 'rev', label: 'Historical review', options: [['needs', 'Needs review'], ['done', 'Reviewed or confirmed']], test: (p, v) => (v === 'needs') === needsReview(p) },
-      { key: 'ann', label: 'Annotations', options: [['priv', 'Has private notes'], ['res', 'Linked to research']], test: (p, v) => v === 'priv' ? hasPrivate(p) : !!links[p.id] });
-    const cardOf = (p) => {
-      if (!owner) return K.card(p, { href: '#/apothecary/potion/' + p.id });
-      const l = links[p.id], nres = l ? l.projects.length + l.versions.length + l.exps.length : 0;
-      const flags = '<span class="pk-tag pub-' + esc(p.pub_status || 'draft') + '" title="Publication · who may read it">' + esc(PUB_L[p.pub_status] || 'Draft') + ' · ' + esc(VIS_L[p.visibility] || 'Only you') + '</span>' +
-        (hasPrivate(p) ? '<span class="pk-tag priv" title="Has private notes only you can read">🔒 Private notes</span>' : '') + (nres ? '<span class="pk-tag" title="Linked research">⚗ ' + nres + ' research link' + (nres === 1 ? '' : 's') + '</span>' : '') + (needsReview(p) ? '<span class="pk-tag rev">Historical review needed</span>' : '');
-      const pubBtn = p.pub_status === 'published' ? '<button type="button" data-pa="draft" data-id="' + p.id + '">Unpublish</button>' : p.pub_status === 'archived' ? '<button type="button" data-pa="draft" data-id="' + p.id + '">Restore as draft</button>' : '<button type="button" data-pa="published" data-id="' + p.id + '">Publish…</button>';
-      return K.card(p, { href: '#/apothecary/potion/' + p.id, flags, actions: '<a href="#/apothecary/potion/' + p.id + '">Read</a><a href="' + OFFICE + '/potion/' + p.id + '">Edit</a>' + pubBtn + (p.pub_status !== 'archived' ? '<button type="button" class="warn" data-pa="archived" data-id="' + p.id + '">Archive…</button>' : '') });
+      { key: 'ann', label: 'Private annotations', options: [['marg', 'Has marginalia'], ['priv', 'Has private notes'], ['res', 'Linked to research'], ['none', 'No annotations']], test: (p, v) => v === 'marg' ? !!mBy[p.id] : v === 'priv' ? hasPrivate(p) : v === 'res' ? !!links[p.id] : !mBy[p.id] && !hasPrivate(p) && !links[p.id] });
+    const sorts = K.STD_SORTS().concat(owner ? [['upd', 'Recently edited', (a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || ''))]] : []);
+    const render = (list, view) => {
+      if (owner && view === 'list') return '<div class="pk-listwrap"><table class="pk-list"><thead><tr><th>Potion</th><th>Classes</th><th>Difficulty</th><th>1890</th><th>Canon</th><th>Publication</th><th>Readers</th><th>Notes</th><th><span class="sr">Manage</span></th></tr></thead><tbody>' +
+        list.map((p) => K.row(p, { href: '#/apothecary/potion/' + p.id, cells: '<td>' + esc(PUB_L[p.pub_status] || 'Draft') + '</td><td>' + esc(VIS_S[p.visibility] || 'Only you') + '</td><td class="pk-icons">' + potIcons(p, links, mBy[p.id]).replace(/<small>[^<]*<\/small>/g, '') + '</td>', menu: potMenu(p) })).join('') + '</tbody></table></div>';
+      return '<div class="pk-grid">' + list.map((p) => owner ? K.card(p, { href: '#/apothecary/potion/' + p.id, meta: potIcons(p, links, mBy[p.id]), menu: potMenu(p) }) : K.card(p, { href: '#/apothecary/potion/' + p.id })).join('') + '</div>';
     };
     const reviewN = owner ? all.filter(needsReview).length : 0;
     return { html: apoHero(owner ? 'Your reference library: every potion you have documented, what it does, how it is made, and who may read it.' : 'Potions, brews and the things that go in them: how each is made, what it does, and what goes into it.',
-      owner ? '<a class="btn" href="' + OFFICE + '/potion/new">＋ Create a potion</a> <a class="btn ghost" href="' + OFFICE + '/potions">Table view in the Office</a>' : '') + apoTabs('') +
-      (owner && reviewN ? '<div class="paper pk-note"><p><b>' + reviewN + ' potion' + (reviewN === 1 ? '' : 's') + ' await historical review.</b> Their labels are kept exactly as recorded until you review each one. <button type="button" class="btn tiny" id="pkRev">Show them</button></p></div>' : '') +
+      owner ? '<a class="btn" href="' + OFFICE + '/potion/new">＋ Create a potion</a>' : '') + apoTabs('') +
+      (owner && reviewN ? '<p class="pk-notice" role="status"><span aria-hidden="true">◷</span> <b>' + reviewN + ' formulation' + (reviewN === 1 ? ' requires' : 's require') + ' historical review.</b> <a href="' + OFFICE + '/history">Review Formulations →</a></p>' : '') +
       '<div id="potKit"></div>',
       ctx: { spells: all },
       after() {
         const root = $('#potKit');
-        const ui = K.mount({ root, items: all, groups, state: potState, placeholder: 'Search by name, effect, class or ingredient', render: (list) => '<div class="pk-grid">' + list.map(cardOf).join('') + '</div>' });
-        const rv = $('#pkRev'); if (rv) rv.addEventListener('click', () => { Object.keys(potState).forEach((k) => { potState[k] = k === 'q' ? '' : null; }); potState.rev = 'needs'; root.querySelector('.pk-q').value = ''; ui.redraw(); root.scrollIntoView({ behavior: 'smooth' }); });
+        const ui = K.mount({ root, items: all, groups, sorts, state: potState, views: owner ? [['grid', 'Cards'], ['list', 'List']] : null, placeholder: 'Search by name, effect, class or ingredient', render });
+        if (!owner) return;
         root.addEventListener('click', async (ev) => {
           const b = ev.target.closest('[data-pa]'); if (!b) return;
           const x = all.find((y) => String(y.id) === b.dataset.id); if (!x) return;
-          const to = b.dataset.pa;
-          if ((to === 'published' || to === 'archived') && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = to === 'published' ? 'Confirm: publish to ' + (VIS_L[x.visibility] || 'only you').toLowerCase() : 'Confirm archive'; setTimeout(() => { if (b.isConnected && b.dataset.sure === '1') { b.dataset.sure = ''; b.textContent = to === 'published' ? 'Publish…' : 'Archive…'; } }, 5000); return; }
-          b.disabled = true;
-          try { await setPub(x, to); toast(to === 'published' ? x.name + ' is published to: ' + (VIS_L[x.visibility] || 'only you') + ' ✓' : to === 'archived' ? x.name + ' archived ✓ Its history is kept.' : x.name + ' is now a private draft ✓'); ui.redraw(); } catch (e) { toast(errMsg(e)); b.disabled = false; }
+          b.closest('.pk-menupop').hidden = true;
+          try {
+            if (b.dataset.pa === 'vis') await visibilityDialog(x, () => ui.redraw());
+            else if (b.dataset.pa === 'dup') pkDialog('Duplicate as draft', '<p>Make a private draft copy of <b>' + esc(x.name) + '</b>? The original stays exactly as it is; the copy is visible only to you until you publish it.</p>', 'Make the copy', async () => { const nid = await duplicateDraft(x); toast('Draft copy made ✓'); location.hash = OFFICE + '/potion/' + nid; });
+            else if (b.dataset.pa === 'archive') pkDialog('Archive ' + esc(x.name) + '?', '<p>It leaves every reader’s Apothecary. Nothing is erased: its text, change history, marginalia and research links are kept, and you can restore it as a draft at any time.</p>', 'Archive it', async () => { await setPub(x, 'archived'); toast(x.name + ' archived ✓'); ui.redraw(); }, true);
+            else if (b.dataset.pa === 'restore') { await setPub(x, 'draft'); toast(x.name + ' restored as a private draft ✓'); ui.redraw(); }
+          } catch (e) { toast(errMsg(e)); }
         });
       } };
   }
 
+  /* ----- the reference page ----- */
+  const MG_KIND = { note: ['Note', '✒'], question: ['Question', '?'], observation: ['Observation', '◉'] };
+  const MG_STATUS = { open: 'Open', investigating: 'Investigating', investigated: 'Investigated', unresolved: 'Unresolved' };
+  const MG_SECS = [['general', 'The whole entry'], ['overview', 'Overview'], ['properties', 'Properties & effects'], ['ingredients', 'Ingredients'], ['method', 'Brewing method'], ['explanation', 'Alchemical explanation'], ['history', 'Historical record'], ['related', 'Related knowledge']];
   async function viewPotion(id) {
     const owner = !!me.is_owner, K = PK();
     let x;
     if (owner) { try { x = await q(sb.from('spells').select('*').eq('id', id).eq('kind', 'Potion').single()); } catch (e) { return notFound(''); } }
-    else { x = ((await q(sb.rpc('apothecary_entries', { target: null }))) || []).find((y) => String(y.id) === String(id)); if (!x) return notFound(''); x.body = x.method; }
-    const [ings, links, lexs, lessons, others] = await Promise.all([
+    else { x = ((await q(sb.rpc('apothecary_entries', { target: null }))) || []).find((y) => String(y.id) === String(id)); if (!x) return notFound(''); }
+    const [ings, links, lexs, lessons, others, marg, rels] = await Promise.all([
       allIngs().catch(() => []), owner ? researchLinks() : Promise.resolve({}),
       owner ? q(sb.from('lexicon').select('id,term,potions,status')).catch(() => []) : Promise.resolve([]),
-      owner ? q(sb.from('apprentice_lessons').select('id,code,title')).catch(() => []) : Promise.resolve([]),
-      potionRecords().catch(() => [])
+      owner ? q(sb.from('apprentice_lessons').select('id,code,title,related_potions')).catch(() => []) : Promise.resolve([]),
+      potionRecords().catch(() => []),
+      owner ? q(sb.from('potion_marginalia').select('*').eq('spell_id', x.id).order('created_at')).catch(() => []) : Promise.resolve([]),
+      owner ? q(sb.from('potion_relations').select('*').or('a_id.eq.' + x.id + ',b_id.eq.' + x.id)).catch(() => []) : Promise.resolve(null)
     ]);
     const ingBy = {}; ings.forEach((i) => { ingBy[String(i.name).toLowerCase()] = i; });
-    const sec = (t, v, ico) => v && String(v).trim() ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
-    const lines = Array.isArray(x.ingredient_lines) ? x.ingredient_lines.filter((l) => l && l.name) : [];
-    const steps = Array.isArray(x.steps) ? x.steps.filter((s) => s && (s.instruction || s.warning)) : [];
-    const SF = [['heat', 'Heat'], ['stir_dir', 'Stir'], ['stir_count', 'Strokes'], ['duration', 'Time'], ['colour', 'Colour'], ['consistency', 'Consistency'], ['reaction', 'Expect']];
-    const ingHtml = lines.length ? '<ul class="recipe-list">' + lines.map((l) => { const i = ingBy[String(l.name).toLowerCase()]; return '<li>' + (i ? '<a href="#/apothecary/ingredient/' + i.id + '">' + esc(l.name) + '</a>' : '<b>' + esc(l.name) + '</b>') + (l.quantity ? ' <span class="muted">× ' + esc(l.quantity) + (l.unit ? ' ' + esc(l.unit) : '') + '</span>' : '') + (l.preparation ? ', ' + esc(l.preparation) : '') + (l.role ? '<br><span class="muted small">' + esc(l.role) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : (x.ingredients ? md(x.ingredients) : '');
-    const stepHtml = steps.length ? '<ol class="brew-steps">' + steps.map((s) => '<li>' + md(s.instruction || '').replace(/^<p>|<\/p>$/g, '') + (SF.some((k) => s[k[0]]) ? '<div class="step-meta">' + SF.filter((k) => s[k[0]]).map((k) => '<span><b>' + k[1] + ':</b> ' + esc(s[k[0]]) + '</span>').join(' · ') + '</div>' : '') + (s.warning ? '<div class="step-warn">⚠ ' + esc(s.warning) + '</div>' : '') + '</li>').join('') + '</ol>' : '';
-    const looks = [['Appearance', x.appearance], ['Colour', x.colour], ['Consistency', x.consistency], ['Scent', x.scent], ['Duration of effect', x.duration]].filter((r) => r[1]);
-    const hist = K.HIST.find((h) => h[0] === K.histKey(x)), des = K.DESIG.find((d) => d[0] === K.desig(x));
+    const byId = {}; others.forEach((y) => { byId[String(y.id)] = y; });
     const base = String(x.name).split(' — ')[0].toLowerCase();
-    const terms = lexs.filter((t) => (t.potions || []).some((n) => n.toLowerCase() === base || n.toLowerCase() === x.name.toLowerCase()));
-    const lineNames = (y) => ((Array.isArray(y.ingredient_lines) && y.ingredient_lines.length) ? y.ingredient_lines.map((l) => l && l.name) : String(y.ingredients || '').split(/[,;\n]/).map((t) => t.replace(/\s+[x×]\s*[\d./]+.*$/i, ''))).map((n) => String(n || '').trim().toLowerCase()).filter(Boolean);
-    const mine = lineNames(x);
-    const kin = others.filter((y) => y.id !== x.id).map((y) => [y, lineNames(y).filter((n) => mine.indexOf(n) >= 0)]).filter((r) => r[1].length).sort((a, b) => b[1].length - a[1].length).slice(0, 6);
-    const l = links[x.id];
-    const lesBy = {}; lessons.forEach((y) => { lesBy[y.code] = y; });
-    const HOPTS = K.HIST.map((h) => '<option value="' + esc(h[0]) + '"' + (K.histKey(x) === h[0] ? ' selected' : '') + '>' + esc(h[1]) + '</option>').join('');
-    return { html: `
-      <p class="crumbs"><a href="#/apothecary">The Apothecary</a> › ${esc(K.primary(x))}</p>
-      <article class="paper spell-page pk-page">
-        <div class="pk-head">${K.bottle(x.name, 'pk-head-bottle')}<div>
-        <p class="kicker">🧪 ${esc(K.classesOf(x).join(' · '))}</p>
-        <h1>${esc(x.name)}</h1>${x.alt_names ? '<p class="muted">Also known as ' + esc(x.alt_names) + '</p>' : ''}</div></div>
-        <dl class="pk-facts">
-          <div><dt>Difficulty</dt><dd>${K.diff(x.difficulty)}</dd></div>
-          <div><dt>Historical status (1890)</dt><dd>${K.histTag(x)}<small>${esc(hist ? hist[3] : '')}</small>${owner ? '<small>' + (x.hist_reviewed ? 'Reviewed by you.' : x.tier === 'Confirmed' ? '' : 'Not yet reviewed.') + '</small>' : ''}</dd></div>
-          <div><dt>Canon status</dt><dd>${K.desTag(x)}<small>${esc(des ? des[2] : '')}</small></dd></div>
-          ${x.brew_time ? '<div><dt>Brewing time</dt><dd>' + esc(x.brew_time) + '</dd></div>' : ''}${x.year_required ? '<div><dt>Usually taught</dt><dd>Year ' + esc(x.year_required) + '</dd></div>' : ''}
-          ${owner ? '<div><dt>Publication</dt><dd><span class="pk-tag pub-' + esc(x.pub_status || 'draft') + '">' + esc(PUB_L[x.pub_status] || 'Draft') + '</span><small>Readers: ' + esc(VIS_L[x.visibility] || 'Only you') + '</small></dd></div>' : ''}
-        </dl>
-        ${sec('Description', x.description, '📜')}${sec('Intended purpose', x.purpose, '🎯')}${sec('Effects', x.effect, '✨')}${sec('Limitations', x.limitations, '⚖️')}
-        ${ingHtml ? '<section class="les-sec"><h2>🌿 Ingredients</h2><div class="body">' + ingHtml + '</div></section>' : ''}
-        ${stepHtml ? '<section class="les-sec"><h2>⚗️ Method</h2><div class="body">' + stepHtml + '</div></section>' : sec('Method', x.body, '⚗️')}
-        ${looks.length ? '<section class="les-sec"><h2>🔍 Properties</h2><dl class="ds-facts">' + looks.map((r) => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('') + '</dl></section>' : ''}
-        ${sec('Complications and warnings', x.side_effects, '⚠️')}${sec('Incompatibilities', x.incompatibilities, '🚫')}${sec('Storage', x.storage, '🏺')}${sec('History', x.history, '🏛️')}${sec('Canon references', x.canon_refs, '📚')}
-        ${x.research_notes ? sec('Research notes' + (owner ? ' <span class="pill">shared with apprentices</span>' : ''), x.research_notes, '🔬') : ''}
-        ${owner && hasPrivate(x) ? '<section class="les-sec pk-private"><h2>🔒 Private annotations <span class="pill">only you</span></h2>' + (x.notes ? '<h3>Private notes</h3><div class="body">' + md(x.notes) + '</div>' : '') + (x.theory ? '<h3>Theoretical explanation</h3><div class="body">' + md(x.theory) + '</div>' : '') + (x.sources ? '<h3>Source material</h3><div class="body">' + md(x.sources) + '</div>' : '') + '<p class="muted small">Never sent to apprentices or guests.</p></section>' : ''}
-        ${owner ? '<section class="les-sec" id="histBox"><h2>🕰 Historical review</h2><p class="muted small">The label is yours to decide. Nothing is relabelled automatically; changing it here keeps the earlier version in the change history.</p><div class="pk-hrev"><label>Historical status <select id="hrTier">' + HOPTS + '</select></label><label class="pk-hnote">Review note (only you) <input id="hrNote" maxlength="400" value="' + esc(x.hist_review_note || '') + '" placeholder="e.g. Only Pottermore mentions it; uncertain before 1900"></label><button type="button" class="btn small" id="hrSave">' + (x.hist_reviewed ? 'Save review' : 'Mark as reviewed') + '</button></div></section>' : ''}
-        ${owner ? '<section class="les-sec"><h2>⚗ Research</h2>' + (l ? '<ul class="recipe-list">' + l.projects.map((r) => '<li>Project: <a href="' + OFFICE + '/project/' + r.id + '">' + esc(r.title || 'Untitled') + '</a></li>').join('') + l.versions.map((v) => '<li>Formulation: <a href="' + OFFICE + '/formula/' + v.id + '">' + esc(v.potion_name + ' ' + v.version) + '</a> <span class="muted">' + esc(v.status) + '</span></li>').join('') + l.exps.map((e) => '<li>Experiment: <a href="' + OFFICE + '/experiment/' + e.id + '">' + esc(e.title || 'Untitled') + '</a> <span class="muted">' + esc(e.outcome) + '</span></li>').join('') + '</ul>' : '<p class="muted">No research linked. <a href="' + OFFICE + '/project/new">Start a research project</a> and tick this potion under Related Apothecary entries.</p>') + (x.source_version_id ? '<p class="muted small">Created from a <a href="' + OFFICE + '/formula/' + x.source_version_id + '">research formulation</a>.</p>' : '') + '</section>' : ''}
-        ${(x.related_lessons || []).length || terms.length || kin.length ? '<section class="les-sec"><h2>🔗 Related</h2>' + ((x.related_lessons || []).length && owner ? '<p><b>Lessons:</b> ' + x.related_lessons.map((c) => lesBy[c] ? '<a href="#/apprentices/' + lesBy[c].id + '">' + esc(c + ' · ' + lesBy[c].title) + '</a>' : esc(c)).join(' · ') + '</p>' : '') + (terms.length ? '<p><b>Lexicon:</b> ' + terms.map((t) => '<a href="' + OFFICE + '/term/' + t.id + '">' + esc(t.term) + '</a>').join(' · ') + '</p>' : '') + (kin.length ? '<p><b>Shares ingredients with:</b></p><ul class="recipe-list">' + kin.map((r) => '<li><a href="#/apothecary/potion/' + r[0].id + '">' + esc(r[0].name) + '</a> <span class="muted">— ' + esc(r[1].join(', ')) + '</span></li>').join('') + '</ul>' : '') + '</section>' : ''}
-        ${owner ? '<p class="muted small">Last changed ' + fmtDate(x.updated_at || x.created_at) + '. Every save keeps the previous version in the Office’s change history.</p>' : ''}
-        <div class="lesson-actions">${owner ? '<a class="btn" href="' + OFFICE + '/potion/' + x.id + '">Edit in the Office</a>' : ''}<button class="btn ghost" onclick="window.print()">🖨 Print</button></div>
-      </article><p><a href="#/apothecary">← Back to the Apothecary</a></p>`,
+    const relList = owner ? rels.filter((r) => String(r.a_id) === String(x.id) || String(r.b_id) === String(x.id)).map((r) => { const oid = String(r.a_id) === String(x.id) ? r.b_id : r.a_id; const o2 = byId[String(oid)]; return o2 ? { rid: r.id, id: o2.id, name: o2.name, kind: r.kind, note: r.note } : null; }).filter(Boolean) : (x.relations || []);
+    const relTools = (k) => owner ? '<button type="button" class="pk-relx" data-relx="' + k.rid + '" aria-label="Remove this connection">✕</button>' : '';
+    const l = links[x.id] || { projects: [], versions: [], exps: [] };
+    const lesHits = lessons.filter((y) => (x.related_lessons || []).indexOf(y.code) >= 0 || (y.related_potions || []).some((n) => String(n).toLowerCase() === base || String(n).toLowerCase() === x.name.toLowerCase()));
+    const steps = Array.isArray(x.steps) ? x.steps.filter((s) => s && (s.instruction || s.warning)) : [];
+    const related = {
+      kin: K.kinOf(x, others, 8),
+      effect: relList.filter((r) => r.kind === 'effect').map((r) => Object.assign({}, r, { tools: relTools(r) })),
+      principle: relList.filter((r) => r.kind === 'principle').map((r) => Object.assign({}, r, { tools: relTools(r) })),
+      lessons: lesHits.map((y) => ({ label: y.code + ' · ' + y.title, href: '#/apprentices/' + y.id })),
+      terms: lexs.filter((t) => (t.potions || []).some((n) => n.toLowerCase() === base || n.toLowerCase() === x.name.toLowerCase())).map((t) => ({ label: t.term, href: OFFICE + '/term/' + t.id })),
+      research: owner ? [].concat(l.projects.map((r) => ({ label: r.title || 'Untitled project', href: OFFICE + '/project/' + r.id, kind: 'Research project · ' + r.status })), l.versions.map((v) => ({ label: v.potion_name + ' ' + v.version, href: OFFICE + '/formula/' + v.id, kind: 'Formulation · ' + v.status })), l.exps.map((e) => ({ label: e.title || 'Untitled experiment', href: OFFICE + '/experiment/' + e.id, kind: 'Experiment · ' + e.outcome }))) : [],
+      tools: owner ? '<form class="pk-relform" id="relF"><b>Record a connection</b><select name="other" aria-label="Potion" required><option value="">Choose a potion…</option>' + others.filter((y) => String(y.id) !== String(x.id)).map((y) => '<option value="' + y.id + '">' + esc(y.name) + '</option>').join('') + '</select><select name="kind" aria-label="Kind of connection"><option value="effect">Similar effect</option><option value="principle">Shared magical principle</option></select><input name="note" maxlength="200" placeholder="Why they are connected (shown to readers)" aria-label="Why they are connected"><button class="btn small" type="submit">Add</button></form>' : ''
+    };
+    /* Marginalia */
+    const cnt = {}; marg.forEach((m) => { const k = m.section === 'method' && m.step_index != null ? 'method:' + m.step_index : m.section; cnt[k] = (cnt[k] || 0) + 1; });
+    const marks = owner ? (k, i) => { const key = i == null ? k : k + ':' + i; const n = cnt[key] || 0; return '<button type="button" class="pk-mark' + (n ? '' : ' empty') + '" data-mg="' + key + '" title="' + (n ? n + ' marginal note' + (n === 1 ? '' : 's') + ' here' : 'Add a marginal note here') + '">✒' + (n ? ' ' + n : '') + '</button>'; } : null;
+    const partOpts = MG_SECS.map((s) => [s[0], s[1]]).concat(steps.map((s, i) => ['method:' + i, 'Brewing stage ' + K.roman(i + 1)]));
+    const partLabel = (m) => { const k = m.section === 'method' && m.step_index != null ? 'method:' + m.step_index : m.section; return (partOpts.find((p2) => p2[0] === k) || [k, k])[1]; };
+    const P = links.__projects || [];
+    const opt2 = (list, v) => list.map((o) => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v == null ? '' : v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
+    const mgItem = (m) => '<li class="mg-item mg-' + m.kind + '" data-id="' + m.id + '" data-part="' + esc(m.section === 'method' && m.step_index != null ? 'method:' + m.step_index : m.section) + '"><p class="mg-meta"><span class="mg-kind">' + MG_KIND[m.kind][1] + ' ' + MG_KIND[m.kind][0] + '</span> · ' + esc(partLabel(m)) + (m.observed_on ? ' · ' + esc(fmtDate(m.observed_on)) : '') + '</p><div class="mg-body">' + md(m.body) + '</div>' +
+      (m.kind === 'question' ? '<label class="mg-status">Status <select data-mgst="' + m.id + '">' + opt2(Object.keys(MG_STATUS).map((k) => [k, MG_STATUS[k]]), m.status) + '</select></label>' : '') +
+      (m.project_id ? '<p class="mg-proj">⚗ <a href="' + OFFICE + '/project/' + m.project_id + '">' + esc((P.find((p2) => p2.id === m.project_id) || {}).title || 'Linked research project') + '</a></p>' : '') +
+      '<p class="mg-acts"><button type="button" data-mgedit="' + m.id + '">Edit</button>' + (m.project_id ? '' : '<button type="button" data-mgproj="' + m.id + '">Start a research project</button>') + '<button type="button" class="danger" data-mgdel="' + m.id + '">Remove</button></p></li>';
+    const mgForm = (m) => '<form class="mg-form" ' + (m ? 'data-edit="' + m.id + '"' : 'id="mgF"') + '><div class="mg-row"><select name="kind" aria-label="Kind">' + opt2(Object.keys(MG_KIND).map((k) => [k, MG_KIND[k][0]]), m ? m.kind : 'note') + '</select><select name="part" aria-label="Attached to">' + opt2(partOpts, m ? (m.section === 'method' && m.step_index != null ? 'method:' + m.step_index : m.section) : 'general') + '</select></div>' +
+      '<textarea name="body" rows="' + (m ? 4 : 3) + '" required placeholder="A note, a question or an observation… (Markdown works)" aria-label="Marginal note">' + esc(m ? m.body : '') + '</textarea><div class="mg-row"><label>Dated <input type="date" name="observed_on" value="' + esc(m && m.observed_on ? m.observed_on : '') + '"></label><select name="project_id" aria-label="Linked research project"><option value="">No research project</option>' + opt2(P.map((p2) => [p2.id, p2.title || 'Untitled']), m ? m.project_id : '') + '</select></div><div class="mg-row"><button class="btn small" type="submit">' + (m ? 'Save' : 'Add to the margin') + '</button>' + (m ? '<button class="btn small ghost" type="button" data-mgcancel>Cancel</button>' : '') + '</div></form>';
+    const margin = owner ? '<details class="mg" id="mg" open><summary><span>Mistress Bellamy’s Marginalia</span> <i>only you</i> <b class="mg-n">' + marg.length + '</b></summary>' +
+      '<p class="mg-filter"><label>Show <select id="mgShow"><option value="">Every note</option>' + opt2(partOpts, '') + '<option value="__q">Open questions</option></select></label></p>' + mgForm(null) +
+      '<ol class="mg-list" id="mgList">' + marg.map(mgItem).join('') + '</ol>' + (marg.length ? '' : '<p class="mg-empty">No marginalia yet. Notes stay with this entry and are never shown to apprentices or guests.</p>') +
+      (hasPrivate(x) ? '<details class="mg-legacy"><summary>Earlier private notes (from the editor)</summary>' + (x.notes ? '<h4>Private notes</h4>' + md(x.notes) : '') + (x.theory ? '<h4>Theoretical explanation</h4>' + md(x.theory) : '') + (x.sources ? '<h4>Source material</h4>' + md(x.sources) : '') + '<p class="pk-small"><a href="' + OFFICE + '/potion/' + x.id + '">Edit these in the Office</a></p></details>' : '') + '</details>' : '';
+    const tools = owner ? '<div class="pk-tools"><span class="pk-toolsl">' + '<span class="pk-ic ' + (x.pub_status === 'published' ? 'pub' : x.pub_status === 'archived' ? 'arch' : 'draft') + '">' + (x.pub_status === 'published' ? '●' : '◌') + ' ' + esc(PUB_L[x.pub_status] || 'Draft') + '</span> · <span>Readers: ' + esc(VIS_L[x.visibility] || 'Only you') + '</span>' + (needsReview(x) ? ' · <a href="' + OFFICE + '/history/' + x.id + '">◷ Historical review needed</a>' : x.hist_reviewed ? ' · <a href="' + OFFICE + '/history/' + x.id + '">Historical review: done</a>' : '') + '</span>' +
+      '<span class="pk-toolsr"><a class="btn small" href="' + OFFICE + '/potion/' + x.id + '">Edit</a><button type="button" class="btn small ghost" id="pvBtn">Publication &amp; readers</button>' +
+      PK().menu('Research and more', [['＋ Question in the margin', 'data-rt="q"'], ['Start a research project', 'href="' + OFFICE + '/project/new?spell=' + x.id + '"'], ['Investigate an unexplained reaction', 'href="' + OFFICE + '/project/new?spell=' + x.id + '&reaction=1"'], ['Record an experimental variation', 'href="' + OFFICE + '/formula/new?spell=' + x.id + '"'], ['Link an existing project…', 'data-rt="link"'], ['Duplicate as draft', 'data-rt="dup"'], ['Print', 'data-rt="print"']]) + '</span></div>' : '';
+    const ref = K.reference(x, { owner, md: (t) => md(t || ''), href: (pid) => '#/apothecary/potion/' + pid, ingHref: (n) => { const i = ingBy[String(n).toLowerCase()]; return i ? '#/apothecary/ingredient/' + i.id : null; }, related, marks, margin, tools,
+      after: owner ? '<p class="pk-small pk-changed">Last changed ' + fmtDate(x.updated_at || x.created_at) + '. Every save keeps the previous version in the Office’s change history.</p>' : '<div class="lesson-actions"><button class="btn ghost" onclick="window.print()">🖨 Print</button></div>' });
+    return { html: '<p class="crumbs"><a href="#/apothecary">The Apothecary</a> › ' + esc(K.primary(x)) + '</p>' + ref + '<p><a href="#/apothecary">← Back to the Apothecary</a></p>',
       ctx: { spells: [x], ings, potion: x },
       after() {
-        const hs = $('#hrSave'); if (!hs) return;
-        hs.addEventListener('click', async () => {
-          hs.disabled = true;
-          try {
-            const tier = $('#hrTier').value;
-            await q(sb.from('spells').update({ tier, hist_reviewed: true, hist_review_note: $('#hrNote').value.trim() }).eq('id', x.id));
-            await q(sb.from('audit_log').insert({ action: 'potion.history_reviewed', target_type: 'potion', target_id: String(x.id), details: { name: x.name, from: x.tier || '', to: tier } })).catch(() => {});
-            toast('Historical review saved ✓'); keepY = window.scrollY; route();
-          } catch (e) { toast(errMsg(e)); hs.disabled = false; }
+        const page = $('.pk-ref'); K.wireReference(page); K.wireMenus(page);
+        if (!owner) return;
+        if (window.innerWidth < 1050) $('#mg').open = false;
+        const show = $('#mgShow'), list = $('#mgList');
+        const applyShow = () => { const v = show.value; list.querySelectorAll('.mg-item').forEach((li) => { const m = marg.find((y) => y.id === li.dataset.id); li.hidden = !!v && (v === '__q' ? !(m.kind === 'question' && ['open', 'investigating', 'unresolved'].indexOf(m.status) >= 0) : li.dataset.part !== v); }); };
+        show.addEventListener('change', applyShow);
+        const focusMargin = (part, kind) => { const d = $('#mg'); d.open = true; if (part) { show.value = part; applyShow(); $('#mgF').part.value = part; } if (kind) $('#mgF').kind.value = kind; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('#mgF').body.focus(), 300); };
+        page.addEventListener('click', async (e) => {
+          const mk = e.target.closest('[data-mg]'); if (mk) { focusMargin(mk.dataset.mg); return; }
+          const rt = e.target.closest('[data-rt]');
+          if (rt) {
+            const pop = rt.closest('.pk-menupop'); if (pop) pop.hidden = true;
+            if (rt.dataset.rt === 'q') focusMargin('general', 'question');
+            if (rt.dataset.rt === 'print') window.print();
+            if (rt.dataset.rt === 'dup') pkDialog('Duplicate as draft', '<p>Make a private draft copy of <b>' + esc(x.name) + '</b>? The original is not changed.</p>', 'Make the copy', async () => { const nid = await duplicateDraft(x); toast('Draft copy made ✓'); location.hash = OFFICE + '/potion/' + nid; });
+            if (rt.dataset.rt === 'link') pkDialog('Link an existing research project', P.length ? '<label class="field"><span>Project</span><select id="lkP">' + P.filter((r) => (r.spell_ids || []).map(String).indexOf(String(x.id)) < 0).map((r) => '<option value="' + r.id + '">' + esc(r.title || 'Untitled') + '</option>').join('') + '</select></label><p class="muted small">The project will list this potion among its related Apothecary entries. Nothing is published.</p>' : '<p>You have no research projects yet.</p>', 'Link it', async (box) => { const sel = $('#lkP', box); if (!sel || !sel.value) return; const r = P.find((y) => y.id === sel.value); await q(sb.from('research_projects').update({ spell_ids: (r.spell_ids || []).concat([Number(x.id)]) }).eq('id', r.id)); toast('Linked ✓'); keepY = window.scrollY; route(); });
+            return;
+          }
+          const ed = e.target.closest('[data-mgedit]'); if (ed) { const li = ed.closest('.mg-item'); const m = marg.find((y) => y.id === ed.dataset.mgedit); li.innerHTML = mgForm(m); return; }
+          if (e.target.closest('[data-mgcancel]')) { keepY = window.scrollY; route(); return; }
+          const dl = e.target.closest('[data-mgdel]');
+          if (dl) { if (dl.dataset.sure !== '1') { dl.dataset.sure = '1'; dl.textContent = 'Click again to remove'; setTimeout(() => { if (dl.isConnected) { dl.dataset.sure = ''; dl.textContent = 'Remove'; } }, 4000); return; } await q(sb.from('potion_marginalia').delete().eq('id', dl.dataset.mgdel)); toast('Note removed'); keepY = window.scrollY; route(); return; }
+          const pj = e.target.closest('[data-mgproj]');
+          if (pj) {
+            const m = marg.find((y) => y.id === pj.dataset.mgproj); const first = String(m.body).replace(/[#*_>`]/g, '').split('\n')[0].trim();
+            const n = await q(sb.from('research_projects').insert({ title: (first.length > 90 ? first.slice(0, 90).replace(/\s+\S*$/, '') + '…' : first) || 'Question about ' + x.name, question: m.kind === 'question' ? m.body : '', background: m.kind !== 'question' ? m.body : '', status: 'proposed', spell_ids: [Number(x.id)] }).select('id').single());
+            await q(sb.from('potion_marginalia').update({ project_id: n.id, status: m.kind === 'question' ? 'investigating' : m.status, updated_at: new Date().toISOString() }).eq('id', m.id));
+            toast('Research project started from your note ✓'); location.hash = OFFICE + '/project/' + n.id; return;
+          }
+          const rx = e.target.closest('[data-relx]');
+          if (rx) { if (rx.dataset.sure !== '1') { rx.dataset.sure = '1'; rx.textContent = 'Remove?'; return; } await q(sb.from('potion_relations').delete().eq('id', rx.dataset.relx)); toast('Connection removed'); keepY = window.scrollY; route(); }
         });
+        page.addEventListener('change', async (e) => { const s = e.target.closest('[data-mgst]'); if (!s) return; await q(sb.from('potion_marginalia').update({ status: s.value, updated_at: new Date().toISOString() }).eq('id', s.dataset.mgst)); toast('Marked ' + MG_STATUS[s.value].toLowerCase() + ' ✓'); });
+        page.addEventListener('submit', async (e) => {
+          const f = e.target.closest('.mg-form, #relF'); if (!f) return; e.preventDefault();
+          try {
+            if (f.id === 'relF') { if (!f.other.value) return; await q(sb.from('potion_relations').insert({ a_id: Number(x.id), b_id: Number(f.other.value), kind: f.kind.value, note: f.note.value.trim() })); toast('Connection recorded ✓'); keepY = window.scrollY; route(); return; }
+            const part = f.part.value, row = { kind: f.kind.value, body: f.body.value.trim(), observed_on: f.observed_on.value || null, project_id: f.project_id.value || null, section: part.indexOf('method:') === 0 ? 'method' : part, step_index: part.indexOf('method:') === 0 ? Number(part.split(':')[1]) : null, updated_at: new Date().toISOString() };
+            if (!row.body) return;
+            if (f.dataset.edit) await q(sb.from('potion_marginalia').update(row).eq('id', f.dataset.edit));
+            else await q(sb.from('potion_marginalia').insert(Object.assign({ spell_id: Number(x.id) }, row)));
+            toast('Saved in the margin ✓'); keepY = window.scrollY; route();
+          } catch (er) { toast(errMsg(er)); }
+        });
+        $('#pvBtn').addEventListener('click', () => visibilityDialog(x, () => { keepY = window.scrollY; route(); }));
       } };
   }
   const POTION_FIELDS = (cats) => [

@@ -2366,8 +2366,8 @@ a.mo-stat:hover { border-color: var(--mo-gold); }
 /* in the Master's Office the floating account menu moves to the bottom-left, over the
    Command Centre sidebar, so it never covers Office controls */
 @media (min-width: 900px) {
-  body.has-side:has(.mo) #userMenu, body.has-side:has(.mo) #owl + #userMenu, body.has-side:has(.mo) #owl[hidden] + #userMenu, body.has-side:has(.pk-filters) #userMenu, body.has-side:has(.pk-filters) #owl + #userMenu, body.has-side:has(.pk-filters) #owl[hidden] + #userMenu { right: auto !important; left: 1.375rem !important; }
-  body.has-side:has(.mo) #userMenu .menu-pop, body.has-side:has(.pk-filters) #userMenu .menu-pop { left: 0 !important; right: auto !important; }
+  body.has-side:has(.mo) #userMenu, body.has-side:has(.mo) #owl + #userMenu, body.has-side:has(.mo) #owl[hidden] + #userMenu, body.has-side:has(.pk-filters) #userMenu, body.has-side:has(.pk-filters) #owl + #userMenu, body.has-side:has(.pk-filters) #owl[hidden] + #userMenu, body.has-side:has(.pk-ref) #userMenu, body.has-side:has(.pk-ref) #owl + #userMenu, body.has-side:has(.pk-ref) #owl[hidden] + #userMenu { right: auto !important; left: 1.375rem !important; }
+  body.has-side:has(.mo) #userMenu .menu-pop, body.has-side:has(.pk-filters) #userMenu .menu-pop, body.has-side:has(.pk-ref) #userMenu .menu-pop { left: 0 !important; right: auto !important; }
 }
 html:has(body.cc) { background: #0e0a0f; }
 .mo-side { padding: .7rem .6rem .8rem; }
@@ -2488,3 +2488,12 @@ html:has(body.cc) { background: #0e0a0f; }
 input.pk-q, input.pk-q:focus { background: #f6ecd6 !important; color: #2a1408 !important; border: 1px solid #b9965a !important; box-shadow: none !important; }
 input.pk-q::placeholder { color: #7a6448 !important; }
 .pk-filters .pk-chips button, .pk-filters .pk-clear { box-shadow: none !important; text-transform: none !important; letter-spacing: 0 !important; }
+/* Reading views and review form */
+.mo-manuscript { font-family: 'Crimson Pro', Georgia, serif; font-size: 1.08rem; line-height: 1.7; max-width: 46rem; }
+.mo-manuscript h2 { font-family: 'Cormorant Garamond', Georgia, serif; }
+.mo-radios { border: 0; padding: 0; margin: 0 0 .8rem; }
+.mo-radios legend { font-weight: 600; margin-bottom: .3rem; }
+.mo-evid input, .mo-evid select { width: 100%; max-width: none !important; }
+.mo-evid td:first-child { min-width: 9rem; }
+.mo .mo-radios .mo-check { justify-content: flex-start; text-align: left; align-items: flex-start; gap: .5rem; margin: .35rem 0; }
+.mo .mo-radios input[type=radio] { width: auto !important; flex: 0 0 auto; margin-top: .25rem; padding: 0 !important; accent-color: #d4b06a; }
