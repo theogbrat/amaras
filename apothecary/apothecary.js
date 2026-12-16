@@ -187,7 +187,7 @@
 
   async function syl() { if (!cache.syl) cache.syl = await q(sb.rpc('apothecary_syllabus', { target: rpcTarget() })); return cache.syl; }
   async function lex() { if (!cache.lex) cache.lex = await q(sb.rpc('lexicon_for_me', { target: rpcTarget() })); return cache.lex; }
-  async function pot() { if (!cache.pot) cache.pot = await q(sb.rpc('apothecary_for_me', { target: rpcTarget() })); return cache.pot; }
+  async function pot() { if (!cache.pot) cache.pot = (await q(sb.rpc('apothecary_entries', { target: rpcTarget() }))) || []; return cache.pot; }
   async function defs() {
     if (!cache.defs) { const [c, s] = await Promise.all([q(sb.from('comp_defs').select('*').order('sort')), q(sb.from('seal_defs').select('*').order('sort'))]); cache.defs = { comps: c, seals: s }; }
     return cache.defs;
@@ -597,13 +597,19 @@
     if (!p) return head('', 'Not on your shelves', 'This formulation is not open to you.') + '<p><a href="#/apothecary">← The Apothecary</a></p>';
     const released = new Set(rows.map((r) => r.code));
     const row = (k, v, fmt) => v && String(v).trim() ? '<dt>' + k + '</dt><dd>' + (fmt ? md(v) : inline(v)) + '</dd>' : '';
+    const lines = Array.isArray(p.ingredient_lines) ? p.ingredient_lines.filter((l) => l && l.name) : [];
+    const steps = Array.isArray(p.steps) ? p.steps.filter((x) => x && (x.instruction || x.warning)) : [];
+    const ingHtml = lines.length ? '<ul class="ing-lines">' + lines.map((l) => '<li><b>' + esc(l.name) + '</b>' + (l.quantity ? ' × ' + esc(l.quantity) + (l.unit ? ' ' + esc(l.unit) : '') : '') + (l.preparation ? ', ' + esc(l.preparation) : '') + (l.role ? '<br><span class="small muted">' + esc(l.role) + '</span>' : '') + (l.substitutes ? '<br><span class="small muted">Substitutes: ' + esc(l.substitutes) + '</span>' : '') + '</li>').join('') + '</ul>' : (p.ingredients ? md(p.ingredients) : '');
+    const SF = [['heat', 'Heat'], ['stir_dir', 'Stir'], ['stir_count', 'Strokes'], ['duration', 'Time'], ['colour', 'Colour'], ['consistency', 'Consistency'], ['reaction', 'Expect']];
+    const stepHtml = steps.length ? '<ol class="brew-steps">' + steps.map((x) => '<li>' + inline(x.instruction || '') + (SF.some((k) => x[k[0]]) ? '<div class="step-meta">' + SF.filter((k) => x[k[0]]).map((k) => '<span><b>' + k[1] + ':</b> ' + esc(x[k[0]]) + '</span>').join('') + '</div>' : '') + (x.warning ? '<div class="step-warn">⚠ ' + inline(x.warning) + '</div>' : '') + '</li>').join('') + '</ol>' : (p.method ? md(p.method) : '');
+    const looks = [['Appearance', p.appearance], ['Colour', p.colour], ['Consistency', p.consistency], ['Scent', p.scent], ['Duration', p.duration]].filter((x) => x[1]);
     return '<p class="crumbs"><a href="#/apothecary">The Apothecary</a> › ' + esc(p.category || 'Other') + '</p>' +
-      head(esc(p.category || 'Other') + (p.restricted ? ' · Restricted formulation, opened to you' : ''), esc(p.name), p.effect ? esc(p.effect) : '', '<div class="row"><span class="tag ' + esc(String(p.designation || 'Canon').toLowerCase()) + '">' + esc(p.designation || 'Canon') + '</span>' + (p.difficulty ? '<span class="pill">' + esc(p.difficulty) + '</span>' : '') + '</div>') +
-      '<section class="paper label-card">' + bottleSvg(p.name) + '<dl class="kv">' +
-      row('Classification', p.category) + row('Description', p.description, true) + row('Ingredients', p.ingredients, true) + row('Preparation', p.method, true) + row('Effects', p.effect, true) +
-      row('Complications', p.side_effects, true) + row('Brewing time', p.brew_time) + row('Storage', p.storage, true) + row('History', p.history, true) + row('Research notes', p.research_notes, true) +
-      ((p.related_lessons || []).filter((c) => released.has(c)).length ? '<dt>Related lessons</dt><dd>' + p.related_lessons.filter((c) => released.has(c)).map((c) => '<a href="#/lesson/' + encodeURIComponent(c) + '">' + esc(c) + '</a>').join(', ') + '</dd>' : '') +
-      '</dl></section>';
+      head(esc(p.category || 'Other') + ((p.secondary_classes || []).length ? ' · ' + esc(p.secondary_classes.join(', ')) : '') + (p.restricted ? ' · Restricted, opened to you' : ''), esc(p.name), p.effect ? esc(p.effect) : '', '<div class="row"><span class="tag ' + esc(String(p.designation || 'Canon').toLowerCase()) + '">' + esc(p.designation || 'Canon') + '</span>' + (p.difficulty ? '<span class="pill">' + esc(p.difficulty) + '</span>' : '') + (p.alt_names ? '<span class="pill">Also: ' + esc(p.alt_names) + '</span>' : '') + '</div>') +
+      '<section class="paper label-card">' + bottleSvg(p.name) + '<dl class="kv">' + row('Description', p.description, true) + row('Purpose', p.purpose, true) + row('Effects', p.effect, true) + row('Limitations', p.limitations, true) + looks.map((x) => row(x[0], x[1])).join('') + '</dl></section>' +
+      (ingHtml ? '<section class="paper prose"><h2><span class="orn">❦</span>Ingredients</h2>' + ingHtml + '</section>' : '') +
+      (stepHtml ? '<section class="paper prose"><h2><span class="orn">♄</span>Preparation</h2>' + stepHtml + (p.brew_time ? '<p class="muted small">Brewing time: ' + esc(p.brew_time) + '</p>' : '') + '</section>' : '') +
+      '<section class="paper"><dl class="kv">' + row('Complications and warnings', p.side_effects, true) + row('Incompatibilities', p.incompatibilities, true) + row('Storage', p.storage, true) + row('History', p.history, true) + row('Canon references', p.canon_refs, true) + row('Research notes', p.research_notes, true) +
+      ((p.related_lessons || []).filter((c) => released.has(c)).length ? '<dt>Related lessons</dt><dd>' + p.related_lessons.filter((c) => released.has(c)).map((c) => '<a href="#/lesson/' + encodeURIComponent(c) + '">' + esc(c) + '</a>').join(', ') + '</dd>' : '') + '</dl></section>';
   }
 
   /* ------------------------------------------------------------------
@@ -651,10 +657,10 @@
   /* ------------------------------------------------------------------
      Brewing Ledger
   ------------------------------------------------------------------ */
-  const B_FIELDS = [['ingredients', 'Ingredients used', 4], ['preparation', 'Preparation', 4], ['stirring', 'Stirring', 2], ['heat', 'Heat', 2], ['reactions', 'Reactions observed', 4], ['appearance', 'Colour and consistency', 3], ['mistakes', 'Mistakes', 3], ['explanation', 'Your explanation', 4]];
+  const B_FIELDS = [['ingredients', 'What ingredients you used', 4], ['preparation', 'How you prepared them', 3], ['stirring', 'Stirring (optional)', 2], ['heat', 'Heat (optional)', 2], ['reactions', 'What happened during the brewing', 5], ['appearance', 'What you observed: colour, consistency, scent', 3], ['mistakes', 'What went wrong, or right', 3], ['explanation', 'Your explanation of the outcome', 4], ['differently', 'What you would do differently', 3]];
   async function pageLedgerList() {
     const B = await q(sb.from('brew_ledger').select('id,potion,brewed_on,outcome,status,updated_at').eq('apprentice_id', tid()).order('brewed_on', { ascending: false }));
-    return head('Laboratory', 'Brewing Ledger', 'Every brew, the good and the spoiled alike. A failure honestly recorded teaches more than a success half-remembered.', ro() ? '' : '<div class="row"><a class="btn" href="#/ledger/new">Record a brew</a></div>') +
+    return head('Laboratory', 'Brewing Ledger', 'A written record of your brewing in roleplay, the good and the spoiled alike. A failure honestly recorded teaches more than a success half-remembered.', ro() ? '' : '<div class="row"><a class="btn" href="#/ledger/new">Record a brew</a></div>') +
       '<section class="paper">' + (B.length ? B.map((b) => '<a class="rec" href="#/ledger/' + b.id + '"><span class="t">' + esc(b.potion || 'Unnamed brew') + '</span><span class="r">' + pill(OUTCOME_B, b.outcome) + pill(B_STATUS, b.status) + '</span><span class="d">' + esc(fmtDate(b.brewed_on)) + '</span></a>').join('') : '<p class="empty">No brews recorded yet.</p>') + '</section>';
   }
   async function pageLedger(id) {
@@ -667,7 +673,7 @@
     return '<p class="crumbs"><a href="#/ledger">Brewing Ledger</a> › ' + (id === 'new' ? 'New entry' : 'Entry') + '</p>' +
       head('', id === 'new' ? 'Record a brew' : esc(b.potion || 'Unnamed brew'), id === 'new' ? '' : esc(fmtDate(b.brewed_on)), id === 'new' ? '' : '<div class="row">' + pill(OUTCOME_B, b.outcome) + pill(B_STATUS, b.status) + '</div>') + roNote() +
       (b.feedback ? '<div class="paper callout fb"><h3>Mistress Bellamy’s feedback</h3>' + md(b.feedback) + '</div>' : '') +
-      '<form class="paper" id="brewForm"><div class="grid3"><label class="f"><span>Potion</span><select name="spell_id"' + dis + '><option value="">— Other / not listed —</option>' + P.map((p) => '<option value="' + p.id + '"' + (String(p.id) === String(b.spell_id) ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' +
+      '<form class="paper" id="brewForm"><div class="grid3"><label class="f"><span>What you attempted to brew</span><select name="spell_id"' + dis + '><option value="">— Other / not listed —</option>' + P.map((p) => '<option value="' + p.id + '"' + (String(p.id) === String(b.spell_id) ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' +
       '<label class="f"><span>Name as brewed</span><input type="text" name="potion" value="' + esc(b.potion || '') + '" maxlength="160"' + dis + '></label>' +
       '<label class="f"><span>Date</span><input type="date" name="brewed_on" value="' + esc(b.brewed_on || '') + '"' + dis + '></label></div>' +
       B_FIELDS.map((f) => fld(f[0], f[1], f[2])).join('') +

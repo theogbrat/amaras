@@ -469,3 +469,10 @@ table.tbl td { padding: .6rem .5rem; border-bottom: 1px solid rgba(150, 110, 50,
 .shell > .body { min-width: 0; }
 .welcome > div, .welcome h1, .ph h1 { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .main { padding: 1.4rem 1rem 3rem; } .paper { padding: 1.2rem 1.1rem; } .facts { grid-template-columns: 1fr 1fr; } }
+
+.ing-lines { list-style: none; padding: 0; margin: 0; }
+.ing-lines li { padding: .45rem 0; border-bottom: 1px dashed var(--parchment-3); }
+.brew-steps { padding-left: 1.3rem; }
+.brew-steps li { margin: 0 0 .8rem; }
+.step-meta { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .88rem; color: var(--ink-soft); margin-top: .2rem; }
+.step-warn { margin-top: .3rem; font-size: .92rem; color: var(--bad); }
