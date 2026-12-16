@@ -2111,3 +2111,17 @@ body .pub-list .pub-entry .snip-more, body .pub-list a.pub-snip .snip-more { col
 .appr-gloss dt { font-weight: 800; display: flex; justify-content: space-between; gap: .5rem; align-items: baseline }
 .appr-gloss dd { margin: .25rem 0 0; font-size: .92rem }
 .appr-forhim { border-top: 1px dashed var(--line); padding-top: .5rem }
+
+/* several apprentices + notebook */
+.appr-picker { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .5rem 0 .75rem }
+.appr-picker label { display: inline-flex; gap: .5rem; align-items: center; font-weight: 700 }
+.appr-picker select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .35rem .6rem }
+.appr-preview { margin: 0 0 .5rem; padding: .5rem .8rem; border: 1px dashed var(--line); border-radius: var(--radius) }
+.appr-hand { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .6rem 0 0 }
+.nb-card .appr-snip { display: block; line-height: 1.35 }
+.nb-new { border-left: .35rem solid var(--pink-deep) }
+.pill.nb-handed_in { background: #e6f0ff; color: #2c5aa0 }
+.pill.nb-marked { background: #dff6e8; color: #2f7a52 }
+.nb-body { white-space: normal }
+.appr-unit h2 .btn { margin-left: auto; font-size: .85rem }
+.appr-picker label span { white-space: nowrap }
