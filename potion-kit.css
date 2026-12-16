@@ -1,0 +1,74 @@
+/* ===================================================================
+   POTION KIT — shared Apothecary cards, labels and filters
+   Parchment cards with coloured bottles, readable on the burgundy portal
+   and on the Command Centre alike.
+=================================================================== */
+.pk-filters { background: rgba(18, 7, 9, .55); border: 1px solid rgba(198, 161, 91, .38); border-radius: 10px; padding: .85rem 1rem .6rem; margin: 0 0 .7rem; color: #efe2c4; }
+.pk-searchrow { display: flex; gap: .6rem; align-items: center; margin-bottom: .55rem; }
+.pk-q { flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: .55rem .8rem; border-radius: 8px; border: 1px solid rgba(198, 161, 91, .5); background: rgba(243, 232, 210, .96); color: #2a1408; }
+.pk-q:focus { outline: 2px solid #d4b06a; outline-offset: 1px; }
+.pk-clear, .pk-clear2 { font: inherit; font-size: .85rem; background: none; border: 1px solid rgba(212, 176, 106, .6); color: #f0d79c; border-radius: 999px; padding: .35rem .8rem; cursor: pointer; white-space: nowrap; }
+.pk-clear2 { color: #6b1f2e; border-color: #8e7240; padding: .1rem .55rem; }
+.pk-clear:hover, .pk-clear2:hover { background: rgba(212, 176, 106, .15); }
+.pk-group { display: grid; grid-template-columns: 11rem 1fr; gap: .5rem; align-items: start; padding: .3rem 0; border-top: 1px dotted rgba(198, 161, 91, .22); }
+.pk-glabel { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: #d9bf87; padding-top: .35rem; }
+.pk-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.pk-chips button { font: inherit; font-size: .86rem; cursor: pointer; border-radius: 999px; padding: .28rem .7rem; border: 1px solid rgba(198, 161, 91, .45); background: rgba(243, 232, 210, .06); color: #f3e8d2; }
+.pk-chips button:hover { background: rgba(212, 176, 106, .16); }
+.pk-chips button.on { background: linear-gradient(180deg, #f0d79c, #d4b06a); color: #2a1408; border-color: #f3e1b0; font-weight: 700; }
+.pk-chips button .n { font-size: .75rem; opacity: .75; margin-left: .15rem; }
+.pk-chips button:focus-visible, .pk-clear:focus-visible, .pk-main:focus-visible { outline: 2px solid #f0d79c; outline-offset: 2px; }
+.pk-count { color: #e9d9b5; font-size: .9rem; margin: .2rem 0 .7rem; }
+
+.pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.pk-card { display: flex; flex-direction: column; background: linear-gradient(170deg, #f7eedb 0%, #efe0c0 70%, #e6d2a8 100%); color: #2a1408; border: 1px solid #c6a15b; border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35), inset 0 0 0 3px rgba(255, 250, 235, .45); overflow: hidden; transition: transform .15s ease, box-shadow .15s ease; }
+.pk-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0, 0, 0, .42), inset 0 0 0 3px rgba(255, 250, 235, .45); }
+.pk-main { display: flex; gap: .9rem; padding: 1rem 1rem .8rem; color: inherit; text-decoration: none; flex: 1; }
+.pk-main .pk-bottle { flex: 0 0 56px; width: 56px; height: 75px; filter: drop-shadow(0 3px 4px rgba(60, 20, 10, .3)); }
+.pk-body { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.pk-cls { font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: #7a1f36; }
+.pk-name { font-family: 'Cormorant Garamond', 'IM Fell English', Georgia, serif; font-size: 1.28rem; font-weight: 700; line-height: 1.15; color: #2a1408; }
+.pk-desc { font-size: .9rem; line-height: 1.45; color: #4a3020; }
+.pk-desc.none { font-style: italic; opacity: .7; }
+.pk-meta { display: flex; flex-wrap: wrap; gap: .3rem .45rem; align-items: center; margin-top: .3rem; }
+.pk-flags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .25rem; }
+.pk-diff { display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; color: #4a3020; }
+.pk-diff.none { font-style: italic; opacity: .7; }
+.pk-pips { display: inline-flex; gap: 2px; }
+.pk-pips i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid #8e7240; background: transparent; }
+.pk-pips i.on { background: #7a1f36; border-color: #7a1f36; }
+.pk-tag { font-size: .72rem; border-radius: 999px; padding: .08rem .5rem; border: 1px solid #b9a36d; background: rgba(255, 255, 255, .45); color: #4a3020; white-space: nowrap; }
+.pk-tag.hist.ok { border-color: #6f8f55; color: #2f4a1f; background: rgba(120, 160, 90, .16); }
+.pk-tag.hist.warn { border-color: #b0873a; color: #6a4510; background: rgba(212, 160, 70, .16); }
+.pk-tag.hist.none { border-style: dashed; color: #6b5a45; }
+.pk-tag.des-canon { border-color: #8e7240; }
+.pk-tag.des-theory { border-color: #7f4f7c; color: #52264f; }
+.pk-tag.des-original { border-color: #a5424f; color: #7a1f36; }
+.pk-tag.priv { border-color: #7a1f36; color: #7a1f36; background: rgba(122, 31, 54, .08); }
+.pk-tag.pub-published { border-color: #6f8f55; color: #2f4a1f; }
+.pk-tag.pub-draft, .pk-tag.pub-under_research, .pk-tag.pub-ready { border-color: #b0873a; color: #6a4510; }
+.pk-tag.pub-archived { border-style: dashed; color: #6b5a45; }
+.pk-tag.rev { border-color: #b0873a; color: #6a4510; background: rgba(212, 160, 70, .2); font-weight: 600; }
+.pk-actions { display: flex; flex-wrap: wrap; gap: .4rem; padding: .55rem 1rem .7rem; border-top: 1px dashed rgba(142, 114, 64, .5); background: rgba(198, 161, 91, .12); }
+.pk-actions a, .pk-actions button { font: inherit; font-size: .8rem; letter-spacing: .04em; padding: .25rem .65rem; border-radius: 6px; border: 1px solid #8e7240; background: #fbf4e3; color: #3a1c14; cursor: pointer; text-decoration: none; }
+.pk-actions a:hover, .pk-actions button:hover { background: #f0d79c; }
+.pk-actions .warn { border-color: #a5424f; color: #7a1f36; }
+.pk-empty { background: rgba(243, 232, 210, .95); color: #2a1408; border: 1px dashed #8e7240; border-radius: 10px; padding: 1.2rem 1.4rem; text-align: center; }
+
+/* Reference pages */
+.pk-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .55rem; margin: .8rem 0 1rem; }
+.pk-facts > div { border: 1px solid rgba(142, 114, 64, .45); border-radius: 8px; padding: .5rem .7rem; background: rgba(255, 252, 240, .35); }
+.pk-facts dt { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; opacity: .75; margin: 0 0 .15rem; }
+.pk-facts dd { margin: 0; font-weight: 600; }
+.pk-facts dd small { display: block; font-weight: 400; opacity: .8; font-size: .78rem; margin-top: .15rem; }
+.pk-private { border: 1px solid #7a1f36; border-left: 5px solid #7a1f36; border-radius: 8px; padding: .7rem 1rem; background: rgba(122, 31, 54, .07); }
+.pk-private h2 { margin-top: 0; }
+
+@media (max-width: 640px) {
+  .pk-group { grid-template-columns: 1fr; gap: .25rem; }
+  .pk-glabel { padding-top: 0; }
+  .pk-searchrow { flex-wrap: wrap; }
+  .pk-main { padding: .85rem; }
+  .pk-name { font-size: 1.15rem; }
+}
+@media (prefers-reduced-motion: reduce) { .pk-card { transition: none; } .pk-card:hover { transform: none; } }

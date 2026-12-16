@@ -2366,8 +2366,8 @@ a.mo-stat:hover { border-color: var(--mo-gold); }
 /* in the Master's Office the floating account menu moves to the bottom-left, over the
    Command Centre sidebar, so it never covers Office controls */
 @media (min-width: 900px) {
-  body.has-side:has(.mo) #userMenu, body.has-side:has(.mo) #owl + #userMenu, body.has-side:has(.mo) #owl[hidden] + #userMenu { right: auto !important; left: 1.375rem !important; }
-  body.has-side:has(.mo) #userMenu .menu-pop { left: 0 !important; right: auto !important; }
+  body.has-side:has(.mo) #userMenu, body.has-side:has(.mo) #owl + #userMenu, body.has-side:has(.mo) #owl[hidden] + #userMenu, body.has-side:has(.pk-filters) #userMenu, body.has-side:has(.pk-filters) #owl + #userMenu, body.has-side:has(.pk-filters) #owl[hidden] + #userMenu { right: auto !important; left: 1.375rem !important; }
+  body.has-side:has(.mo) #userMenu .menu-pop, body.has-side:has(.pk-filters) #userMenu .menu-pop { left: 0 !important; right: auto !important; }
 }
 html:has(body.cc) { background: #0e0a0f; }
 .mo-side { padding: .7rem .6rem .8rem; }
@@ -2400,3 +2400,91 @@ html:has(body.cc) { background: #0e0a0f; }
 .appr-ledger { list-style: none; padding: 0; margin: .6rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem; }
 .appr-ledger li { display: flex; flex-direction: column; border: 1px solid rgba(120, 90, 40, .25); border-radius: 6px; padding: .45rem .6rem; }
 .appr-ledger li span { font-size: .78rem; opacity: .75; }
+
+/* ---------- Amara's Apothecary (shared potion kit pages) ---------- */
+.pk-page .pk-head { display: flex; gap: 1.1rem; align-items: center; }
+.pk-page .pk-head-bottle { width: 72px; height: 96px; flex: 0 0 72px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .3)); }
+.pk-page .pk-head h1 { margin: .1rem 0; }
+.pk-page .pk-facts dd { font-weight: 500; }
+.pk-page .brew-steps { padding-left: 1.4rem; }
+.pk-page .brew-steps li { margin: 0 0 .7rem; }
+.pk-page .step-meta { font-size: .85rem; opacity: .85; margin-top: .2rem; }
+.pk-page .step-warn { font-size: .88rem; margin-top: .25rem; padding: .3rem .55rem; border-left: 3px solid #b5324f; background: rgba(181, 50, 79, .08); border-radius: 4px; }
+.pk-hrev { display: flex; flex-wrap: wrap; gap: .7rem; align-items: flex-end; }
+.pk-hrev label { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; }
+.pk-hrev .pk-hnote { flex: 1; min-width: 220px; }
+.pk-hrev select, .pk-hrev input { font: inherit; padding: .4rem .55rem; border-radius: 6px; }
+.pk-note { margin: 0 0 .8rem; }
+.pk-note p { margin: 0; }
+
+/* =====================================================================
+   THE RESEARCH LABORATORY — antique research journal
+   Dark wood desk, parchment manuscript pages, ink, brass and a little
+   candlelight. Forms stay plain and high-contrast: this is a working tool.
+===================================================================== */
+.mo.mo-lab .mo-main { position: relative; padding: 1.1rem 1.2rem 2rem; border-radius: 10px;
+  background:
+    radial-gradient(ellipse 60% 40% at 78% 0%, rgba(255, 196, 110, .16), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .08) 0 2px, transparent 2px 38px),
+    linear-gradient(180deg, #2b170e, #1c0f09 60%, #170b07); box-shadow: inset 0 0 0 1px rgba(198, 161, 91, .25), inset 0 0 60px rgba(0, 0, 0, .5); }
+.mo.mo-lab .mo-main::before { content: ''; position: absolute; right: 1.2rem; top: .6rem; width: 150px; height: 150px; pointer-events: none; opacity: .16;
+  background: repeating-radial-gradient(circle at center, transparent 0 18px, rgba(212, 176, 106, .9) 18px 19px), conic-gradient(from 0deg, transparent 0 12.5%, rgba(212, 176, 106, .5) 12.5% 13%, transparent 13% 37.5%, rgba(212, 176, 106, .5) 37.5% 38%, transparent 38% 62.5%, rgba(212, 176, 106, .5) 62.5% 63%, transparent 63% 87.5%, rgba(212, 176, 106, .5) 87.5% 88%, transparent 88%);
+  border-radius: 50%; -webkit-mask: radial-gradient(circle, #000 69%, transparent 70%); mask: radial-gradient(circle, #000 69%, transparent 70%); }
+.mo.mo-lab .mo-head h1 { font-family: 'Cormorant Garamond', 'IM Fell English', Georgia, serif; letter-spacing: .01em; color: #f6e6c2 !important; text-shadow: 0 0 18px rgba(255, 190, 100, .18); }
+.mo.mo-lab .mo-labnote { background: rgba(14, 7, 4, .55); color: #e7cf9f; border-color: rgba(198, 161, 91, .35); font-style: italic; }
+/* manuscript pages */
+.mo.mo-lab .mo-panel, .mo.mo-lab .mo-sec { position: relative; color: #2a1a0e;
+  background: linear-gradient(transparent 0 1.55rem, rgba(120, 90, 50, .09) 1.55rem 1.6rem) 0 .4rem / 100% 1.6rem, linear-gradient(175deg, #f5ead0, #ecdcb6 85%, #e2cd9e);
+  border: 1px solid #a8864a; border-radius: 4px 10px 10px 4px; box-shadow: 0 8px 20px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 250, 230, .5), inset 6px 0 0 rgba(120, 80, 40, .12); }
+.mo.mo-lab .mo-panel > h2, .mo.mo-lab .mo-sec > summary { font-family: 'Cormorant Garamond', Georgia, serif; color: #5a1626 !important; border-bottom: 1px solid rgba(142, 114, 64, .45); padding-bottom: .3rem; }
+.mo.mo-lab .mo-panel > h2::before { content: ''; position: absolute; left: 1.15rem; top: -6px; width: 14px; height: 26px; background: #7a1f36; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); box-shadow: 0 2px 3px rgba(0, 0, 0, .3); }
+.mo.mo-lab .mo-panel > h2 { padding-left: 1.4rem; }
+.mo.mo-lab .mo-panel h3 { color: #4a2a14 !important; }
+.mo.mo-lab .mo-panel p, .mo.mo-lab .mo-panel li, .mo.mo-lab .mo-panel td, .mo.mo-lab .mo-sec p { color: #2a1a0e; }
+.mo.mo-lab .mo-panel a, .mo.mo-lab .mo-sec a { color: #6b1f2e; text-decoration: underline; text-decoration-color: rgba(107, 31, 46, .35); }
+.mo.mo-lab .mo-panel a:hover { color: #3a0d18; }
+.mo.mo-lab .mo-panel a.btn, .mo.mo-lab .mo-panel button.btn { text-decoration: none; }
+.mo.mo-lab .mo-small, .mo.mo-lab .mo-f small, .mo.mo-lab .mo-empty { color: #5f4a32 !important; }
+.mo.mo-lab .mo-f > span { color: #3a2412; font-family: 'Cormorant Garamond', Georgia, serif; font-size: .98rem; }
+.mo.mo-lab .mo-panel input, .mo.mo-lab .mo-panel select, .mo.mo-lab .mo-panel textarea, .mo.mo-lab .mo-sec input, .mo.mo-lab .mo-sec textarea, .mo.mo-lab .mo-sec select { background: #fffaf0 !important; color: #1e1208 !important; border: 1px solid #a8864a !important; }
+.mo.mo-lab .mo-panel input:focus, .mo.mo-lab .mo-panel textarea:focus, .mo.mo-lab .mo-panel select:focus { border-color: #7a1f36 !important; box-shadow: 0 0 0 3px rgba(122, 31, 54, .18); }
+.mo.mo-lab .mo-panel textarea { font-family: 'Crimson Pro', Georgia, serif; font-size: 1.02rem; line-height: 1.6; }
+.mo.mo-lab .mo-table th { color: #6b4a22; border-bottom-color: rgba(142, 114, 64, .5); }
+.mo.mo-lab .mo-table td { border-bottom-color: rgba(142, 114, 64, .25); }
+.mo.mo-lab .mo-pill { background: rgba(255, 255, 255, .5); color: #3a2412; border-color: #a8864a; }
+.mo.mo-lab .mo-pill.ok { color: #2f4a1f; border-color: #6f8f55; background: rgba(120, 160, 90, .18); }
+.mo.mo-lab .mo-pill.bad { color: #7a1f36; border-color: #a5424f; background: rgba(165, 66, 79, .12); }
+.mo.mo-lab .mo-pill.warn { color: #6a4510; border-color: #b0873a; background: rgba(212, 160, 70, .18); }
+.mo.mo-lab .mo-card { background: linear-gradient(175deg, #f5ead0, #e8d6ad); color: #2a1a0e; border: 1px solid #a8864a; border-left: 5px solid #7a1f36; }
+.mo.mo-lab .mo-card b { color: #3a1408; }
+.mo.mo-lab .mo-card .k, .mo.mo-lab .mo-card small, .mo.mo-lab .mo-card span { color: #5f4a32; }
+.mo.mo-lab .mo-act li, .mo.mo-lab .mo-list li { border-color: rgba(142, 114, 64, .3); }
+/* dashboard: brass instrument dials */
+.mo-labdash { margin: 0 0 1rem; }
+.mo-labstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7rem; margin: 0 0 1rem; }
+.mo-labstat { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem; padding: .9rem .6rem; border-radius: 10px; text-decoration: none !important;
+  background: radial-gradient(circle at 50% 30%, #3a2414, #1d100a); border: 1px solid #b08a4a; box-shadow: inset 0 0 0 3px rgba(198, 161, 91, .15), 0 4px 12px rgba(0, 0, 0, .4); }
+.mo-labstat b { width: 3.1rem; height: 3.1rem; display: grid; place-items: center; border-radius: 50%; font-size: 1.35rem; color: #2a1408; background: radial-gradient(circle at 35% 30%, #f8e3a8, #c9a05a 60%, #8e6b33); box-shadow: 0 0 0 2px #6b4a22, 0 0 14px rgba(255, 196, 110, .25); }
+.mo-labstat span { font-size: .8rem; color: #ecd7ae; line-height: 1.25; }
+.mo-labstat:hover { border-color: #f0d79c; }
+/* comparison */
+.mo-cmp td { width: 42%; }
+.mo-cmp td p { margin: 0 0 .3rem; padding: .15rem .4rem; border-radius: 3px; white-space: pre-wrap; }
+.mo-cmp td p.del { background: rgba(165, 66, 79, .14); border-left: 3px solid #a5424f; }
+.mo-cmp td p.add { background: rgba(111, 143, 85, .18); border-left: 3px solid #6f8f55; }
+.mo-cmp tr.same td { opacity: .7; }
+.mo-cmp-key { display: inline-block; padding: .1rem .5rem; border-radius: 4px; font-size: .8rem; margin-right: .4rem; }
+.mo-cmp-key.del { background: rgba(165, 66, 79, .14); border-left: 3px solid #a5424f; }
+.mo-cmp-key.add { background: rgba(111, 143, 85, .18); border-left: 3px solid #6f8f55; }
+@media (max-width: 700px) { .mo.mo-lab .mo-main { padding: .8rem .6rem 1.4rem; } .mo.mo-lab .mo-main::before { display: none; } }
+.mo.mo-lab .mo-panel .btn.ghost, .mo.mo-lab .mo-sec .btn.ghost { color: #3a1408 !important; border-color: #8e7240 !important; background: rgba(255, 255, 255, .45) !important; }
+.mo.mo-lab .mo-panel .btn.ghost:hover { background: #f0d79c !important; }
+.mo.mo-lab .mo-panel .btn:disabled { opacity: .55; }
+/* Potion kit inside the Command Centre: keep the parchment cards' own colours */
+.pk-card .pk-actions a, .pk-card .pk-actions button { color: #3a1408 !important; background: #fbf4e3 !important; border: 1px solid #8e7240 !important; text-decoration: none !important; font-family: inherit !important; box-shadow: none !important; }
+.pk-card .pk-actions a:hover, .pk-card .pk-actions button:hover { background: #f0d79c !important; }
+.pk-card .pk-actions .warn { color: #7a1f36 !important; border-color: #a5424f !important; }
+.pk-card a.pk-main, .pk-card a.pk-main:hover { color: #2a1408 !important; text-decoration: none !important; }
+input.pk-q, input.pk-q:focus { background: #f6ecd6 !important; color: #2a1408 !important; border: 1px solid #b9965a !important; box-shadow: none !important; }
+input.pk-q::placeholder { color: #7a6448 !important; }
+.pk-filters .pk-chips button, .pk-filters .pk-clear { box-shadow: none !important; text-transform: none !important; letter-spacing: 0 !important; }

@@ -2071,7 +2071,7 @@
     return '<section class="hub hub-apo"><div class="hub-art" aria-hidden="true"><span>🧪</span><span>🌿</span><span>⚗️</span><span>🍄</span></div><p class="eyebrow">✦ Hogwarts · 1890</p><h1>The Apothecary</h1><p class="hub-sub">' + sub + '</p>' + (btn ? '<p>' + btn + '</p>' : '') + '</section>';
   }
   const notFound = (back) => ({ html: '<div class="paper narrow"><h1>Not found</h1><p><a href="#/apothecary' + back + '">Back to the Apothecary</a></p></div>' });
-  const allIngs = async () => q(sb.from('ingredients').select('*, author:profiles!author_id(display_name)').order('name'));
+  const allIngs = async () => me.is_owner ? q(sb.from('ingredients').select('*, author:profiles!author_id(display_name)').order('name')) : ((await q(sb.rpc('apothecary_ingredients'))) || []);
 
   async function viewApothecary(parts) {
     const sec = parts[1] || '', id = parts[2];
@@ -2082,58 +2082,138 @@
     return viewPotions();
   }
 
-  /* ----- potion compendium ----- */
+  /* ----- potion compendium -----
+     Amara's Apothecary (owner) and the guest view share the potion cards of the
+     apprentice portal (potion-kit.js). The owner reads the records directly; the
+     guest gets only published, public entries with safe fields from the server. */
+  const PK = () => window.PotionKit;
+  const potState = {};
+  const PUB_L = { draft: 'Draft', under_research: 'Under research', ready: 'Ready for review', published: 'Published', archived: 'Archived' };
+  const VIS_L = { public: 'Everyone who may read', apprentices: 'All apprentices', selected: 'Selected apprentices', owner: 'Only you' };
+  const OFFICE = '#/apprentices/manage';
+  const needsReview = (x) => !x.hist_reviewed && x.tier !== 'Confirmed';
+  const hasPrivate = (x) => !!(String(x.notes || '').trim() || String(x.theory || '').trim() || String(x.sources || '').trim());
+  async function potionRecords() {
+    if (!me.is_owner) return (await q(sb.rpc('apothecary_entries', { target: null }))) || [];
+    return q(sb.from('spells').select('*').eq('kind', 'Potion').order('name'));
+  }
+  async function researchLinks() {
+    if (!me.is_owner) return {};
+    const [R, V, X] = await Promise.all([q(sb.from('research_projects').select('id,title,status,spell_ids')).catch(() => []), q(sb.from('formula_versions').select('id,potion_name,version,status,spell_id')).catch(() => []), q(sb.from('lab_experiments').select('id,title,outcome,experiment_date,spell_id')).catch(() => [])]);
+    const by = {}; const add = (sid, k, v) => { if (sid == null) return; (by[sid] = by[sid] || { projects: [], versions: [], exps: [] })[k].push(v); };
+    R.forEach((r) => (r.spell_ids || []).forEach((sid) => add(sid, 'projects', r))); V.forEach((v) => add(v.spell_id, 'versions', v)); X.forEach((x) => add(x.spell_id, 'exps', x));
+    return by;
+  }
+  async function setPub(x, status) {
+    await q(sb.from('spells').update({ pub_status: status }).eq('id', x.id));
+    await q(sb.from('audit_log').insert({ action: 'potion.' + (status === 'published' ? 'published' : status === 'archived' ? 'archived' : 'unpublished'), target_type: 'potion', target_id: String(x.id), details: { name: x.name, from: x.pub_status, to: status } })).catch(() => {});
+    x.pub_status = status;
+  }
   async function viewPotions() {
-    const all = (await q(sb.from('spells').select('*, author:profiles!author_id(display_name)').eq('kind', 'Potion').order('name')));
-    const cats = POTION_CATS.concat(all.map((x) => (x.category || '').trim()).filter((v, i, a) => v && POTION_CATS.indexOf(v) < 0 && a.indexOf(v) === i));
-    const draw = () => {
-      const t = af.pq.trim().toLowerCase();
-      const list = all.filter((x) => (!af.pcat || x.category === af.pcat) && (!af.porg || x.origin === af.porg) && (!af.ptier || x.tier === af.ptier) && (!t || [x.name, x.category, x.effect, x.description, x.ingredients, x.body].join(' ').toLowerCase().indexOf(t) >= 0));
-      if (!list.length) return '<p class="empty">' + (all.length ? 'No potions match. Clear the search or a filter.' : 'No potions brewed up yet. Write the first one!') + '</p>';
-      return '<div class="g-grid">' + list.map((x) => `<a class="gcard" href="#/apothecary/potion/${x.id}"><span class="g-name">${esc(x.name)}</span>${x.effect ? '<span class="g-effect">' + esc(x.effect) + '</span>' : ''}<span class="g-tags">${x.category ? '<span class="pill">' + esc(x.category) + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}${x.year_required ? '<span class="pill">Year ' + x.year_required + '</span>' : ''}${x.tier && TIERS[x.tier] ? '<span class="pill">' + TIERS[x.tier] + '</span>' : ''}${x.origin === 'Custom' ? '<span class="pill custom">✦ RP original</span>' : ''}</span></a>`).join('') + '</div>';
+    const owner = !!me.is_owner, K = PK();
+    const [all, links] = await Promise.all([potionRecords(), researchLinks()]);
+    const groups = K.STD_GROUPS();
+    if (owner) groups.push(
+      { key: 'pub', label: 'Publication', options: Object.keys(PUB_L).map((k) => [k, PUB_L[k]]), test: (p, v) => (p.pub_status || 'draft') === v },
+      { key: 'vis', label: 'Who may read it', options: Object.keys(VIS_L).map((k) => [k, VIS_L[k]]), test: (p, v) => (p.visibility || 'owner') === v },
+      { key: 'rev', label: 'Historical review', options: [['needs', 'Needs review'], ['done', 'Reviewed or confirmed']], test: (p, v) => (v === 'needs') === needsReview(p) },
+      { key: 'ann', label: 'Annotations', options: [['priv', 'Has private notes'], ['res', 'Linked to research']], test: (p, v) => v === 'priv' ? hasPrivate(p) : !!links[p.id] });
+    const cardOf = (p) => {
+      if (!owner) return K.card(p, { href: '#/apothecary/potion/' + p.id });
+      const l = links[p.id], nres = l ? l.projects.length + l.versions.length + l.exps.length : 0;
+      const flags = '<span class="pk-tag pub-' + esc(p.pub_status || 'draft') + '" title="Publication · who may read it">' + esc(PUB_L[p.pub_status] || 'Draft') + ' · ' + esc(VIS_L[p.visibility] || 'Only you') + '</span>' +
+        (hasPrivate(p) ? '<span class="pk-tag priv" title="Has private notes only you can read">🔒 Private notes</span>' : '') + (nres ? '<span class="pk-tag" title="Linked research">⚗ ' + nres + ' research link' + (nres === 1 ? '' : 's') + '</span>' : '') + (needsReview(p) ? '<span class="pk-tag rev">Historical review needed</span>' : '');
+      const pubBtn = p.pub_status === 'published' ? '<button type="button" data-pa="draft" data-id="' + p.id + '">Unpublish</button>' : p.pub_status === 'archived' ? '<button type="button" data-pa="draft" data-id="' + p.id + '">Restore as draft</button>' : '<button type="button" data-pa="published" data-id="' + p.id + '">Publish…</button>';
+      return K.card(p, { href: '#/apothecary/potion/' + p.id, flags, actions: '<a href="#/apothecary/potion/' + p.id + '">Read</a><a href="' + OFFICE + '/potion/' + p.id + '">Edit</a>' + pubBtn + (p.pub_status !== 'archived' ? '<button type="button" class="warn" data-pa="archived" data-id="' + p.id + '">Archive…</button>' : '') });
     };
-    const chip = (v, label) => '<button type="button" class="chip-f' + (af.pcat === v ? ' on' : '') + '" data-pc="' + esc(v) + '">' + label + '</button>';
-    return { html: apoHero('Potions, brews and the things that go in them: how each is made, what it does, and what goes into it.', '<button class="btn" data-action="add-potion">＋ Write a potion</button>') + apoTabs('') + `
-      <div class="filter-panel"><input id="pSearch" class="search-box" type="search" placeholder="🔍 Search potions…" aria-label="Search potions" value="${esc(af.pq)}">
-        <div class="chip-row" id="pChips">${chip('', 'All')}${cats.map((c) => chip(c, esc(c))).join('')}</div>
-        <div class="chip-row" id="oChips"><button type="button" class="chip-f${af.porg ? '' : ' on'}" data-po="">All potions</button><button type="button" class="chip-f${af.porg === 'Canon' ? ' on' : ''}" data-po="Canon">Canon</button><button type="button" class="chip-f${af.porg === 'Custom' ? ' on' : ''}" data-po="Custom">✦ RP originals</button></div>
-        <div class="chip-row" id="tChips"><button type="button" class="chip-f${af.ptier ? '' : ' on'}" data-pt2="">Any date status</button>${Object.keys(TIERS).filter((k) => all.some((x) => x.tier === k)).map((k) => '<button type="button" class="chip-f' + (af.ptier === k ? ' on' : '') + '" data-pt2="' + k + '">' + TIERS[k] + '</button>').join('')}</div></div>
-      <div id="pList">${draw()}</div>`,
+    const reviewN = owner ? all.filter(needsReview).length : 0;
+    return { html: apoHero(owner ? 'Your reference library: every potion you have documented, what it does, how it is made, and who may read it.' : 'Potions, brews and the things that go in them: how each is made, what it does, and what goes into it.',
+      owner ? '<a class="btn" href="' + OFFICE + '/potion/new">＋ Create a potion</a> <a class="btn ghost" href="' + OFFICE + '/potions">Table view in the Office</a>' : '') + apoTabs('') +
+      (owner && reviewN ? '<div class="paper pk-note"><p><b>' + reviewN + ' potion' + (reviewN === 1 ? '' : 's') + ' await historical review.</b> Their labels are kept exactly as recorded until you review each one. <button type="button" class="btn tiny" id="pkRev">Show them</button></p></div>' : '') +
+      '<div id="potKit"></div>',
       ctx: { spells: all },
       after() {
-        $('#pSearch').addEventListener('input', (e) => { af.pq = e.target.value; $('#pList').innerHTML = draw(); });
-        $('#tChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-pt2]'); if (!b) return; af.ptier = b.getAttribute('data-pt2'); document.querySelectorAll('#tChips .chip-f').forEach((x) => x.classList.toggle('on', x === b)); $('#pList').innerHTML = draw(); });
-        $('#oChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-po]'); if (!b) return; af.porg = b.getAttribute('data-po'); document.querySelectorAll('#oChips .chip-f').forEach((x) => x.classList.toggle('on', x === b)); $('#pList').innerHTML = draw(); });
-        $('#pChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-pc]'); if (!b) return; af.pcat = b.getAttribute('data-pc'); document.querySelectorAll('#pChips .chip-f').forEach((x) => x.classList.toggle('on', x === b)); $('#pList').innerHTML = draw(); });
+        const root = $('#potKit');
+        const ui = K.mount({ root, items: all, groups, state: potState, placeholder: 'Search by name, effect, class or ingredient', render: (list) => '<div class="pk-grid">' + list.map(cardOf).join('') + '</div>' });
+        const rv = $('#pkRev'); if (rv) rv.addEventListener('click', () => { Object.keys(potState).forEach((k) => { potState[k] = k === 'q' ? '' : null; }); potState.rev = 'needs'; root.querySelector('.pk-q').value = ''; ui.redraw(); root.scrollIntoView({ behavior: 'smooth' }); });
+        root.addEventListener('click', async (ev) => {
+          const b = ev.target.closest('[data-pa]'); if (!b) return;
+          const x = all.find((y) => String(y.id) === b.dataset.id); if (!x) return;
+          const to = b.dataset.pa;
+          if ((to === 'published' || to === 'archived') && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = to === 'published' ? 'Confirm: publish to ' + (VIS_L[x.visibility] || 'only you').toLowerCase() : 'Confirm archive'; setTimeout(() => { if (b.isConnected && b.dataset.sure === '1') { b.dataset.sure = ''; b.textContent = to === 'published' ? 'Publish…' : 'Archive…'; } }, 5000); return; }
+          b.disabled = true;
+          try { await setPub(x, to); toast(to === 'published' ? x.name + ' is published to: ' + (VIS_L[x.visibility] || 'only you') + ' ✓' : to === 'archived' ? x.name + ' archived ✓ Its history is kept.' : x.name + ' is now a private draft ✓'); ui.redraw(); } catch (e) { toast(errMsg(e)); b.disabled = false; }
+        });
       } };
   }
 
   async function viewPotion(id) {
+    const owner = !!me.is_owner, K = PK();
     let x;
-    try { x = await q(sb.from('spells').select('*, author:profiles!author_id(display_name)').eq('id', id).eq('kind', 'Potion').single()); } catch (e) { return notFound(''); }
-    const [recipe, ings] = await Promise.all([
-      q(sb.from('potion_ingredients').select('id,quantity,unit,ingredient:ingredients(id,name,category,rarity)').eq('potion_id', x.id)).catch(() => []),
-      allIngs().catch(() => [])
+    if (owner) { try { x = await q(sb.from('spells').select('*').eq('id', id).eq('kind', 'Potion').single()); } catch (e) { return notFound(''); } }
+    else { x = ((await q(sb.rpc('apothecary_entries', { target: null }))) || []).find((y) => String(y.id) === String(id)); if (!x) return notFound(''); x.body = x.method; }
+    const [ings, links, lexs, lessons, others] = await Promise.all([
+      allIngs().catch(() => []), owner ? researchLinks() : Promise.resolve({}),
+      owner ? q(sb.from('lexicon').select('id,term,potions,status')).catch(() => []) : Promise.resolve([]),
+      owner ? q(sb.from('apprentice_lessons').select('id,code,title')).catch(() => []) : Promise.resolve([]),
+      potionRecords().catch(() => [])
     ]);
-    const canEdit = !isViewer() && (x.author_id === me.id || x.shared || me.is_owner), canDel = !isViewer() && (x.author_id === me.id || me.is_owner);
-    const sec = (t, v, ico) => v ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
-    const facts = [['Type', x.category], ['Date status', TIERS[x.tier] || ''], ['Difficulty', x.difficulty], ['Required year', x.year_required ? 'Year ' + x.year_required : ''], ['Subject', x.subject], ['Brewing time', x.brew_time], ['Origin', x.origin === 'Custom' ? 'Made up for our roleplay' : 'Canon']].filter((r) => r[1]);
-    const rec = recipe.filter((r) => r.ingredient);
+    const ingBy = {}; ings.forEach((i) => { ingBy[String(i.name).toLowerCase()] = i; });
+    const sec = (t, v, ico) => v && String(v).trim() ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
+    const lines = Array.isArray(x.ingredient_lines) ? x.ingredient_lines.filter((l) => l && l.name) : [];
+    const steps = Array.isArray(x.steps) ? x.steps.filter((s) => s && (s.instruction || s.warning)) : [];
+    const SF = [['heat', 'Heat'], ['stir_dir', 'Stir'], ['stir_count', 'Strokes'], ['duration', 'Time'], ['colour', 'Colour'], ['consistency', 'Consistency'], ['reaction', 'Expect']];
+    const ingHtml = lines.length ? '<ul class="recipe-list">' + lines.map((l) => { const i = ingBy[String(l.name).toLowerCase()]; return '<li>' + (i ? '<a href="#/apothecary/ingredient/' + i.id + '">' + esc(l.name) + '</a>' : '<b>' + esc(l.name) + '</b>') + (l.quantity ? ' <span class="muted">× ' + esc(l.quantity) + (l.unit ? ' ' + esc(l.unit) : '') + '</span>' : '') + (l.preparation ? ', ' + esc(l.preparation) : '') + (l.role ? '<br><span class="muted small">' + esc(l.role) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : (x.ingredients ? md(x.ingredients) : '');
+    const stepHtml = steps.length ? '<ol class="brew-steps">' + steps.map((s) => '<li>' + md(s.instruction || '').replace(/^<p>|<\/p>$/g, '') + (SF.some((k) => s[k[0]]) ? '<div class="step-meta">' + SF.filter((k) => s[k[0]]).map((k) => '<span><b>' + k[1] + ':</b> ' + esc(s[k[0]]) + '</span>').join(' · ') + '</div>' : '') + (s.warning ? '<div class="step-warn">⚠ ' + esc(s.warning) + '</div>' : '') + '</li>').join('') + '</ol>' : '';
+    const looks = [['Appearance', x.appearance], ['Colour', x.colour], ['Consistency', x.consistency], ['Scent', x.scent], ['Duration of effect', x.duration]].filter((r) => r[1]);
+    const hist = K.HIST.find((h) => h[0] === K.histKey(x)), des = K.DESIG.find((d) => d[0] === K.desig(x));
+    const base = String(x.name).split(' — ')[0].toLowerCase();
+    const terms = lexs.filter((t) => (t.potions || []).some((n) => n.toLowerCase() === base || n.toLowerCase() === x.name.toLowerCase()));
+    const lineNames = (y) => ((Array.isArray(y.ingredient_lines) && y.ingredient_lines.length) ? y.ingredient_lines.map((l) => l && l.name) : String(y.ingredients || '').split(/[,;\n]/).map((t) => t.replace(/\s+[x×]\s*[\d./]+.*$/i, ''))).map((n) => String(n || '').trim().toLowerCase()).filter(Boolean);
+    const mine = lineNames(x);
+    const kin = others.filter((y) => y.id !== x.id).map((y) => [y, lineNames(y).filter((n) => mine.indexOf(n) >= 0)]).filter((r) => r[1].length).sort((a, b) => b[1].length - a[1].length).slice(0, 6);
+    const l = links[x.id];
+    const lesBy = {}; lessons.forEach((y) => { lesBy[y.code] = y; });
+    const HOPTS = K.HIST.map((h) => '<option value="' + esc(h[0]) + '"' + (K.histKey(x) === h[0] ? ' selected' : '') + '>' + esc(h[1]) + '</option>').join('');
     return { html: `
-      <p class="crumbs"><a href="#/apothecary">The Apothecary</a> › ${esc(x.category || 'Potion')}</p>
-      <article class="paper spell-page">
-        <p class="kicker">🧪 ${esc(x.category || 'Potion')}${x.origin === 'Custom' ? ' · <span class="pill custom">✦ RP original potion</span>' : ''}</p>
-        <h1>${esc(x.name)}</h1>
-        <dl class="ds-facts">${facts.map((r) => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('')}</dl>
-        ${sec('Description', x.description, '📜')}${sec('Effects', x.effect, '✨')}${sec('Side effects', x.side_effects, '⚠️')}${sec('Method', x.body, '⚗️')}${sec('Ingredient notes', x.ingredients, '🌿')}${sec('Storage', x.storage, '🏺')}${sec('History', x.history, '🏛️')}${sec('Additional notes', x.notes, '📝')}
-        <section class="les-sec" id="recipeBox"><h2>🌿 Recipe</h2>
-          ${rec.length ? '<ul class="recipe-list">' + rec.map((r) => '<li><a href="#/apothecary/ingredient/' + r.ingredient.id + '">' + esc(r.ingredient.name) + '</a> <span class="muted">' + fmtN(Number(r.quantity)) + ' ' + esc(r.unit) + '</span>' + (canEdit ? ' <button type="button" class="btn tiny ghost" data-action="del-recipe-row" data-id="' + r.id + '" aria-label="Remove ' + esc(r.ingredient.name) + '">✕</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">No ingredients listed yet.</p>'}
-          ${canEdit ? '<button type="button" class="btn tiny" data-action="add-recipe-row">＋ Add an ingredient</button>' : ''}</section>
-        <p class="muted small">Written by ${esc(x.author ? x.author.display_name : 'someone')}, ${fmtDate(x.created_at)}</p>
-        <div class="lesson-actions">${canEdit ? '<button class="btn ghost" data-action="edit-potion" data-id="' + x.id + '">Edit</button>' : ''}<button class="btn ghost" onclick="window.print()">🖨 Print</button>${canDel ? '<button class="btn danger" data-action="del-gspell" data-id="' + x.id + '" data-back="#/apothecary">Delete</button>' : ''}</div>
+      <p class="crumbs"><a href="#/apothecary">The Apothecary</a> › ${esc(K.primary(x))}</p>
+      <article class="paper spell-page pk-page">
+        <div class="pk-head">${K.bottle(x.name, 'pk-head-bottle')}<div>
+        <p class="kicker">🧪 ${esc(K.classesOf(x).join(' · '))}</p>
+        <h1>${esc(x.name)}</h1>${x.alt_names ? '<p class="muted">Also known as ' + esc(x.alt_names) + '</p>' : ''}</div></div>
+        <dl class="pk-facts">
+          <div><dt>Difficulty</dt><dd>${K.diff(x.difficulty)}</dd></div>
+          <div><dt>Historical status (1890)</dt><dd>${K.histTag(x)}<small>${esc(hist ? hist[3] : '')}</small>${owner ? '<small>' + (x.hist_reviewed ? 'Reviewed by you.' : x.tier === 'Confirmed' ? '' : 'Not yet reviewed.') + '</small>' : ''}</dd></div>
+          <div><dt>Canon status</dt><dd>${K.desTag(x)}<small>${esc(des ? des[2] : '')}</small></dd></div>
+          ${x.brew_time ? '<div><dt>Brewing time</dt><dd>' + esc(x.brew_time) + '</dd></div>' : ''}${x.year_required ? '<div><dt>Usually taught</dt><dd>Year ' + esc(x.year_required) + '</dd></div>' : ''}
+          ${owner ? '<div><dt>Publication</dt><dd><span class="pk-tag pub-' + esc(x.pub_status || 'draft') + '">' + esc(PUB_L[x.pub_status] || 'Draft') + '</span><small>Readers: ' + esc(VIS_L[x.visibility] || 'Only you') + '</small></dd></div>' : ''}
+        </dl>
+        ${sec('Description', x.description, '📜')}${sec('Intended purpose', x.purpose, '🎯')}${sec('Effects', x.effect, '✨')}${sec('Limitations', x.limitations, '⚖️')}
+        ${ingHtml ? '<section class="les-sec"><h2>🌿 Ingredients</h2><div class="body">' + ingHtml + '</div></section>' : ''}
+        ${stepHtml ? '<section class="les-sec"><h2>⚗️ Method</h2><div class="body">' + stepHtml + '</div></section>' : sec('Method', x.body, '⚗️')}
+        ${looks.length ? '<section class="les-sec"><h2>🔍 Properties</h2><dl class="ds-facts">' + looks.map((r) => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('') + '</dl></section>' : ''}
+        ${sec('Complications and warnings', x.side_effects, '⚠️')}${sec('Incompatibilities', x.incompatibilities, '🚫')}${sec('Storage', x.storage, '🏺')}${sec('History', x.history, '🏛️')}${sec('Canon references', x.canon_refs, '📚')}
+        ${x.research_notes ? sec('Research notes' + (owner ? ' <span class="pill">shared with apprentices</span>' : ''), x.research_notes, '🔬') : ''}
+        ${owner && hasPrivate(x) ? '<section class="les-sec pk-private"><h2>🔒 Private annotations <span class="pill">only you</span></h2>' + (x.notes ? '<h3>Private notes</h3><div class="body">' + md(x.notes) + '</div>' : '') + (x.theory ? '<h3>Theoretical explanation</h3><div class="body">' + md(x.theory) + '</div>' : '') + (x.sources ? '<h3>Source material</h3><div class="body">' + md(x.sources) + '</div>' : '') + '<p class="muted small">Never sent to apprentices or guests.</p></section>' : ''}
+        ${owner ? '<section class="les-sec" id="histBox"><h2>🕰 Historical review</h2><p class="muted small">The label is yours to decide. Nothing is relabelled automatically; changing it here keeps the earlier version in the change history.</p><div class="pk-hrev"><label>Historical status <select id="hrTier">' + HOPTS + '</select></label><label class="pk-hnote">Review note (only you) <input id="hrNote" maxlength="400" value="' + esc(x.hist_review_note || '') + '" placeholder="e.g. Only Pottermore mentions it; uncertain before 1900"></label><button type="button" class="btn small" id="hrSave">' + (x.hist_reviewed ? 'Save review' : 'Mark as reviewed') + '</button></div></section>' : ''}
+        ${owner ? '<section class="les-sec"><h2>⚗ Research</h2>' + (l ? '<ul class="recipe-list">' + l.projects.map((r) => '<li>Project: <a href="' + OFFICE + '/project/' + r.id + '">' + esc(r.title || 'Untitled') + '</a></li>').join('') + l.versions.map((v) => '<li>Formulation: <a href="' + OFFICE + '/formula/' + v.id + '">' + esc(v.potion_name + ' ' + v.version) + '</a> <span class="muted">' + esc(v.status) + '</span></li>').join('') + l.exps.map((e) => '<li>Experiment: <a href="' + OFFICE + '/experiment/' + e.id + '">' + esc(e.title || 'Untitled') + '</a> <span class="muted">' + esc(e.outcome) + '</span></li>').join('') + '</ul>' : '<p class="muted">No research linked. <a href="' + OFFICE + '/project/new">Start a research project</a> and tick this potion under Related Apothecary entries.</p>') + (x.source_version_id ? '<p class="muted small">Created from a <a href="' + OFFICE + '/formula/' + x.source_version_id + '">research formulation</a>.</p>' : '') + '</section>' : ''}
+        ${(x.related_lessons || []).length || terms.length || kin.length ? '<section class="les-sec"><h2>🔗 Related</h2>' + ((x.related_lessons || []).length && owner ? '<p><b>Lessons:</b> ' + x.related_lessons.map((c) => lesBy[c] ? '<a href="#/apprentices/' + lesBy[c].id + '">' + esc(c + ' · ' + lesBy[c].title) + '</a>' : esc(c)).join(' · ') + '</p>' : '') + (terms.length ? '<p><b>Lexicon:</b> ' + terms.map((t) => '<a href="' + OFFICE + '/term/' + t.id + '">' + esc(t.term) + '</a>').join(' · ') + '</p>' : '') + (kin.length ? '<p><b>Shares ingredients with:</b></p><ul class="recipe-list">' + kin.map((r) => '<li><a href="#/apothecary/potion/' + r[0].id + '">' + esc(r[0].name) + '</a> <span class="muted">— ' + esc(r[1].join(', ')) + '</span></li>').join('') + '</ul>' : '') + '</section>' : ''}
+        ${owner ? '<p class="muted small">Last changed ' + fmtDate(x.updated_at || x.created_at) + '. Every save keeps the previous version in the Office’s change history.</p>' : ''}
+        <div class="lesson-actions">${owner ? '<a class="btn" href="' + OFFICE + '/potion/' + x.id + '">Edit in the Office</a>' : ''}<button class="btn ghost" onclick="window.print()">🖨 Print</button></div>
       </article><p><a href="#/apothecary">← Back to the Apothecary</a></p>`,
-      ctx: { spells: [x], ings, potion: x, rec },
-      after() {} };
+      ctx: { spells: [x], ings, potion: x },
+      after() {
+        const hs = $('#hrSave'); if (!hs) return;
+        hs.addEventListener('click', async () => {
+          hs.disabled = true;
+          try {
+            const tier = $('#hrTier').value;
+            await q(sb.from('spells').update({ tier, hist_reviewed: true, hist_review_note: $('#hrNote').value.trim() }).eq('id', x.id));
+            await q(sb.from('audit_log').insert({ action: 'potion.history_reviewed', target_type: 'potion', target_id: String(x.id), details: { name: x.name, from: x.tier || '', to: tier } })).catch(() => {});
+            toast('Historical review saved ✓'); keepY = window.scrollY; route();
+          } catch (e) { toast(errMsg(e)); hs.disabled = false; }
+        });
+      } };
   }
   const POTION_FIELDS = (cats) => [
     { k: 'name', l: 'Potion name', t: 'text', req: true },
@@ -2190,8 +2270,9 @@
   ];
   async function viewIngredient(id) {
     let x;
-    try { x = await q(sb.from('ingredients').select('*, author:profiles!author_id(display_name)').eq('id', id).single()); } catch (e) { return notFound('/ingredients'); }
-    const uses = await q(sb.from('potion_ingredients').select('quantity,unit,potion:spells(id,name)').eq('ingredient_id', x.id)).catch(() => []);
+    if (me.is_owner) { try { x = await q(sb.from('ingredients').select('*, author:profiles!author_id(display_name)').eq('id', id).single()); } catch (e) { return notFound('/ingredients'); } }
+    else { x = (await allIngs()).find((y) => String(y.id) === String(id)); if (!x) return notFound('/ingredients'); }
+    const uses = me.is_owner ? await q(sb.from('potion_ingredients').select('quantity,unit,potion:spells(id,name)').eq('ingredient_id', x.id)).catch(() => []) : (x.used_in || []).map((u) => ({ quantity: u.quantity, unit: u.unit, potion: { id: u.id, name: u.name } }));
     const canEdit = !isViewer() && (x.author_id === me.id || x.shared || me.is_owner), canDel = !isViewer() && (x.author_id === me.id || me.is_owner);
     const sec = (t, v, ico) => v ? '<section class="les-sec"><h2>' + ico + ' ' + t + '</h2><div class="body">' + md(v) + '</div></section>' : '';
     return { html: `
