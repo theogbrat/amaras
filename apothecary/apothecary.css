@@ -476,3 +476,11 @@ table.tbl td { padding: .6rem .5rem; border-bottom: 1px solid rgba(150, 110, 50,
 .brew-steps li { margin: 0 0 .8rem; }
 .step-meta { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .88rem; color: var(--ink-soft); margin-top: .2rem; }
 .step-warn { margin-top: .3rem; font-size: .92rem; color: var(--bad); }
+
+/* Your record for this lesson: only what Mistress Bellamy has released */
+.lrecord h2 { margin-bottom: .5rem; }
+.lrec { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .5rem; margin: 0 0 .6rem; }
+.lrec > div { border: 1px solid rgba(120, 90, 40, .28); border-radius: 6px; padding: .45rem .65rem; }
+.lrec dt { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin: 0; }
+.lrec dd { margin: .15rem 0 0; font-weight: 600; }
+.lrecord .callout { margin-top: .8rem; }

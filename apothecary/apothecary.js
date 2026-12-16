@@ -185,7 +185,30 @@
   const nameOf = (p) => (p && (p.display_name || p.username)) || 'Apprentice';
   const initials = (p) => nameOf(p).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'A';
 
-  async function syl() { if (!cache.syl) cache.syl = await q(sb.rpc('apothecary_syllabus', { target: rpcTarget() })); return cache.syl; }
+  async function syl() {
+    if (!cache.syl) {
+      const [rows, as] = await Promise.all([q(sb.rpc('apothecary_syllabus', { target: rpcTarget() })), q(sb.rpc('apprentice_assessments', { target: rpcTarget() })).catch(() => [])]);
+      const by = {}; (as || []).forEach((a) => { by[a.lesson_id] = a; });
+      rows.forEach((r) => { r.as = by[r.id] || {}; });
+      cache.syl = rows;
+    }
+    return cache.syl;
+  }
+  /* What Mistress Bellamy has chosen to release about this lesson's assessment. The server sends nothing else. */
+  const A_STATUS = { not_assessed: 'Not Assessed', awaiting_submission: 'Awaiting Submission', awaiting_review: 'Awaiting Review', revision_required: 'Revision Required', assessed: 'Assessed' };
+  const COMP_NAMES = { theory: 'Theoretical Understanding', ingredients: 'Ingredient Knowledge', observation: 'Observation', practical: 'Practical Technique', reasoning: 'Reasoning & Analysis', safety: 'Safety & Professional Conduct' };
+  const lessonState = (r) => (L_STATUS[r.status] || L_STATUS.not_taught)[0];
+  function recordBox(r) {
+    const a = r.as || {};
+    const comps = Object.keys(a.competencies || {});
+    return '<section class="paper lrecord"><h2><span class="orn">♄</span>Your record for this lesson</h2><dl class="lrec">' +
+      '<div><dt>Status</dt><dd>' + esc(lessonState(r)) + '</dd></div>' +
+      '<div><dt>Assessment</dt><dd>' + esc(A_STATUS[a.assessment_status] || 'Not Assessed') + '</dd></div>' +
+      '<div><dt>Grade</dt><dd>' + (r.grade ? gradePill(r.grade) : '<span class="muted">Not Yet Published</span>') + '</dd></div>' +
+      '<div><dt>Feedback</dt><dd>' + (r.feedback ? 'Published ' + esc(fmtDate(a.feedback_published_at)) : '<span class="muted">Not Yet Available</span>') + '</dd></div></dl>' +
+      (r.grade && comps.length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Competency</th><th>Grade</th><th>Observation</th></tr></thead><tbody>' + comps.map((k) => { const c = a.competencies[k] || {}; return '<tr><td>' + esc(COMP_NAMES[k] || k) + '</td><td>' + (c.grade ? gradePill(c.grade) : '<span class="muted small">—</span>') + '</td><td class="small">' + esc(c.note || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+      (r.feedback ? '<div class="callout fb"><h3>Feedback from Mistress Bellamy</h3>' + md(r.feedback) + '<p class="sig">— A. B.</p></div>' : '') + '</section>';
+  }
   async function lex() { if (!cache.lex) cache.lex = await q(sb.rpc('lexicon_for_me', { target: rpcTarget() })); return cache.lex; }
   async function pot() { if (!cache.pot) cache.pot = (await q(sb.rpc('apothecary_entries', { target: rpcTarget() }))) || []; return cache.pot; }
   async function defs() {
@@ -338,7 +361,7 @@
     const revQ = last ? nextQuestion(last.summary) : '';
     const hwBy = {}; hw.forEach((n) => { hwBy[n.lesson_id] = n; });
     const tasks = [];
-    taught.forEach((r) => { if (r.homework && r.homework.trim()) { const n = hwBy[r.id]; if (!n || n.status === 'draft') tasks.push(['#/notebook/hw/' + r.id, 'Homework for ' + r.code + ' — ' + r.title, n ? 'Draft' : 'Not begun', '']); else if (n.status === 'revision_required') tasks.push(['#/notebook/hw/' + r.id, 'Homework for ' + r.code + ' — revise and hand in again', 'Revision Required', 'bad']); } });
+    rows.forEach((r) => { if (r.homework && r.homework.trim()) { const n = hwBy[r.id]; if (!n || n.status === 'draft') tasks.push(['#/notebook/hw/' + r.id, 'Homework for ' + r.code + ' — ' + r.title, n ? 'Draft' : 'Not begun', '']); else if (n.status === 'revision_required') tasks.push(['#/notebook/hw/' + r.id, 'Homework for ' + r.code + ' — revise and hand in again', 'Revision Required', 'bad']); } });
     work.forEach((w) => { if (['not_started', 'in_progress', 'revision_required'].indexOf(w.status) >= 0) tasks.push(['#/assignments/' + w.id, (w.assignments && w.assignments.title) || 'Assignment', W_STATUS[w.status][0] + (w.assignments && w.assignments.due_on ? ' · due ' + fmtDate(w.assignments.due_on) : ''), W_STATUS[w.status][1]]); });
     research.forEach((r) => { if (r.status === 'revision_required') tasks.push(['#/research/' + r.id, 'Research: ' + (r.title || 'Untitled'), 'Revision Required', 'bad']); });
     const reqReading = reading.filter((r) => r.before_next);
@@ -404,18 +427,18 @@
     if (i < 0) return head('', 'Sealed', 'This lesson has not been released to you.') + '<p><a href="#/syllabus">← Back to your syllabus</a></p>';
     const r = rows[i];
     const taught = r.status !== 'not_taught';
-    view = taught ? (view || 'summary') : 'overview';
-    const tabs = '<nav class="ltabs" aria-label="Lesson views">' + [['summary', 'Summary'], ['full', 'Full Lesson'], ['revision', 'Revision']].map((t) => '<a href="#/lesson/' + encodeURIComponent(code) + '/' + t[0] + '"' + (t[0] === view ? ' class="on" aria-current="page"' : '') + (taught ? '' : ' aria-disabled="true" tabindex="-1"') + '>' + t[1] + '</a>').join('') + '</nav>';
+    const open = !!(r.summary || r.terms || r.student_body || r.revision || r.homework);
+    view = open ? (view || 'summary') : 'overview';
+    const tabs = '<nav class="ltabs" aria-label="Lesson views">' + [['summary', 'Summary'], ['full', 'Full Lesson'], ['revision', 'Revision']].map((t) => '<a href="#/lesson/' + encodeURIComponent(code) + '/' + t[0] + '"' + (t[0] === view ? ' class="on" aria-current="page"' : '') + (open ? '' : ' aria-disabled="true" tabindex="-1"') + '>' + t[1] + '</a>').join('') + '</nav>';
     let body = '';
-    if (!taught) {
-      body = '<section class="paper prose"><h2><span class="orn">☽</span>Released, and awaiting its lesson</h2><p>Mistress Bellamy has opened this lesson to you. The summary, the full text and the revision questions open once she has taught it.</p>' +
+    if (!open) {
+      body = '<section class="paper prose"><h2><span class="orn">☽</span>' + (taught ? 'Taught, and awaiting its notes' : 'Released, and awaiting its lesson') + '</h2><p>' + (taught ? 'Mistress Bellamy will release the summary, the full text and the revision questions when she is ready.' : 'Mistress Bellamy has opened this lesson to you. The summary, the full text and the revision questions open when she releases them.') + '</p>' +
         (r.objectives ? '<h3>What you will learn</h3>' + md(youify(r.objectives)) : '') + (r.preparation ? '<h3>Preparation</h3>' + md(r.preparation) : '') + '</section>';
     } else if (view === 'summary') {
       const text = [r.summary, r.terms, r.student_body].join('\n');
       const potRefs = pots.filter((p) => { const n = String(p.name).split(' — ')[0]; return n.length > 3 && text.indexOf(n) >= 0; });
       const lexRefs = lexs.filter((x) => (x.lesson_codes || []).indexOf(code) >= 0);
-      body = (r.grade || r.feedback ? '<div class="paper callout fb"><h3>From Mistress Bellamy ' + gradePill(r.grade) + '</h3>' + (r.feedback ? md(r.feedback) : '<p class="muted">Grade recorded.</p>') + '</div>' : '') +
-        '<section class="paper prose"><h2><span class="orn">☉</span>Objectives</h2>' + md(youify(r.objectives)) + '</section>' +
+      body = '<section class="paper prose"><h2><span class="orn">☉</span>Objectives</h2>' + md(youify(r.objectives)) + '</section>' +
         (r.summary ? '<section class="paper prose"><h2><span class="orn">❧</span>Summary</h2>' + md(youify(r.summary)) + '</section>' : '') +
         (r.terms ? '<section class="paper prose"><h2><span class="orn">♄</span>Key Concepts &amp; Definitions</h2>' + termsMd(r.terms) + '</section>' : '') +
         (lexRefs.length || potRefs.length ? '<section class="paper"><h2><span class="orn">⚗</span>References</h2>' +
@@ -430,7 +453,7 @@
     }
     const prev = rows[i - 1], next = rows[i + 1];
     return '<p class="crumbs"><a href="#/syllabus">My Syllabus</a> › Unit ' + ROMAN[r.unit] + '</p>' +
-      head('Lesson ' + esc(r.code) + ' · ' + esc(UNITS[r.unit]), esc(r.title), '', '<div class="row">' + lPill(r.status) + gradePill(r.grade) + '</div>') + tabs + body +
+      head('Lesson ' + esc(r.code) + ' · ' + esc(UNITS[r.unit]), esc(r.title), '', '<div class="row">' + lPill(r.status) + gradePill(r.grade) + '</div>') + recordBox(r) + tabs + body +
       '<nav class="lnav">' + (prev ? '<a href="#/lesson/' + encodeURIComponent(prev.code) + '">← ' + esc(prev.code) + '</a>' : '<span></span>') + (next ? '<a href="#/lesson/' + encodeURIComponent(next.code) + '">' + esc(next.code) + ' →</a>' : '<span></span>') + '</nav>';
   }
   function wireLesson(code) {
@@ -500,7 +523,7 @@
   async function pageHomework(lessonId) {
     const rows = await syl();
     const r = rows.find((x) => x.id === lessonId);
-    if (!r || r.status === 'not_taught' || !r.homework) return head('', 'No homework here', 'This homework is not open to you yet.') + '<p><a href="#/notebook">← My Notebook</a></p>';
+    if (!r || !r.homework) return head('', 'No homework here', 'This homework is not open to you yet.') + '<p><a href="#/notebook">← My Notebook</a></p>';
     const n = await q(sb.from('apprentice_notebook').select('*').eq('apprentice_id', tid()).eq('kind', 'homework').eq('lesson_id', lessonId).maybeSingle());
     const st = n ? n.status : 'draft';
     const editable = !ro() && (st === 'draft' || st === 'revision_required');
@@ -750,8 +773,8 @@
     return head('Your own record', 'My Progress', 'Your progress alone. Grades and competencies are recorded only by Mistress Bellamy.') +
       '<section class="paper"><h2><span class="orn">☉</span>The programme</h2><div class="meter" aria-hidden="true"><i style="width:' + pct + '%"></i></div><p>' + taught.length + ' of ' + TOTAL_LESSONS + ' lessons taught (' + pct + '%).</p>' +
       '<div class="table-wrap"><table class="tbl"><thead><tr><th>Unit</th><th>Released</th><th>Taught</th><th>Completed</th></tr></thead><tbody>' + units.join('') + '</tbody></table></div></section>' +
-      '<section class="paper"><h2><span class="orn">♄</span>Grades</h2>' + (taught.filter((r) => r.grade).length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Lesson</th><th>Grade</th><th>Feedback</th></tr></thead><tbody>' + taught.filter((r) => r.grade).map((r) => '<tr><td><a href="#/lesson/' + encodeURIComponent(r.code) + '">' + esc(r.code) + '</a> ' + esc(r.title) + '</td><td>' + gradePill(r.grade) + '</td><td class="small">' + esc(String(r.feedback || '').slice(0, 160)) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">No grades recorded yet.</p>') +
-      '<p class="muted small">Outstanding · Exceeds Expectations · Acceptable · Poor · Dreadful · Troll</p></section>' +
+      '<section class="paper"><h2><span class="orn">♄</span>Lessons, assessments and grades</h2>' + (rows.filter((r) => r.status !== 'not_taught' || (r.as && r.as.assessment_status && r.as.assessment_status !== 'not_assessed') || r.grade || r.feedback).length ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>Lesson</th><th>Status</th><th>Assessment</th><th>Grade</th><th>Feedback</th></tr></thead><tbody>' + rows.filter((r) => r.status !== 'not_taught' || (r.as && r.as.assessment_status && r.as.assessment_status !== 'not_assessed') || r.grade || r.feedback).map((r) => '<tr><td><a href="#/lesson/' + encodeURIComponent(r.code) + '">' + esc(r.code) + '</a> ' + esc(r.title) + '</td><td>' + esc(lessonState(r)) + '</td><td>' + esc(A_STATUS[(r.as || {}).assessment_status] || 'Not Assessed') + '</td><td>' + (r.grade ? gradePill(r.grade) : '<span class="muted small">Not Yet Published</span>') + '</td><td class="small">' + (r.feedback ? esc(String(r.feedback).slice(0, 160)) + (r.feedback.length > 160 ? '…' : '') : '<span class="muted">Not Yet Available</span>') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">No lessons taught yet.</p>') +
+'<p class="muted small">Outstanding · Exceeds Expectations · Acceptable · Poor · Dreadful · Troll</p></section>' +
       '<section class="paper"><h2><span class="orn">♂</span>Competencies</h2><div class="table-wrap"><table class="tbl"><thead><tr><th>Competency</th><th>Level</th><th>Grade</th><th>Note</th></tr></thead><tbody>' +
       d.comps.map((c) => { const x = cBy[c.key] || { level: 'not_assessed' }; const lv = LEVELS[x.level] || LEVELS.not_assessed; return '<tr><td><b>' + esc(c.name) + '</b><br><span class="small muted">' + esc(c.description) + '</span></td><td><span class="lvl" aria-hidden="true">' + [1, 2, 3, 4].map((i) => '<i class="' + (i <= lv[1] ? 'f' : '') + '"></i>').join('') + '</span> <span class="small">' + esc(lv[0]) + '</span></td><td>' + gradePill(x.grade) + '</td><td class="small">' + esc(x.note || '') + '</td></tr>'; }).join('') + '</tbody></table></div></section>' +
       '<section class="paper"><h2><span class="orn">✦</span>Seals of the Apothecary</h2><div class="seals">' + d.seals.map((x) => '<div class="seal' + (sBy[x.key] ? '' : ' off') + '">' + sealSvg(x.key) + '<b>' + esc(x.name) + '</b><small>' + (sBy[x.key] ? 'Awarded ' + esc(fmtDate(sBy[x.key].awarded_at)) : esc(x.description)) + '</small>' + (sBy[x.key] && sBy[x.key].note ? '<small><em>' + esc(sBy[x.key].note) + '</em></small>' : '') + '</div>').join('') + '</div></section>';
