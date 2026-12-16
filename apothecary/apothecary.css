@@ -484,3 +484,109 @@ table.tbl td { padding: .6rem .5rem; border-bottom: 1px solid rgba(150, 110, 50,
 .lrec dt { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin: 0; }
 .lrec dd { margin: .15rem 0 0; font-weight: 600; }
 .lrecord .callout { margin-top: .8rem; }
+
+/* =====================================================================
+   LESSON PAGES — a large, readable textbook page
+   Scoped to .lp (lessons, homework, assignments); other portal pages
+   and the Command Centre keep their own widths and sizes.
+===================================================================== */
+.main-in:has(> .lp) { max-width: min(1400px, 100%); }
+.lp { --lp-measure: 78ch; }
+.lp .crumbs { font-size: .9rem; }
+/* header: an opened chapter, not a banner */
+.lp-head { margin: .2rem 0 1.4rem; padding-bottom: 1.1rem; border-bottom: 1px solid rgba(198, 161, 91, .35); position: relative; }
+.lp-head::after { content: '❦'; position: absolute; left: 50%; bottom: -.72rem; transform: translateX(-50%); padding: 0 .6rem; color: var(--gold); background: transparent; font-size: 1rem; text-shadow: 0 0 6px #1a0a0c, 0 0 10px #1a0a0c; }
+.lp-head .kick { font-size: .86rem; letter-spacing: .22em; margin-bottom: .5rem; }
+.lp-head h1 { font-size: clamp(2.1rem, 3.3vw, 2.9rem); line-height: 1.1; max-width: 38ch; letter-spacing: .005em; }
+.lp-head .row { margin-top: .9rem; }
+.lp-head .pill { font-size: .95rem; padding: .15em .8em; }
+/* academic record */
+.lp .lrecord { padding: 1.4rem 1.6rem; }
+.lp .lrecord h2 { font-size: 1.55rem; }
+.lp .lrec { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: .7rem; }
+.lp .lrec > div { padding: .7rem .9rem; background: rgba(255, 252, 240, .45); }
+.lp .lrec dt { font-size: .88rem; letter-spacing: .08em; opacity: .85; color: var(--ink-soft); }
+.lp .lrec dd { font-size: 1.2rem; margin-top: .25rem; line-height: 1.35; }
+.lp .lrec dd .pill { font-size: 1rem; }
+.lp .lrecord .callout { font-size: 1.12rem; line-height: 1.65; }
+.lp .lrecord .callout h3 { font-size: 1.3rem; }
+/* tabs */
+.lp .ltabs { gap: .35rem; margin: 1.6rem 0 1.4rem; border-bottom: 2px solid rgba(198, 161, 91, .45); }
+.lp .ltabs a { font-size: .95rem; letter-spacing: .12em; padding: .85rem 1.5rem; min-height: 44px; display: inline-flex; align-items: center; gap: .5rem; border-width: 1px 1px 0; border-color: transparent; transition: background .15s, color .15s; }
+.lp .ltabs a:hover { background: rgba(243, 232, 210, .1); color: #f8e6b6; }
+.lp .ltabs a.on { border-color: rgba(198, 161, 91, .6); border-top: 3px solid var(--gold); margin-bottom: -2px; padding-bottom: calc(.85rem + 2px); }
+.lp .ltabs a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.lp .tab-orn { font-family: var(--display); font-size: 1.05rem; opacity: .85; }
+/* the reading column and the companion column */
+.lp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.6rem; align-items: start; }
+.lp { container-type: inline-size; container-name: lesson; }
+@container lesson (min-width: 1180px) { .lp-grid { grid-template-columns: minmax(0, 72fr) minmax(17rem, 28fr); } }
+.lp-main { min-width: 0; }
+.lp .paper { padding: clamp(1.4rem, 2.4vw, 2.4rem) clamp(1.3rem, 3vw, 3rem); }
+.lp .paper h2 { font-size: clamp(1.5rem, 2vw, 1.75rem); margin-bottom: .9rem; }
+.lp .paper h3 { font-size: 1.35rem; }
+.lp .prose { font-size: clamp(1.1rem, .35vw + 1rem, 1.19rem); line-height: 1.72; }
+.lp .prose p, .lp .prose li, .lp .prose blockquote, .lp .prose dl { max-width: var(--lp-measure); }
+.lp .prose li { margin: .45rem 0; }
+.lp .prose blockquote.say { font-size: 1.32rem; line-height: 1.55; margin-bottom: 1.15rem; }
+.lp .prose h2:not(:first-child) { margin-top: 2.2rem; }
+.lp .muted.small, .lp .small { font-size: .9rem; }
+/* revision */
+.lp .rev-head { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: center; justify-content: space-between; margin-bottom: .4rem; }
+.lp .rev-head h2 { margin: 0; }
+.lp .rev-intro { font-style: italic; color: var(--ink-soft); }
+.lp .rev-qs { list-style: none; padding: 0; margin: 1.2rem 0 0; counter-reset: none; max-width: 82ch; }
+.lp .rev-qs li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 1rem; align-items: start; padding: 1.05rem 0; margin: 0; border-top: 1px solid rgba(142, 114, 64, .3); max-width: none; }
+.lp .rev-qs li:first-child { border-top: 0; }
+.lp .rev-n { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1.5px solid var(--gold-dim); color: var(--burgundy); font-family: var(--display); font-weight: 700; font-size: 1.25rem; background: rgba(255, 250, 235, .6); }
+.lp .rev-q { font-size: clamp(1.12rem, .3vw + 1.02rem, 1.2rem); line-height: 1.6; color: #2a1520; padding-top: .25rem; }
+.lp .rev-stretch { font-family: var(--head); font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--plum); border: 1px solid currentColor; border-radius: 3px; padding: .05rem .4rem; margin-right: .3rem; vertical-align: .15em; }
+.lp .rev-more { margin-top: .4rem; font-size: 1.05rem; }
+.lp .rev-foot { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px dashed rgba(142, 114, 64, .45); display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; }
+.lp .rev-foot p { margin: 0; flex: 1 1 18rem; }
+.lp .btn.rev-note { font-size: .95rem; padding: .75rem 1.3rem; min-height: 44px; }
+.lp .btn.rev-note span { font-size: 1.1rem; margin-right: .2rem; }
+/* companion column */
+.lp-side { display: grid; gap: 1rem; min-width: 0; }
+@container lesson (min-width: 1180px) { .lp-side { position: sticky; top: 1.2rem; max-height: calc(100vh - 2.4rem); overflow-y: auto; padding-right: 2px; } }
+/* single column: the companion cards sit side by side under the text */
+@container lesson (max-width: 1179px) { .lp-side { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); } }
+.lp-card { background: linear-gradient(175deg, rgba(248, 239, 220, .96), rgba(236, 221, 188, .96)); color: var(--ink, #2a1520); border: 1px solid var(--parchment-3, #c9b28a); border-radius: var(--radius, 8px); padding: 1rem 1.15rem; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); }
+.lp-card h2 { font-family: var(--display); font-size: 1.3rem; color: var(--burgundy); margin: 0 0 .6rem; }
+.lp-card h3 { font-family: var(--head); font-size: .74rem; letter-spacing: .16em; text-transform: uppercase; color: var(--plum); margin: .7rem 0 .35rem; }
+.lp-card p { margin: 0 0 .5rem; font-size: 1.02rem; }
+.lp-card a { color: var(--burgundy-2); }
+.lp-terms { margin: 0; display: grid; gap: .55rem; }
+.lp-terms div { border-left: 2px solid var(--gold-dim); padding-left: .65rem; }
+.lp-terms dt { font-weight: 700; font-size: 1.02rem; }
+.lp-terms dd { margin: .1rem 0 0; font-size: .96rem; line-height: 1.5; color: var(--ink-soft); }
+.lp-links { display: flex; flex-wrap: wrap; gap: .35rem .5rem; }
+.lp-links a { display: inline-block; padding: .15rem .6rem; border: 1px solid var(--parchment-3); border-radius: 999px; background: rgba(255, 255, 255, .45); text-decoration: none; font-size: .95rem; }
+.lp-card .btn { font-size: .85rem; }
+/* lesson navigation */
+.lp .lnav { margin-top: 2rem; gap: 1.2rem; }
+.lp .lnav a { display: flex; flex-direction: column; gap: .15rem; max-width: 48%; font-size: .85rem; line-height: 1.4; padding: .7rem 1rem; border: 1px solid rgba(198, 161, 91, .35); border-radius: var(--radius, 8px); color: var(--gold); }
+.lp .lnav a:hover { background: rgba(243, 232, 210, .08); }
+.lp .lnav a.nx { text-align: right; align-items: flex-end; }
+.lp .lnav small { font-size: .68rem; opacity: .75; }
+/* homework and assignments share the reading size */
+.lp-simple .ph h1 { font-size: clamp(2rem, 3.1vw, 2.7rem); }
+.lp-simple .prose p, .lp-simple .prose li { max-width: var(--lp-measure); }
+.lp-simple textarea { font-size: 1.08rem; line-height: 1.65; }
+/* smaller screens */
+@media (max-width: 900px) {
+  .lp-head h1 { font-size: clamp(1.75rem, 7vw, 2.2rem); max-width: none; }
+  .lp .ltabs { gap: .2rem; }
+  .lp .ltabs a { flex: 1 1 auto; justify-content: center; padding: .75rem .7rem; font-size: .82rem; letter-spacing: .08em; }
+  .lp .tab-orn { display: none; }
+  .lp .lrecord { padding: 1.1rem 1rem; }
+  .lp .lrec { grid-template-columns: 1fr 1fr; }
+  .lp .rev-qs li { grid-template-columns: 2.1rem minmax(0, 1fr); gap: .7rem; }
+  .lp .rev-n { width: 2rem; height: 2rem; font-size: 1.05rem; }
+  .lp .lnav { flex-direction: column; }
+  .lp .lnav a { max-width: none; }
+  .lp .lnav a.nx { text-align: left; align-items: flex-start; }
+}
+@media (max-width: 480px) { .lp .lrec { grid-template-columns: 1fr; } }
+.lp .lp-text h2, .lp .lp-text h3 { font-size: clamp(1.45rem, 1.8vw, 1.65rem); margin-top: 2rem; }
+.lp .lp-text h2:first-child, .lp .lp-text h3:first-child { margin-top: 0; }

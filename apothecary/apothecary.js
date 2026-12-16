@@ -421,6 +421,14 @@
   /* ------------------------------------------------------------------
      A lesson: Summary · Full Lesson · Revision
   ------------------------------------------------------------------ */
+  /* Revision questions written as "**1. Question**" paragraphs become a numbered list.
+     The wording and order are kept exactly; anything else falls back to the normal text. */
+  function revisionHtml(text) {
+    const blocks = String(text || '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+    const qs = blocks.map((b) => b.match(/^\*\*\s*(\d+)[.)]\s*([\s\S]+?)\*\*\s*([\s\S]*)$/));
+    if (!blocks.length || qs.some((m) => !m)) return md(text);
+    return '<ol class="rev-qs">' + qs.map((m) => { const stretch = /^\(Stretch\)\s*/i.test(m[2]); const qtext = m[2].replace(/^\(Stretch\)\s*/i, ''); return '<li value="' + m[1] + '"><span class="rev-n" aria-hidden="true">' + esc(m[1]) + '</span><div class="rev-q">' + (stretch ? '<span class="rev-stretch">Stretch</span> ' : '') + inline(qtext) + (m[3] ? '<div class="rev-more">' + md(m[3]) + '</div>' : '') + '</div></li>'; }).join('') + '</ol>';
+  }
   async function pageLesson(code, view) {
     const [rows, lexs, pots] = await Promise.all([syl(), lex().catch(() => []), pot().catch(() => [])]);
     const i = rows.findIndex((r) => r.code === code);
@@ -429,43 +437,53 @@
     const taught = r.status !== 'not_taught';
     const open = !!(r.summary || r.terms || r.student_body || r.revision || r.homework);
     view = open ? (view || 'summary') : 'overview';
-    const tabs = '<nav class="ltabs" aria-label="Lesson views">' + [['summary', 'Summary'], ['full', 'Full Lesson'], ['revision', 'Revision']].map((t) => '<a href="#/lesson/' + encodeURIComponent(code) + '/' + t[0] + '"' + (t[0] === view ? ' class="on" aria-current="page"' : '') + (open ? '' : ' aria-disabled="true" tabindex="-1"') + '>' + t[1] + '</a>').join('') + '</nav>';
+    const tabs = '<nav class="ltabs" aria-label="Lesson views">' + [['summary', 'Summary', '❧'], ['full', 'Full Lesson', '☉'], ['revision', 'Revision', '☿']].map((t) => '<a href="#/lesson/' + encodeURIComponent(code) + '/' + t[0] + '"' + (t[0] === view ? ' class="on" aria-current="page"' : '') + (open ? '' : ' aria-disabled="true" tabindex="-1"') + '><span class="tab-orn" aria-hidden="true">' + t[2] + '</span>' + t[1] + '</a>').join('') + '</nav>';
+    const text = [r.summary, r.terms, r.student_body].join('\n');
+    const potRefs = pots.filter((p) => { const n = String(p.name).split(' — ')[0]; return n.length > 3 && text.indexOf(n) >= 0; });
+    const lexRefs = lexs.filter((x) => (x.lesson_codes || []).indexOf(code) >= 0);
+    const revBtn = (where) => ro() ? '' : '<button class="btn rev-note" type="button" data-rev="' + where + '"><span aria-hidden="true">✒</span> Answer these in my notebook</button>';
     let body = '';
     if (!open) {
       body = '<section class="paper prose"><h2><span class="orn">☽</span>' + (taught ? 'Taught, and awaiting its notes' : 'Released, and awaiting its lesson') + '</h2><p>' + (taught ? 'Mistress Bellamy will release the summary, the full text and the revision questions when she is ready.' : 'Mistress Bellamy has opened this lesson to you. The summary, the full text and the revision questions open when she releases them.') + '</p>' +
         (r.objectives ? '<h3>What you will learn</h3>' + md(youify(r.objectives)) : '') + (r.preparation ? '<h3>Preparation</h3>' + md(r.preparation) : '') + '</section>';
     } else if (view === 'summary') {
-      const text = [r.summary, r.terms, r.student_body].join('\n');
-      const potRefs = pots.filter((p) => { const n = String(p.name).split(' — ')[0]; return n.length > 3 && text.indexOf(n) >= 0; });
-      const lexRefs = lexs.filter((x) => (x.lesson_codes || []).indexOf(code) >= 0);
       body = '<section class="paper prose"><h2><span class="orn">☉</span>Objectives</h2>' + md(youify(r.objectives)) + '</section>' +
         (r.summary ? '<section class="paper prose"><h2><span class="orn">❧</span>Summary</h2>' + md(youify(r.summary)) + '</section>' : '') +
         (r.terms ? '<section class="paper prose"><h2><span class="orn">♄</span>Key Concepts &amp; Definitions</h2>' + termsMd(r.terms) + '</section>' : '') +
-        (lexRefs.length || potRefs.length ? '<section class="paper"><h2><span class="orn">⚗</span>References</h2>' +
-          (lexRefs.length ? '<h3>In the Lexicon</h3><p>' + lexRefs.map((x) => '<a class="lex" href="' + lexHref(x.term) + '">' + esc(x.term) + '</a>').join(' · ') + '</p>' : '') +
-          (potRefs.length ? '<h3>In the Apothecary</h3><p>' + potRefs.map((p) => '<a href="#/apothecary/' + p.id + '">' + esc(p.name) + '</a>').join(' · ') + '</p>' : '') + '</section>' : '') +
-        (r.homework ? '<section class="paper prose"><h2><span class="orn">✒</span>Homework</h2>' + md(youify(r.homework)) + '<p><a class="btn small" href="#/notebook/hw/' + r.id + '">Open in my notebook</a></p></section>' : '');
+        (r.homework ? '<section class="paper prose" id="lp-hw"><h2><span class="orn">✒</span>Homework</h2>' + md(youify(r.homework)) + '<p><a class="btn" href="#/notebook/hw/' + r.id + '">Open in my notebook</a></p></section>' : '');
     } else if (view === 'full') {
-      body = '<article class="paper prose">' + (r.student_body ? md(r.student_body) : '<p class="muted">The full text of this lesson is not yet available.</p>') + '</article>';
+      body = '<article class="paper prose lp-text">' + (r.student_body ? md(r.student_body) : '<p class="muted">The full text of this lesson is not yet available.</p>') + '</article>';
     } else {
-      body = '<section class="paper prose"><h2><span class="orn">☿</span>Revision</h2><p class="muted">Answer in your own words. There is often more than one good answer, and a reasoned argument counts.</p>' + (r.revision ? md(r.revision) : '<p class="muted">No revision questions for this lesson.</p>') +
-        (ro() ? '' : '<p><button class="btn small" id="revNote" type="button">Answer these in my notebook</button></p>') + '</section>';
+      body = '<section class="paper prose lp-rev"><div class="rev-head"><h2><span class="orn">☿</span>Revision</h2>' + (r.revision ? revBtn('top') : '') + '</div><p class="rev-intro">Answer in your own words. There is often more than one good answer, and a reasoned argument counts.</p>' + (r.revision ? revisionHtml(r.revision) : '<p class="muted">No revision questions for this lesson.</p>') +
+        (r.revision && !ro() ? '<div class="rev-foot">' + revBtn('bottom') + '<p class="muted small">Opens a note in your notebook, linked to this lesson, with these questions copied in. If you have started one already, it opens that note instead.</p></div>' : '') + '</section>';
     }
+    /* Companion column: things worth having beside the text, never decoration. */
+    const termList = r.terms ? String(r.terms).split('\n').map((l) => l.match(/^- \*\*([^*]+)\*\*\s*—\s*(.+)$/)).filter(Boolean) : [];
+    const side = !open ? '' : [
+      view !== 'summary' && termList.length ? '<section class="lp-card"><h2>Key terms</h2><dl class="lp-terms">' + termList.map((m) => '<div><dt><a class="lex" href="' + lexHref(m[1]) + '">' + esc(m[1]) + '</a></dt><dd>' + inline(youify(m[2])) + '</dd></div>').join('') + '</dl></section>' : '',
+      lexRefs.length || potRefs.length ? '<section class="lp-card"><h2>References</h2>' + (lexRefs.length ? '<h3>In the Lexicon</h3><p class="lp-links">' + lexRefs.map((x) => '<a class="lex" href="' + lexHref(x.term) + '">' + esc(x.term) + '</a>').join('') + '</p>' : '') + (potRefs.length ? '<h3>In the Apothecary</h3><p class="lp-links">' + potRefs.map((p) => '<a href="#/apothecary/' + p.id + '">' + esc(p.name) + '</a>').join('') + '</p>' : '') + '</section>' : '',
+      r.homework || (r.revision && !ro()) ? '<section class="lp-card"><h2>Your notebook</h2>' + (r.homework ? '<p><a class="btn" href="#/notebook/hw/' + r.id + '">Homework for ' + esc(r.code) + '</a></p>' : '') + (r.revision && view !== 'revision' ? '<p><a href="#/lesson/' + encodeURIComponent(code) + '/revision">Go to the revision questions →</a></p>' : '') + '</section>' : ''
+    ].join('');
     const prev = rows[i - 1], next = rows[i + 1];
-    return '<p class="crumbs"><a href="#/syllabus">My Syllabus</a> › Unit ' + ROMAN[r.unit] + '</p>' +
-      head('Lesson ' + esc(r.code) + ' · ' + esc(UNITS[r.unit]), esc(r.title), '', '<div class="row">' + lPill(r.status) + gradePill(r.grade) + '</div>') + recordBox(r) + tabs + body +
-      '<nav class="lnav">' + (prev ? '<a href="#/lesson/' + encodeURIComponent(prev.code) + '">← ' + esc(prev.code) + '</a>' : '<span></span>') + (next ? '<a href="#/lesson/' + encodeURIComponent(next.code) + '">' + esc(next.code) + ' →</a>' : '<span></span>') + '</nav>';
+    const lnav = '<nav class="lnav" aria-label="Other lessons">' + (prev ? '<a href="#/lesson/' + encodeURIComponent(prev.code) + '"><small>Previous lesson</small>← ' + esc(prev.code) + ' · ' + esc(prev.title) + '</a>' : '<span></span>') + (next ? '<a class="nx" href="#/lesson/' + encodeURIComponent(next.code) + '"><small>Next lesson</small>' + esc(next.code) + ' · ' + esc(next.title) + ' →</a>' : '<span></span>') + '</nav>';
+    return '<div class="lp"><p class="crumbs"><a href="#/syllabus">My Syllabus</a> › Unit ' + ROMAN[r.unit] + ' · ' + esc(UNITS[r.unit]) + '</p>' +
+      '<header class="ph lp-head"><p class="kick">Unit ' + ROMAN[r.unit] + ' · Lesson ' + esc(r.code) + '</p><h1>' + esc(r.title) + '</h1><div class="row">' + lPill(r.status) + gradePill(r.grade) + '</div></header>' +
+      recordBox(r) + tabs + (side ? '<div class="lp-grid"><div class="lp-main">' + body + '</div><aside class="lp-side" aria-label="Lesson companion">' + side + '</aside></div>' : '<div class="lp-main">' + body + '</div>') + lnav + '</div>';
   }
   function wireLesson(code) {
-    const b = $('#revNote'); if (!b) return;
-    b.addEventListener('click', async () => {
+    const btns = $$('.rev-note'); if (!btns.length) return;
+    const go = async (b) => {
       const r = (await syl()).find((x) => x.code === code); if (!r) return;
-      b.disabled = true;
+      btns.forEach((x) => { x.disabled = true; });
       try {
-        const n = await q(sb.from('apprentice_notebook').insert({ apprentice_id: me.id, kind: 'note', lesson_id: r.id, title: 'Revision: ' + r.code + ' ' + r.title, subject: 'Revision', body: String(r.revision || '').replace(/\*\*/g, '') + '\n\n' }).select('id').single());
+        const title = 'Revision: ' + r.code + ' ' + r.title;
+        const had = await q(sb.from('apprentice_notebook').select('id').eq('apprentice_id', me.id).eq('lesson_id', r.id).eq('kind', 'note').eq('title', title).order('updated_at', { ascending: false }).limit(1));
+        if (had && had[0]) { location.hash = '#/notebook/' + had[0].id; return; }
+        const n = await q(sb.from('apprentice_notebook').insert({ apprentice_id: me.id, kind: 'note', lesson_id: r.id, title, subject: 'Revision', body: String(r.revision || '').replace(/\*\*/g, '') + '\n\n' }).select('id').single());
         location.hash = '#/notebook/' + n.id;
-      } catch (e) { toast(errMsg(e)); b.disabled = false; }
-    });
+      } catch (e) { toast(errMsg(e)); btns.forEach((x) => { x.disabled = false; }); }
+    };
+    btns.forEach((b) => b.addEventListener('click', () => go(b)));
   }
 
   /* ------------------------------------------------------------------
@@ -865,7 +883,7 @@
       if (r === 'study' || r === 'enter') { html = await pageStudy(); active = 'study'; }
       else if (r === 'syllabus') html = await pageSyllabus();
       else if (r === 'lesson') { html = await pageLesson(parts[1], parts[2]); active = 'syllabus'; after = () => wireLesson(parts[1]); }
-      else if (r === 'notebook' && parts[1] === 'hw') { html = await pageHomework(parts[2]); active = 'notebook'; after = () => wireHomework(parts[2]); }
+      else if (r === 'notebook' && parts[1] === 'hw') { html = '<div class="lp lp-simple">' + await pageHomework(parts[2]) + '</div>'; active = 'notebook'; after = () => wireHomework(parts[2]); }
       else if (r === 'notebook' && parts[1]) { html = await pageNote(parts[1]); after = () => wireNote(parts[1]); }
       else if (r === 'notebook') { html = await pageNotebook(); after = wireNotebook; }
       else if (r === 'lexicon') { html = await pageLexicon(parts[1] === 't' ? parts[2] : ''); after = wireLexicon; }
@@ -875,7 +893,7 @@
       else if (r === 'research') html = await pageResearchList();
       else if (r === 'ledger' && parts[1]) { html = await pageLedger(parts[1]); after = () => wireLedger(parts[1]); }
       else if (r === 'ledger') html = await pageLedgerList();
-      else if (r === 'assignments' && parts[1]) { html = await pageAssignment(parts[1]); after = () => wireAssignment(parts[1]); }
+      else if (r === 'assignments' && parts[1]) { html = '<div class="lp lp-simple">' + await pageAssignment(parts[1]) + '</div>'; after = () => wireAssignment(parts[1]); }
       else if (r === 'assignments') html = await pageAssignments();
       else if (r === 'progress') html = await pageProgress();
       else if (r === 'letters') { html = await pageLetters(); after = wireLetters; }
