@@ -872,7 +872,7 @@
   const AP_STRANDS = [['theory', 'Theory'], ['reasoning', 'Reasoning'], ['observation', 'Observation and record'], ['practical', 'Practical brewing'], ['diagnosis', 'Diagnosis'], ['research', 'Research and originality']];
   const AP_STATUS = { not_taught: 'Not taught yet', taught: 'Taught', confirmed: 'Completed' };
   const apPts = (g) => { const f = AP_GRADES.find((x) => x[0] === g); return f ? f[2] : null; };
-  const apTabs = (on) => '<nav class="apo-tabs appr-tabs" aria-label="Apprentices sections">' + [['', 'All lessons'], ['notebook', 'Notebooks'], ['progress', 'Progress'], ['guide', 'Curriculum and assessment'], ['manage', '⚗ The Apothecary']].map((t) => '<a href="#/apprentices' + (t[0] ? '/' + t[0] : '') + '"' + (t[0] === on ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</a>').join('') + '</nav>';
+  const apTabs = () => '';   // the Master’s Office navigation replaces the old tab row
   const AP_SEL_KEY = 'apprSel';
   const NO_ID = '00000000-0000-0000-0000-000000000000';
   const apName = (a) => a ? (a.display_name || a.username) : 'no apprentice';
@@ -895,14 +895,18 @@
   }
   async function viewApprentices(parts) {
     const sub = parts[1];
-    if (!sub) return apOverview();
-    if (sub === 'progress') return apProgress();
-    if (sub === 'notebook') return apNotebook(parts[2]);
-    if (sub === 'add') return apAdd();
-    if (sub === 'manage') return window.ApothecaryAdmin ? window.ApothecaryAdmin.view(parts.slice(2), { sb, q, esc, md, toast, errMsg, route, toEmail, genCode, CFG, fmtDate, me, AP_GRADES, apTabs, AP_SEL_KEY, $ }) : { html: '<div class="paper"><h1>The Apothecary</h1><p>The management module did not load. Reload the page.</p></div>' };
-    if (sub === 'guide') { const g = await q(sb.from('apprentice_lessons').select('id').eq('code', 'GUIDE').maybeSingle()); if (g) return apLesson(g.id); }
-    if (parts[2] === 'edit') return apEdit(sub);
-    return apLesson(sub);
+    const MO = window.ApothecaryAdmin;
+    const ctx = { sb, q, esc, md, toast, errMsg, route, toEmail, genCode, CFG, fmtDate, me, AP_GRADES, AP_SEL_KEY, $ };
+    if (!MO) return { html: '<div class="paper"><h1>The Master’s Office</h1><p>The management module did not load. Reload the page.</p></div>' };
+    const strip = (v) => ({ html: String(v.html || '').replace(/^\s*<p class="crumbs">[\s\S]*?<\/p>/, ''), after: v.after });
+    if (!sub) return MO.view(['dashboard'], ctx);
+    if (sub === 'manage') return MO.view(parts.slice(2), ctx);
+    if (sub === 'add') return MO.view(['new'], ctx);
+    if (sub === 'progress') return MO.view(['progress'], ctx);
+    if (sub === 'notebook') return MO.wrap(strip(await apNotebook(parts[2])), 'apprentices', parts[2] ? [['Notebook', '#/apprentices/notebook'], ['Entry']] : [['Notebook']]);
+    if (sub === 'guide') { const g = await q(sb.from('apprentice_lessons').select('id').eq('code', 'GUIDE').maybeSingle()); if (g) return MO.wrap(strip(await apLesson(g.id)), 'curriculum', [['Curriculum & Lessons', '#/apprentices/manage/curriculum'], ['Curriculum guide']]); }
+    if (parts[2] === 'edit') { location.replace('#/apprentices/manage/lesson/' + sub); return { html: '' }; }
+    return MO.wrap(strip(await apLesson(sub)), 'curriculum', [['Curriculum & Lessons', '#/apprentices/manage/curriculum'], ['Teaching view']]);
   }
 
   // What the apprentice sees about each unit: lesson count and what he will be able to do by the end.
