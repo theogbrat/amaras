@@ -2107,7 +2107,7 @@
       return '<div class="g-grid">' + list.map((x) => `<a class="gcard" href="#/apothecary/potion/${x.id}"><span class="g-name">${esc(x.name)}</span>${x.effect ? '<span class="g-effect">' + esc(x.effect) + '</span>' : ''}<span class="g-tags">${x.category ? '<span class="pill">' + esc(x.category) + '</span>' : ''}${x.difficulty ? '<span class="pill gold">' + esc(x.difficulty) + '</span>' : ''}${x.year_required ? '<span class="pill">Year ' + x.year_required + '</span>' : ''}${x.tier && TIERS[x.tier] ? '<span class="pill">' + TIERS[x.tier] + '</span>' : ''}${x.origin === 'Custom' ? '<span class="pill custom">✦ RP original</span>' : ''}</span></a>`).join('') + '</div>';
     };
     const chip = (v, label) => '<button type="button" class="chip-f' + (af.pcat === v ? ' on' : '') + '" data-pc="' + esc(v) + '">' + label + '</button>';
-    return { html: apoHero('Potions, brews and the things that go in them. Write up a recipe, check what you can make, and keep your own cupboard.', '<button class="btn" data-action="add-potion">＋ Write a potion</button>') + apoTabs('') + `
+    return { html: apoHero('Potions, brews and the things that go in them: how each is made, what it does, and what goes into it.', '<button class="btn" data-action="add-potion">＋ Write a potion</button>') + apoTabs('') + `
       <div class="filter-panel"><input id="pSearch" class="search-box" type="search" placeholder="🔍 Search potions…" aria-label="Search potions" value="${esc(af.pq)}">
         <div class="chip-row" id="pChips">${chip('', 'All')}${cats.map((c) => chip(c, esc(c))).join('')}</div>
         <div class="chip-row" id="oChips"><button type="button" class="chip-f${af.porg ? '' : ' on'}" data-po="">All potions</button><button type="button" class="chip-f${af.porg === 'Canon' ? ' on' : ''}" data-po="Canon">Canon</button><button type="button" class="chip-f${af.porg === 'Custom' ? ' on' : ''}" data-po="Custom">✦ RP originals</button></div>
@@ -2152,10 +2152,6 @@
         <section class="les-sec" id="recipeBox"><h2>🌿 Recipe</h2>
           ${rec.length ? '<ul class="recipe-list">' + rec.map((r) => '<li><a href="#/apothecary/ingredient/' + r.ingredient.id + '">' + esc(r.ingredient.name) + '</a> <span class="muted">' + fmtN(Number(r.quantity)) + ' ' + esc(r.unit) + '</span>' + (canEdit ? ' <button type="button" class="btn tiny ghost" data-action="del-recipe-row" data-id="' + r.id + '" aria-label="Remove ' + esc(r.ingredient.name) + '">✕</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">No ingredients listed yet.</p>'}
           ${canEdit ? '<button type="button" class="btn tiny" data-action="add-recipe-row">＋ Add an ingredient</button>' : ''}</section>
-        ${isViewer() ? '' : `<section class="les-sec" id="calcBox"><h2>🧮 Crafting calculator</h2>
-          <label class="mastery-row"><span>Batches</span><input id="batches" type="number" min="1" max="100" value="1" inputmode="numeric" style="width:90px"></label>
-          <div id="calcOut">${calc(1)}</div>
-          <p class="muted small">Quantities are compared as plain numbers, so use the same unit in the recipe and your cupboard.</p></section>`}
         <p class="muted small">Written by ${esc(x.author ? x.author.display_name : 'someone')}, ${fmtDate(x.created_at)}</p>
         <div class="lesson-actions">${canEdit ? '<button class="btn ghost" data-action="edit-potion" data-id="' + x.id + '">Edit</button>' : ''}<button class="btn ghost" onclick="window.print()">🖨 Print</button>${canDel ? '<button class="btn danger" data-action="del-gspell" data-id="' + x.id + '" data-back="#/apothecary">Delete</button>' : ''}</div>
       </article><p><a href="#/apothecary">← Back to the Apothecary</a></p>`,
