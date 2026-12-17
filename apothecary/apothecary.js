@@ -417,11 +417,33 @@
     }
     const newsHtml = news.length ? '<section class="paper news"><h2><span class="orn">✦</span>New since your last visit</h2><ul class="news-list">' + news.map((n) => '<li><a href="' + n[0] + '">' + esc(n[1]) + '</a></li>').join('') + '</ul></section>' : '';
 
+    /* One clear next step, chosen from what is actually waiting. Nothing is invented: every step points at a real record. */
+    const today = new Date().toISOString().slice(0, 10);
+    const lHref = (r, v) => '#/lesson/' + encodeURIComponent(r.code) + (v ? '/' + v : '');
+    const steps = [];
+    if (letter && !letter.read_at) steps.push({ ic: '✉', k: 'A letter is waiting', t: letter.subject || 'A letter from Mistress Bellamy', d: 'Mistress Bellamy has written to you. Read it before anything else.', href: '#/letters', go: 'Read the letter' });
+    rows.forEach((r) => { const n = hwBy[r.id]; if (n && n.status === 'revision_required') steps.push({ ic: '✒', k: 'Revise your homework', t: 'Homework for ' + r.code + ' · ' + r.title, d: 'Mistress Bellamy has returned it for revision. Read her comments and hand it in again.', href: '#/notebook/hw/' + r.id, go: 'Open the homework' }); });
+    work.forEach((w) => { if (w.status === 'revision_required') steps.push({ ic: '☿', k: 'Revise your assignment', t: (w.assignments && w.assignments.title) || 'Assignment', d: 'Returned for revision. Read the feedback and submit it again.', href: '#/assignments/' + w.id, go: 'Open the assignment' }); });
+    research.forEach((x) => { if (x.status === 'revision_required') steps.push({ ic: '♃', k: 'Revise your research', t: x.title || 'Research entry', d: 'Returned for revision.', href: '#/research/' + x.id, go: 'Open the research' }); });
+    const hwOpen = rows.filter((r) => r.homework && r.homework.trim() && r.status !== 'not_taught' && (!hwBy[r.id] || hwBy[r.id].status === 'draft'));
+    const dueOf = (r) => (r.as && r.as.homework_due) || '';
+    hwOpen.filter((r) => dueOf(r) && dueOf(r) < today).forEach((r) => steps.push({ ic: '⧗', k: 'Homework overdue', t: 'Homework for ' + r.code + ' · ' + r.title, d: 'It was due on ' + fmtDate(dueOf(r)) + '. Finish it and hand it in.', href: '#/notebook/hw/' + r.id, go: hwBy[r.id] ? 'Finish the homework' : 'Begin the homework' }));
+    work.filter((w) => ['not_started', 'in_progress'].indexOf(w.status) >= 0 && w.assignments && w.assignments.due_on && w.assignments.due_on < today).forEach((w) => steps.push({ ic: '⧗', k: 'Assignment overdue', t: w.assignments.title || 'Assignment', d: 'It was due on ' + fmtDate(w.assignments.due_on) + '.', href: '#/assignments/' + w.id, go: 'Open the assignment' }));
+    const fresh = upcoming[upcoming.length - 1];
+    if (fresh) steps.push({ ic: '☽', k: 'Your next lesson', t: fresh.code + ' · ' + fresh.title, d: fresh.preparation ? 'It has been released to you. Read what to prepare before Mistress Bellamy teaches it.' : 'It has been released to you. Read it through before Mistress Bellamy teaches it.', href: lHref(fresh), go: 'Open the lesson' });
+    hwOpen.filter((r) => !(dueOf(r) && dueOf(r) < today)).sort((a, b) => (dueOf(a) || '9').localeCompare(dueOf(b) || '9') || a.seq - b.seq).forEach((r) => steps.push({ ic: '✒', k: 'Homework to hand in', t: 'Homework for ' + r.code + ' · ' + r.title, d: dueOf(r) ? 'Due ' + fmtDate(dueOf(r)) + '.' : (hwBy[r.id] ? 'You have a draft. Finish it and hand it in.' : 'Not begun yet.'), href: '#/notebook/hw/' + r.id, go: hwBy[r.id] ? 'Finish the homework' : 'Begin the homework' }));
+    work.filter((w) => ['not_started', 'in_progress'].indexOf(w.status) >= 0 && !(w.assignments && w.assignments.due_on && w.assignments.due_on < today)).forEach((w) => steps.push({ ic: '☿', k: 'Assignment to do', t: (w.assignments && w.assignments.title) || 'Assignment', d: w.assignments && w.assignments.due_on ? 'Due ' + fmtDate(w.assignments.due_on) + '.' : 'Set by Mistress Bellamy.', href: '#/assignments/' + w.id, go: 'Open the assignment' }));
+    if (last) steps.push({ ic: '☿', k: 'Keep it fresh', t: 'Revise ' + last.code + ' · ' + last.title, d: 'Nothing else is waiting. Go over the revision questions and flashcards for your last lesson.', href: lHref(last, 'revision'), go: 'Revise' });
+    const step = steps[0], later = steps.slice(1, 3);
+    const nextHtml = step ? '<section class="next-step"' + (step.href === '#/letters' ? ' data-letter="1"' : '') + ' aria-labelledby="nsT"><span class="ic" aria-hidden="true">' + step.ic + '︎</span><div class="ns-main"><span class="k">Your next step · ' + esc(step.k) + '</span><h2 id="nsT">' + esc(step.t) + '</h2><p class="d">' + esc(step.d) + '</p><a class="btn ns-go" href="' + step.href + '">' + esc(step.go) + ' →</a>' +
+      (later.length ? '<div class="ns-then"><span class="k">After that</span><ul>' + later.map((x) => '<li><a href="' + x.href + '">' + esc(x.t) + '</a> <span class="muted small">' + esc(x.k) + '</span></li>').join('') + '</ul>' + (steps.length > 3 ? '<p class="small"><a href="#ns-tasks" onclick="var t=document.getElementById(\'ns-tasks\');if(t){t.scrollIntoView({behavior:\'smooth\'});}return false;">' + (steps.length - 3) + ' more below</a></p>' : '') + '</div>' : '') + '</div></section>'
+      : '<section class="next-step quiet"><span class="ic" aria-hidden="true">☽︎</span><div class="ns-main"><span class="k">Your next step</span><h2>Nothing is waiting for you</h2><p class="d">Mistress Bellamy has not yet released a lesson. When she does, it will appear here.</p><a class="btn ns-go" href="#/notebook">Write in your notebook →</a></div></section>';
+
     const cont = latest ? '<a class="continue" href="#/lesson/' + encodeURIComponent(latest.code) + '"><span class="ic" aria-hidden="true">☽︎</span><span><span class="k">Continue Learning</span><span class="t" style="display:block">' + esc(latest.code) + ' · ' + esc(latest.title) + '</span><span class="d">' + (latest.status === 'not_taught' ? 'Released to you, and awaiting its lesson with Mistress Bellamy. Read the objectives and prepare.' : 'Read the summary, the full lesson and the revision questions.') + '</span></span><span class="go">Open →</span></a>'
       : '<div class="paper"><h2><span class="orn">☽</span>Your first lesson</h2><p>Mistress Bellamy has not yet released a lesson to you. When she does, it will appear here.</p></div>';
 
     return head('', 'Welcome to Your Study, ' + esc(nameOf(s)), '', '') .replace('<header class="ph"><h1>', '<header class="welcome"><div><h1>').replace('</h1></header>', '</h1><p class="sub">Your pursuit of the alchemical arts continues.</p><div class="meta"><span class="pill">' + esc(s.appr_level || 'Apprentice') + '</span><span class="pill">' + esc(STATUS_WORD[s.appr_status] || '') + '</span>' + (s.appr_since ? '<span class="pill">Since ' + esc(fmtDate(s.appr_since)) + '</span>' : '') + '</div></div>' + CAULDRON + '</header>') +
-      cont + newsHtml +
+      nextHtml + newsHtml +
       '<section class="paper"><h2><span class="orn">☉</span>Current Studies</h2><div class="facts">' +
       '<div class="fact"><div class="k">Current unit</div><div class="v">' + (latest ? 'Unit ' + ROMAN[latest.unit] + ' · ' + esc(UNITS[latest.unit]) : '—') + '</div></div>' +
       '<div class="fact"><div class="k">Current lesson</div><div class="v">' + (latest ? esc(latest.code) + ' · ' + esc(latest.title) : '—') + '</div></div>' +
@@ -433,7 +455,7 @@
       (revQ ? '<h3>Revision question</h3><p><em>' + inline(revQ) + '</em></p>' : '') +
       (prepFrom && prepFrom.preparation ? '<h3>Preparation</h3>' + md(prepFrom.preparation) : '') +
       (reqReading.length ? '<h3>Required reading</h3><ul class="tasks">' + reqReading.map((r) => '<li><span><b>' + esc(r.title) + '</b>' + (r.body ? '<br><span class="small muted">' + inline(r.body) + '</span>' : '') + '</span></li>').join('') + '</ul>' : '') +
-      '<h3>Outstanding tasks</h3>' + (tasks.length ? '<ul class="tasks">' + tasks.map((t) => '<li><a href="' + t[0] + '">' + esc(t[1]) + '</a><span class="pill ' + t[3] + '">' + esc(t[2]) + '</span></li>').join('') + '</ul>' : '<p class="muted">Nothing outstanding. Well kept.</p>') +
+      '<h3 id="ns-tasks">Outstanding tasks</h3>' + (tasks.length ? '<ul class="tasks">' + tasks.map((t) => '<li><a href="' + t[0] + '">' + esc(t[1]) + '</a><span class="pill ' + t[3] + '">' + esc(t[2]) + '</span></li>').join('') + '</ul>' : '<p class="muted">Nothing outstanding. Well kept.</p>') +
       (!revQ && !(prepFrom && prepFrom.preparation) && !reqReading.length ? '<p class="muted small">Mistress Bellamy has set no preparation yet.</p>' : '') + '</section>' +
 
       '<section class="paper"><h2><span class="orn">✉</span>Mistress Bellamy’s Correspondence</h2>' +
