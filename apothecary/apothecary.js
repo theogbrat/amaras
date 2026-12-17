@@ -313,13 +313,13 @@
     const pv = mode === 'owner' ? '<div class="preview-bar"><span>✦ Previewing the portal as <select id="pvSel" aria-label="Apprentice to preview">' +
       (apps.length ? apps.map((a) => '<option value="' + a.id + '"' + (target && a.id === target.id ? ' selected' : '') + '>' + esc(nameOf(a)) + (a.appr_status !== 'active' ? ' (' + esc(a.appr_status) + ')' : '') + '</option>').join('') : '<option>No apprentices yet</option>') +
       '</select> · read only</span><a href="../#/apprentices/manage">Back to the Command Centre</a></div>' : '';
-    return '<div class="shell" id="shell"><aside class="side" aria-label="The Bellamy Apothecary">' +
+    return '<button type="button" class="skip" onclick="var m=document.getElementById(\'main\');if(m)m.focus()">Skip to the page</button><div class="shell" id="shell"><aside class="side" aria-label="The Bellamy Apothecary">' +
       '<a class="side-brand" href="#/study">' + CREST + '<strong>The Bellamy Apothecary</strong><small>The Bellamy Potions Apprenticeship</small></a>' +
       '<nav class="side-nav">' + nav + '</nav>' +
       '<div class="side-me"><div class="who"><span class="initials">' + (s.avatar_url ? '<img src="' + esc(s.avatar_url) + '" alt="">' : esc(initials(s))) + '</span><div><div class="nm">' + esc(nameOf(s)) + '</div><div class="st">' + esc(s.appr_level || 'Apprentice') + ' · ' + esc((STATUS_WORD[s.appr_status] || '').replace('Apprentice in good standing', 'In good standing')) + '</div></div></div>' +
       '<div class="acts"><a href="#/settings">Settings</a><button type="button" id="logout">Log Out</button></div></div></aside>' +
       '<div class="body"><div class="mob-bar"><button type="button" id="navToggle" aria-controls="shell">☰ Menu</button><strong>The Bellamy Apothecary</strong><span></span></div>' + pv +
-      '<main class="main" id="main"><div class="main-in">' + (b ? owlBanner(b, active) : '') + inner + '</div></main></div></div>';
+      '<main class="main" id="main" tabindex="-1"><div class="main-in">' + (b ? owlBanner(b, active) : '') + inner + '</div></main></div></div>';
   }
   /* "An owl has arrived": a banner for every unread letter from the Mistress, until it is read or put aside */
   function owlBanner(b, active) {
@@ -349,7 +349,14 @@
       store.set('baShut', $$('.side-group.shut').map((x) => x.dataset.g).join(','));
     }));
     const lo = $('#logout'); if (lo) lo.addEventListener('click', async () => { await sb.auth.signOut(); location.hash = '#/'; });
-    const nt = $('#navToggle'); if (nt) nt.addEventListener('click', () => $('#shell').classList.toggle('nav-open'));
+    const nt = $('#navToggle');
+    if (nt) {
+      nt.setAttribute('aria-expanded', 'false');
+      const setOpen = (o) => { $('#shell').classList.toggle('nav-open', o); nt.setAttribute('aria-expanded', String(o)); if (o) { const f = $('.side a.on') || $('.side a'); if (f) f.focus(); } };
+      nt.addEventListener('click', () => setOpen(!$('#shell').classList.contains('nav-open')));
+      $('#shell').addEventListener('click', (e) => { if (!$('#shell').classList.contains('nav-open')) return; if (e.target.closest('.side a') || (!e.target.closest('.side') && !e.target.closest('#navToggle'))) setOpen(false); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#shell') && $('#shell').classList.contains('nav-open')) { setOpen(false); nt.focus(); } });
+    }
     $$('.side-nav a').forEach((a) => a.addEventListener('click', () => $('#shell').classList.remove('nav-open')));
     const pv = $('#pvSel'); if (pv) pv.addEventListener('change', () => { store.set(SEL_KEY, pv.value); target = apps.find((a) => a.id === pv.value) || null; cache = {}; route(); });
   }
@@ -360,15 +367,24 @@
      My Study
   ------------------------------------------------------------------ */
   function nextQuestion(summary) { const m = String(summary || '').match(/\*\*Next lesson opens with:\*\*\s*\*?([^\n]+?)\*?\s*$/m); return m ? m[1].replace(/^\*|\*$/g, '') : ''; }
+  async function sinceLast() {
+    if (mode !== 'appr') return null;
+    let v = null; try { v = sessionStorage.getItem('seenPrev'); } catch (e) { /* ignore */ }
+    if (v !== null) return v || null;
+    try { const r = await q(sb.rpc('portal_mark_seen')); v = r || ''; } catch (e) { v = ''; }
+    try { sessionStorage.setItem('seenPrev', v || ''); } catch (e) { /* ignore */ }
+    return v || null;
+  }
   async function pageStudy() {
     const id = tid();
+    const prevSeen = await sinceLast();
     const [rows, letters, reading, work, hw, research, mySeals, d] = await Promise.all([
       syl(),
       q(sb.from('letters').select('*').eq('apprentice_id', id).eq('from_owner', true).order('created_at', { ascending: false }).limit(1)),
       q(sb.from('apprentice_reading').select('*').eq('apprentice_id', id).order('created_at', { ascending: false })),
       q(sb.from('assignment_work').select('*, assignments(title,due_on)').eq('apprentice_id', id)),
-      q(sb.from('apprentice_notebook').select('id,lesson_id,status').eq('apprentice_id', id).eq('kind', 'homework')),
-      q(sb.from('research_entries').select('id,title,status').eq('apprentice_id', id)),
+      q(sb.from('apprentice_notebook').select('id,lesson_id,status,replied_at').eq('apprentice_id', id).eq('kind', 'homework')),
+      q(sb.from('research_entries').select('id,title,status,reviewed_at').eq('apprentice_id', id)),
       q(sb.from('apprentice_seals').select('*').eq('apprentice_id', id)),
       defs()
     ]);
@@ -389,12 +405,23 @@
     const reqReading = reading.filter((r) => r.before_next);
     const letter = letters[0];
     const awarded = new Set(mySeals.map((x) => x.seal_key));
+    const news = [];
+    if (prevSeen) {
+      const after = (t) => t && t > prevSeen;
+      rows.forEach((r) => { if (after(r.revealed_at)) news.push(['#/lesson/' + encodeURIComponent(r.code), 'New lesson: ' + r.code + ' · ' + r.title]); if (after((r.as || {}).feedback_published_at) || after((r.as || {}).grade_published_at)) news.push(['#/lesson/' + encodeURIComponent(r.code), 'Feedback on ' + r.code]); });
+      if (letter && after(letter.created_at)) news.push(['#/letters', 'A letter: ' + (letter.subject || 'from Mistress Bellamy')]);
+      hw.forEach((n) => { if (after(n.replied_at)) { const r = rows.find((x) => x.id === n.lesson_id); news.push(['#/notebook/hw/' + n.lesson_id, 'Homework returned' + (r ? ': ' + r.code : '')]); } });
+      work.forEach((w) => { if (after(w.reviewed_at)) news.push(['#/assignments/' + w.id, 'Assignment reviewed: ' + ((w.assignments && w.assignments.title) || 'Assignment')]); });
+      research.forEach((r) => { if (after(r.reviewed_at)) news.push(['#/research/' + r.id, 'Research reviewed: ' + (r.title || 'Untitled')]); });
+      mySeals.forEach((x) => { if (after(x.awarded_at || x.created_at)) news.push(['#/progress', 'A seal has been awarded']); });
+    }
+    const newsHtml = news.length ? '<section class="paper news"><h2><span class="orn">✦</span>New since your last visit</h2><ul class="news-list">' + news.map((n) => '<li><a href="' + n[0] + '">' + esc(n[1]) + '</a></li>').join('') + '</ul></section>' : '';
 
     const cont = latest ? '<a class="continue" href="#/lesson/' + encodeURIComponent(latest.code) + '"><span class="ic" aria-hidden="true">☽︎</span><span><span class="k">Continue Learning</span><span class="t" style="display:block">' + esc(latest.code) + ' · ' + esc(latest.title) + '</span><span class="d">' + (latest.status === 'not_taught' ? 'Released to you, and awaiting its lesson with Mistress Bellamy. Read the objectives and prepare.' : 'Read the summary, the full lesson and the revision questions.') + '</span></span><span class="go">Open →</span></a>'
       : '<div class="paper"><h2><span class="orn">☽</span>Your first lesson</h2><p>Mistress Bellamy has not yet released a lesson to you. When she does, it will appear here.</p></div>';
 
     return head('', 'Welcome to Your Study, ' + esc(nameOf(s)), '', '') .replace('<header class="ph"><h1>', '<header class="welcome"><div><h1>').replace('</h1></header>', '</h1><p class="sub">Your pursuit of the alchemical arts continues.</p><div class="meta"><span class="pill">' + esc(s.appr_level || 'Apprentice') + '</span><span class="pill">' + esc(STATUS_WORD[s.appr_status] || '') + '</span>' + (s.appr_since ? '<span class="pill">Since ' + esc(fmtDate(s.appr_since)) + '</span>' : '') + '</div></div>' + CAULDRON + '</header>') +
-      cont +
+      cont + newsHtml +
       '<section class="paper"><h2><span class="orn">☉</span>Current Studies</h2><div class="facts">' +
       '<div class="fact"><div class="k">Current unit</div><div class="v">' + (latest ? 'Unit ' + ROMAN[latest.unit] + ' · ' + esc(UNITS[latest.unit]) : '—') + '</div></div>' +
       '<div class="fact"><div class="k">Current lesson</div><div class="v">' + (latest ? esc(latest.code) + ' · ' + esc(latest.title) : '—') + '</div></div>' +
@@ -418,7 +445,7 @@
       [['notebook', '✒', 'Notebook'], ['research', '♃', 'Research Journal'], ['ledger', '♀', 'Brewing Ledger'], ['apothecary', '⚗', 'Apothecary'], ['lexicon', '♄', 'Lexicon']].map((x) => '<a href="#/' + x[0] + '"><span class="sym">' + x[1] + '︎</span><b>' + x[2] + '</b></a>').join('') + '</div></section>' +
 
       '<section class="paper"><h2><span class="orn">♂</span>My Progress</h2><p>' + taught.length + ' lesson' + (taught.length === 1 ? '' : 's') + ' taught, ' + completed.length + ' completed. ' + (taught.filter((r) => r.grade).length ? 'Latest grade: ' + gradePill(taught.filter((r) => r.grade).slice(-1)[0].grade) : 'No grades recorded yet.') + '</p>' +
-      '<div class="seals">' + d.seals.map((x) => '<div class="seal' + (awarded.has(x.key) ? '' : ' off') + '">' + sealSvg(x.key) + '<b>' + esc(x.name) + '</b><small>' + (awarded.has(x.key) ? 'Awarded' : 'Not yet awarded') + '</small></div>').join('') + '</div>' +
+      (() => { const got = d.seals.filter((x) => awarded.has(x.key)), nxt = d.seals.find((x) => !awarded.has(x.key)); return '<div class="seals">' + got.concat(nxt ? [nxt] : []).map((x) => '<div class="seal' + (awarded.has(x.key) ? '' : ' off next') + '">' + sealSvg(x.key) + '<b>' + esc(x.name) + '</b><small>' + (awarded.has(x.key) ? 'Awarded' : 'Next to earn: ' + esc(x.description || '')) + '</small></div>').join('') + '</div>' + (d.seals.length > got.length + 1 ? '<p class="muted small"><a href="#/progress">See all ' + d.seals.length + ' seals →</a></p>' : ''); })() +
       '<p style="margin-top:1rem"><a href="#/progress">See your full record →</a></p></section>';
   }
 
@@ -426,7 +453,10 @@
      My Syllabus
   ------------------------------------------------------------------ */
   async function pageSyllabus() {
-    const rows = await syl();
+    const [rows, hwN] = await Promise.all([syl(), q(sb.from('apprentice_notebook').select('lesson_id,status').eq('apprentice_id', tid()).eq('kind', 'homework')).catch(() => [])]);
+    const hwBy = {}; hwN.forEach((n) => { hwBy[n.lesson_id] = n; });
+    const HWS = { draft: 'Homework: draft', handed_in: 'Homework handed in', under_review: 'Homework being marked', returned: 'Homework returned', revision_required: 'Homework: revise' };
+    const hwPill = (r) => { const n = hwBy[r.id], dueD = r.as && r.as.homework_due; const due = dueD ? ' · due ' + fmtDate(dueD) : ''; if (n && HWS[n.status]) return '<span class="pill hw">' + esc(HWS[n.status] + (n.status === 'draft' ? due : '')) + '</span>'; if (dueD && r.homework) { const late = dueD < new Date().toISOString().slice(0, 10); return '<span class="pill hw' + (late ? ' late' : '') + '">' + esc('Homework' + due) + '</span>'; } return ''; };
     const by = {}; rows.forEach((r) => { (by[r.unit] = by[r.unit] || []).push(r); });
     let html = head('The Bellamy Potions Apprenticeship', 'My Syllabus', 'Eight units. Each lesson opens to you when Mistress Bellamy releases it.');
     for (let u = 1; u <= 8; u++) {
@@ -434,7 +464,7 @@
       const sealed = Math.max(0, UNIT_INFO[u][0] - ls.length);
       const taught = ls.filter((r) => r.status !== 'not_taught').length;
       html += '<section class="paper unit"><div class="unit-h"><h2><span class="orn">' + ROMAN[u] + '.</span>' + esc(UNITS[u]) + '</h2><span class="pill">' + taught + ' / ' + UNIT_INFO[u][0] + ' taught</span></div><p class="muted">' + esc(UNIT_INFO[u][1]) + '</p>' +
-        ls.map((r) => '<a class="lrow" href="#/lesson/' + encodeURIComponent(r.code) + '"><span class="code">' + esc(r.code) + '</span><span class="t">' + esc(r.title) + '</span><span class="r">' + lPill(r.status) + gradePill(r.grade) + '</span></a>').join('') +
+        ls.map((r) => '<a class="lrow" href="#/lesson/' + encodeURIComponent(r.code) + '"><span class="code">' + esc(r.code) + '</span><span class="t">' + esc(r.title) + '</span><span class="r">' + hwPill(r) + lPill(r.status) + gradePill(r.grade) + '</span></a>').join('') +
         (sealed ? '<div class="sealed">' + sealed + ' further lesson' + (sealed === 1 ? '' : 's') + ' sealed until released.</div>' : '') + '</section>';
     }
     return html;
@@ -451,6 +481,22 @@
     if (!blocks.length || qs.some((m) => !m)) return md(text);
     return '<ol class="rev-qs">' + qs.map((m) => { const stretch = /^\(Stretch\)\s*/i.test(m[2]); const qtext = m[2].replace(/^\(Stretch\)\s*/i, ''); return '<li value="' + m[1] + '"><span class="rev-n" aria-hidden="true">' + esc(m[1]) + '</span><div class="rev-q">' + (stretch ? '<span class="rev-stretch">Stretch</span> ' : '') + inline(qtext) + (m[3] ? '<div class="rev-more">' + md(m[3]) + '</div>' : '') + '</div></li>'; }).join('') + '</ol>';
   }
+  /* Key terms: the first use of each in the text gets its definition on hover or tap */
+  function dfnTerms(html, list) {
+    if (!list.length) return html;
+    const done = new Set(); let inA = 0;
+    const L = list.slice().sort((a, b) => b[1].length - a[1].length);
+    return html.split(/(<[^>]+>)/).map((part) => {
+      if (part.charAt(0) === '<') { if (/^<(a|h[1-6]|dfn)[\s>]/i.test(part)) inA++; else if (/^<\/(a|h[1-6]|dfn)>/i.test(part)) inA = Math.max(0, inA - 1); return part; }
+      if (inA || !part.trim()) return part;
+      L.forEach((m) => {
+        const t = m[1].trim(); if (done.has(t) || t.length < 3) return;
+        const re = new RegExp('(^|[^\\w])(' + esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\w])', 'i');
+        if (re.test(part)) { done.add(t); part = part.replace(re, (x, pre, w) => pre + '\u0001' + list.indexOf(m) + '\u0002' + w + '\u0003'); }
+      });
+      return part.replace(/\u0001(\d+)\u0002([^\u0003]*)\u0003/g, (x, n, w) => '<dfn class="kt" tabindex="0" data-def="' + esc(String(list[Number(n)][2]).replace(/\*\*?|_/g, '')) + '">' + w + '</dfn>');
+    }).join('');
+  }
   async function pageLesson(code, view) {
     const [rows, lexs, pots] = await Promise.all([syl(), lex().catch(() => []), pot().catch(() => [])]);
     const i = rows.findIndex((r) => r.code === code);
@@ -463,6 +509,7 @@
     const text = [r.summary, r.terms, r.student_body].join('\n');
     const potRefs = pots.filter((p) => { const n = String(p.name).split(' — ')[0]; return n.length > 3 && text.indexOf(n) >= 0; });
     const lexRefs = lexs.filter((x) => (x.lesson_codes || []).indexOf(code) >= 0);
+    const termList = r.terms ? String(r.terms).split('\n').map((l) => l.match(/^- \*\*([^*]+)\*\*\s*—\s*(.+)$/)).filter(Boolean) : [];
     const revBtn = (where) => ro() ? '' : '<button class="btn rev-note" type="button" data-rev="' + where + '"><span aria-hidden="true">✒</span> Answer these in my notebook</button>';
     let body = '';
     if (!open) {
@@ -470,17 +517,17 @@
         (r.objectives ? '<h3>What you will learn</h3>' + md(youify(r.objectives)) : '') + (r.preparation ? '<h3>Preparation</h3>' + md(r.preparation) : '') + '</section>';
     } else if (view === 'summary') {
       body = '<section class="paper prose"><h2><span class="orn">☉</span>Objectives</h2>' + md(youify(r.objectives)) + '</section>' +
-        (r.summary ? '<section class="paper prose"><h2><span class="orn">❧</span>Summary</h2>' + md(youify(r.summary)) + '</section>' : '') +
+        (r.summary ? '<section class="paper prose"><h2><span class="orn">❧</span>Summary</h2>' + dfnTerms(md(youify(r.summary)), termList) + '</section>' : '') +
         (r.terms ? '<section class="paper prose"><h2><span class="orn">♄</span>Key Concepts &amp; Definitions</h2>' + termsMd(r.terms) + '</section>' : '') +
         (r.homework ? '<section class="paper prose" id="lp-hw"><h2><span class="orn">✒</span>Homework</h2>' + md(youify(r.homework)) + '<p><a class="btn" href="#/notebook/hw/' + r.id + '">Open in my notebook</a></p></section>' : '');
     } else if (view === 'full') {
-      body = '<article class="paper prose lp-text">' + (r.student_body ? md(r.student_body) : '<p class="muted">The full text of this lesson is not yet available.</p>') + '</article>';
+      body = '<article class="paper prose lp-text">' + (r.student_body ? dfnTerms(md(r.student_body), termList) : '<p class="muted">The full text of this lesson is not yet available.</p>') + '</article>';
     } else {
       body = '<section class="paper prose lp-rev"><div class="rev-head"><h2><span class="orn">☿</span>Revision</h2>' + (r.revision ? revBtn('top') : '') + '</div><p class="rev-intro">Answer in your own words. There is often more than one good answer, and a reasoned argument counts.</p>' + (r.revision ? revisionHtml(r.revision) : '<p class="muted">No revision questions for this lesson.</p>') +
         (r.revision && !ro() ? '<div class="rev-foot">' + revBtn('bottom') + '<p class="muted small">Opens a note in your notebook, linked to this lesson, with these questions copied in. If you have started one already, it opens that note instead.</p></div>' : '') + '</section>';
     }
+    if (view === 'revision' && termList.length) body += '<section class="paper fc-wrap"><h2><span class="orn">❦</span>Flashcards</h2><p class="muted">The key terms of this lesson. Say the meaning aloud, then turn the card to check. These are the definitions from the lesson, not answers to the questions above.</p><div class="fc-deck" id="fcDeck">' + termList.map((m, k) => '<button type="button" class="fc" aria-pressed="false" data-k="' + k + '"><span class="fc-f">' + esc(m[1]) + '</span><span class="fc-b">' + inline(youify(m[2])) + '</span></button>').join('') + '</div><p class="fc-bar"><button type="button" class="btn ghost" id="fcShuffle">Shuffle</button> <button type="button" class="btn ghost" id="fcReset">Turn all face down</button></p></section>';
     /* Companion column: things worth having beside the text, never decoration. */
-    const termList = r.terms ? String(r.terms).split('\n').map((l) => l.match(/^- \*\*([^*]+)\*\*\s*—\s*(.+)$/)).filter(Boolean) : [];
     const side = !open ? '' : [
       view !== 'summary' && termList.length ? '<section class="lp-card"><h2>Key terms</h2><dl class="lp-terms">' + termList.map((m) => '<div><dt><a class="lex" href="' + lexHref(m[1]) + '">' + esc(m[1]) + '</a></dt><dd>' + inline(youify(m[2])) + '</dd></div>').join('') + '</dl></section>' : '',
       lexRefs.length || potRefs.length ? '<section class="lp-card"><h2>References</h2>' + (lexRefs.length ? '<h3>In the Lexicon</h3><p class="lp-links">' + lexRefs.map((x) => '<a class="lex" href="' + lexHref(x.term) + '">' + esc(x.term) + '</a>').join('') + '</p>' : '') + (potRefs.length ? '<h3>In the Apothecary</h3><p class="lp-links">' + potRefs.map((p) => '<a href="#/apothecary/' + p.id + '">' + esc(p.name) + '</a>').join('') + '</p>' : '') + '</section>' : '',
@@ -489,10 +536,16 @@
     const prev = rows[i - 1], next = rows[i + 1];
     const lnav = '<nav class="lnav" aria-label="Other lessons">' + (prev ? '<a href="#/lesson/' + encodeURIComponent(prev.code) + '"><small>Previous lesson</small>← ' + esc(prev.code) + ' · ' + esc(prev.title) + '</a>' : '<span></span>') + (next ? '<a class="nx" href="#/lesson/' + encodeURIComponent(next.code) + '"><small>Next lesson</small>' + esc(next.code) + ' · ' + esc(next.title) + ' →</a>' : '<span></span>') + '</nav>';
     return '<div class="lp"><p class="crumbs"><a href="#/syllabus">My Syllabus</a> › Unit ' + ROMAN[r.unit] + ' · ' + esc(UNITS[r.unit]) + '</p>' +
-      '<header class="ph lp-head"><p class="kick">Unit ' + ROMAN[r.unit] + ' · Lesson ' + esc(r.code) + '</p><h1>' + esc(r.title) + '</h1><div class="row">' + lPill(r.status) + gradePill(r.grade) + '</div></header>' +
+      '<header class="ph lp-head"><p class="kick">Unit ' + ROMAN[r.unit] + ' · Lesson ' + esc(r.code) + '</p><h1>' + esc(r.title) + '</h1><div class="row">' + lPill(r.status) + gradePill(r.grade) + (open ? '<button type="button" class="btn ghost lp-print" onclick="window.print()">Print this page</button>' : '') + '</div></header>' +
       recordBox(r) + tabs + (side ? '<div class="lp-grid"><div class="lp-main">' + body + '</div><aside class="lp-side" aria-label="Lesson companion">' + side + '</aside></div>' : '<div class="lp-main">' + body + '</div>') + lnav + '</div>';
   }
   function wireLesson(code) {
+    const deck = $('#fcDeck');
+    if (deck) {
+      deck.addEventListener('click', (e) => { const c = e.target.closest('.fc'); if (!c) return; const on = c.classList.toggle('on'); c.setAttribute('aria-pressed', String(on)); });
+      $('#fcShuffle').addEventListener('click', () => { const cs = $$('.fc', deck); for (let i = cs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cs[i], cs[j]] = [cs[j], cs[i]]; } cs.forEach((c) => { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); deck.appendChild(c); }); });
+      $('#fcReset').addEventListener('click', () => $$('.fc', deck).forEach((c) => { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); }));
+    }
     const btns = $$('.rev-note'); if (!btns.length) return;
     const go = async (b) => {
       const r = (await syl()).find((x) => x.code === code); if (!r) return;
@@ -540,12 +593,20 @@
       '<form class="paper" id="noteForm"><div class="grid2"><label class="f"><span>Title</span><input type="text" name="title" value="' + esc(n.title) + '" maxlength="200"' + dis + '></label>' +
       '<label class="f"><span>Subject</span><input type="text" name="subject" value="' + esc(n.subject || '') + '" maxlength="80" placeholder="e.g. Ingredients, Questions, Observations"' + dis + '></label></div>' +
       '<label class="f"><span>Lesson</span><select name="lesson_id"' + dis + '><option value="">— Not linked to a lesson —</option>' + rows.map((r) => '<option value="' + r.id + '"' + (r.id === lid ? ' selected' : '') + '>' + esc(r.code + ' · ' + r.title) + '</option>').join('') + '</select></label>' +
+      (id === 'new' && !ro() ? '<label class="f"><span>Start from</span><select id="noteTpl"><option value="">A blank page</option>' + NOTE_TPL.map((t, k) => '<option value="' + k + '">' + esc(t[0]) + '</option>').join('') + '</select></label>' : '') +
       '<label class="f"><span>Note</span><textarea name="body" rows="16"' + dis + '>' + esc(n.body || '') + '</textarea><small>Keep what you saw apart from what you think it means. [[Term]] links to the Lexicon; **bold** and *italic* work.</small></label>' +
       (n.body ? '<details><summary class="small">Preview</summary><div class="prose" style="margin-top:.8rem">' + md(n.body) + '</div></details>' : '') +
       '<p class="form-msg" id="noteMsg" role="alert"></p><div class="form-actions">' + (id !== 'new' && !ro() ? '<button type="button" class="btn ghost" id="noteDel">Delete</button>' : '') + '<a class="btn ghost" href="#/notebook">Back</a>' + (ro() ? '' : '<button class="btn" type="submit">Save</button>') + '</div></form>';
   }
+  const NOTE_TPL = [
+    ['Three columns: saw, infer, suspect', '**What I saw**\n- \n\n**What I infer from it**\n- \n\n**What I suspect, but cannot yet show**\n- \n'],
+    ['A brewing observation', '**Potion and date**\n\n**What I did, step by step**\n1. \n\n**What I saw** (colour, smell, sound, timing)\n- \n\n**What I think it means**\n\n**What I would do differently**\n'],
+    ['A question for the Mistress', '**My question**\n\n**What I already know about it**\n\n**What I have tried or read**\n\n**Why it matters to me**\n'],
+    ['After a lesson', '**The lesson in one sentence**\n\n**Three things I learned**\n1. \n2. \n3. \n\n**One thing I am unsure of**\n\n**Terms to look up**\n- [[ ]]\n']
+  ];
   function wireNote(id) {
     const f = $('#noteForm'); if (!f || ro()) return;
+    const tp = $('#noteTpl'); if (tp) tp.addEventListener('change', () => { const t = NOTE_TPL[Number(tp.value)]; if (!t || !tp.value) return; if (f.body.value.trim() && !confirm('Replace what you have written with this template?')) { tp.value = ''; return; } f.body.value = t[1]; if (!f.title.value.trim()) f.title.value = t[0] === 'Three columns: saw, infer, suspect' ? 'Observation' : t[0].replace(/^An? /, '').replace(/^./, (c) => c.toUpperCase()); f.body.focus(); });
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); const fd = new FormData(f);
       const row = { title: String(fd.get('title') || '').trim(), subject: String(fd.get('subject') || '').trim(), body: String(fd.get('body') || ''), lesson_id: fd.get('lesson_id') || null };
@@ -823,17 +884,20 @@
   ------------------------------------------------------------------ */
   async function pageLetters() {
     const L = await q(sb.from('letters').select('*').eq('apprentice_id', tid()).order('created_at', { ascending: true }));
+    const LB = {}; L.forEach((l) => { LB[l.id] = l; });
     return head('Private', 'Correspondence', 'Between you and Mistress Bellamy alone.') + roNote() +
-      '<section class="thread">' + (L.length ? L.map((l) => '<article class="letter-card ' + (l.from_owner ? 'her' : 'me') + '"><div class="from">' + (l.from_owner && !l.read_at ? '<span class="unread-dot"></span>' : '') + (l.from_owner ? 'From Mistress Bellamy' : 'From you') + ' · ' + esc(fmtDate(l.created_at)) + '</div>' + (l.subject ? '<div class="subj">' + esc(l.subject) + '</div>' : '') + '<div class="prose">' + md(l.body) + '</div>' + (l.from_owner ? '<p class="sig">— A. B.</p>' : '') + '</article>').join('') : '<div class="paper"><p class="empty">No letters yet.</p></div>') + '</section>' +
-      (ro() ? '' : '<form class="paper" id="letterForm" style="margin-top:1.4rem"><h2><span class="orn">✒</span>Write to Mistress Bellamy</h2><label class="f"><span>Subject</span><input type="text" name="subject" maxlength="200"></label><label class="f"><span>Letter</span><textarea name="body" rows="8" required></textarea></label><p class="form-msg" id="letMsg" role="alert"></p><div class="form-actions"><button class="btn" type="submit">Send</button></div></form>');
+      '<section class="thread">' + (L.length ? L.map((l) => '<article class="letter-card ' + (l.from_owner ? 'her' : 'me') + (l.from_owner && !l.read_at ? ' unread' : '') + '" id="let-' + l.id + '"><div class="from">' + (l.from_owner && !l.read_at ? '<span class="unread-dot"></span><b class="new-tag">New</b> ' : '') + (l.from_owner ? 'From Mistress Bellamy' : 'From you') + ' · ' + esc(fmtDate(l.created_at)) + '</div>' + (l.subject ? '<div class="subj">' + esc(l.subject) + '</div>' : '') + (l.reply_to && LB[l.reply_to] ? '<p class="in-reply"><a href="#let-' + l.reply_to + '" data-jump="' + l.reply_to + '">In reply to: ' + esc(LB[l.reply_to].subject || 'a letter of ' + fmtDate(LB[l.reply_to].created_at)) + '</a></p>' : '') + '<div class="prose">' + md(l.body) + '</div>' + (l.from_owner && !/\n\s*—[^\n]*$/.test(String(l.body || '').trim()) ? '<p class="sig">— A. B.</p>' : '') + (l.from_owner && !ro() ? '<p class="let-act"><button type="button" class="linkish" data-reply="' + l.id + '" data-subj="' + esc(l.subject || '') + '">Reply to this letter</button></p>' : '') + '</article>').join('') : '<div class="paper"><p class="empty">No letters yet.</p></div>') + '</section>' +
+      (ro() ? '' : '<form class="paper" id="letterForm" style="margin-top:1.4rem"><h2><span class="orn">✒</span>Write to Mistress Bellamy</h2><p class="in-reply" id="replyNote" hidden></p><input type="hidden" name="reply_to" value=""><label class="f"><span>Subject</span><input type="text" name="subject" maxlength="200"></label><label class="f"><span>Letter</span><textarea name="body" rows="8" required></textarea></label><p class="form-msg" id="letMsg" role="alert"></p><div class="form-actions"><button class="btn" type="submit">Send</button></div></form>');
   }
   async function wireLetters() {
     if (!ro()) { try { await q(sb.from('letters').update({ read_at: new Date().toISOString() }).eq('apprentice_id', me.id).eq('from_owner', true).is('read_at', null)); } catch (e) { /* not critical */ } }
+    $$('[data-jump]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); const t = document.getElementById('let-' + a.dataset.jump); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1600); } }));
     const f = $('#letterForm'); if (!f) return;
+    $$('[data-reply]').forEach((b) => b.addEventListener('click', () => { f.reply_to.value = b.dataset.reply; const sj = b.dataset.subj; if (!f.subject.value.trim()) f.subject.value = sj ? (/^re:/i.test(sj) ? sj : 'Re: ' + sj) : ''; const n = $('#replyNote'); n.hidden = false; n.innerHTML = 'Replying to “' + esc(sj || 'her letter') + '” <button type="button" class="linkish" id="replyX">Write a new letter instead</button>'; $('#replyX').addEventListener('click', () => { f.reply_to.value = ''; n.hidden = true; }); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); f.body.focus({ preventScroll: true }); }));
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); const fd = new FormData(f); const body = String(fd.get('body') || '').trim();
       if (!body) return;
-      try { await q(sb.from('letters').insert({ apprentice_id: me.id, subject: String(fd.get('subject') || '').trim(), body })); toast('Sent.'); route(); }
+      try { const row = { apprentice_id: me.id, subject: String(fd.get('subject') || '').trim(), body }; if (fd.get('reply_to')) row.reply_to = fd.get('reply_to'); await q(sb.from('letters').insert(row)); toast('Sent. The owl is on its way.'); route(); }
       catch (er) { $('#letMsg').textContent = errMsg(er); }
     });
   }
