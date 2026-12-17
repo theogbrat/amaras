@@ -69,7 +69,7 @@
     catch (e) { return ''; }
   };
   const q = (p) => Promise.resolve(p).then((r) => { if (r.error) throw r.error; return r.data; });
-  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const plural = (n, w, pl) => n + ' ' + (n === 1 ? w : (pl || w + 's'));
 
   const SUBJECTS = ['Potions', 'Astronomy', 'History of Magic', 'Defence Against the Dark Arts', 'Charms', 'Transfiguration', 'Herbology', 'Beasts', 'Flying', 'Muggle Studies', 'Divination', 'Care of Magical Creatures'];
   const YEARS = [1, 2, 3, 4, 5, 6, 7];
@@ -339,7 +339,7 @@
      Header, menu, nav
   ================================================================= */
   /* ---------- Sidebar: sections and sub-pages ---------- */
-  const navLink = (route, icon, label) => '<a href="#/' + route + '" data-route="' + route + '"><span class="nav-ico" aria-hidden="true">' + icon + '</span><span>' + label + '</span></a>';
+  const navLink = (route, icon, label) => '<a href="#/' + route + '" data-route="' + route + '" title="' + label.replace(/<[^>]+>/g, '') + '"><span class="nav-ico" aria-hidden="true">' + icon + '</span><span>' + label + '</span></a>';
   const navOpen = () => { try { return JSON.parse(localStorage.getItem('navopen') || '{"rp":true}'); } catch (e) { return { rp: true }; } };
   function navItems() {
     const ME_APPR = !!(me && me.is_owner);
@@ -349,7 +349,7 @@
       { r: 'home', i: '🏠', l: 'Command Centre' },
       { r: 'me', i: '🌸', l: 'My space', kids: [{ r: 'todos', i: '✅', l: 'To-dos' }, { r: 'calendar', i: '📅', l: 'Calendar' }, { r: 'journal', i: '📓', l: 'Journal' }, { r: 'notes', i: '🗒️', l: 'Notes & ideas' }, { r: 'goals', i: '🎯', l: 'Goals & habits' }, { r: 'lists', i: '📋', l: 'Lists' }, { r: 'links', i: '🔗', l: 'Saved links' }, { r: 'board', i: '🖼️', l: 'Mood board' }] },
       { r: 'rp', i: '🎀', l: 'Hogwarts RP', kids: [
-        { r: 'character', i: '🪪', l: 'Amara’s Dossier' }, { r: 'diaries', i: '📔', l: 'Diary' }, { r: 'lessons', i: '🎓', l: 'Lessons' }, ME_APPR && { r: 'apprentices', i: '⚗️', l: 'Apprentices' }, { r: 'library', i: '📚', l: 'Library' },
+        { r: 'character', i: '🪪', l: 'Amara’s Dossier' }, { r: 'diaries', i: '📔', l: 'Diary' }, { r: 'lessons', i: '🎓', l: 'Teaching plans' }, ME_APPR && { r: 'apprentices', i: '⚗️', l: 'Apprenticeship' }, { r: 'library', i: '📚', l: 'Library' },
         { r: 'grimoire', i: '📖', l: 'Grimoire' }, { r: 'apothecary', i: '🧪', l: 'Apothecary' }, { r: 'relations', i: '🕸️', l: 'Bonds' }, { r: 'timeline', i: '🕰️', l: 'Timeline 1890–91' }].filter(Boolean) },
       { r: 'public', i: '🌐', l: 'Public diary page' }
     ];
@@ -560,7 +560,7 @@
         <p class="eyebrow">✦ In character · 1890</p><h1>Characters</h1>
         <p class="hub-sub">Dossiers, diaries and archives. Your account and picture are in <a href="#/settings">Settings</a>.</p></section>
       <div class="ds-hubrow">${cards || '<p class="empty">No dossier yet. Start Amara’s to begin.</p>'}</div>
-      <p class="ds-newrow"><button class="btn ghost" data-action="new-char">＋ Add another character</button></p>` };
+      <p class="ds-newrow"><button class="btn${mine.length ? ' ghost' : ''}" data-action="new-char">${mine.length ? '＋ Add another character' : '＋ Start Amara’s dossier'}</button></p>` };
   }
 
   async function viewDossier(id) {
@@ -813,7 +813,7 @@
 
     return {
       html: `
-        <header class="page-head row"><div><p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Lessons</p><h1>Lessons</h1><p class="muted">Pick a subject to browse its plans.</p></div>
+        <header class="page-head row"><div><p class="crumbs"><a href="#/rp">Hogwarts RP</a> › Teaching plans</p><h1>Hogwarts Teaching Plans</h1><p class="muted">Amara’s plans for her classes at Hogwarts. Pick a subject to browse them. Looking for the one-to-one Potions apprenticeship? <a href="#/apprentices/manage">Open The Master’s Office →</a></p></div>
           <a class="btn pinkgrad" href="#/lessons/new">＋ New lesson plan</a></header>
         <div class="filter-panel" id="lessonFilters">
           <input id="lessonSearch" class="search-box" type="search" placeholder="🔍 Search lessons by title, teacher or text…" aria-label="Search lessons" value="${esc(lf.qraw || '')}">
@@ -1399,7 +1399,7 @@
               <span class="byline">${avatar(e.author, 'xs')} ${esc(e.author ? e.author.display_name : 'Someone')}</span>
               <span class="badges">${e.shared ? '<span class="pill">Shared</span>' : ''}${(e.images || []).length ? '<span class="pill gold">' + plural(e.images.length, 'picture') + '</span>' : ''}</span>
             </a><button type="button" class="bm-btn${marked.has(e.id) ? ' on' : ''}" data-action="lib-bookmark" data-id="${e.id}" aria-label="${marked.has(e.id) ? 'Remove bookmark' : 'Bookmark this page'}" title="Bookmark">${marked.has(e.id) ? '🔖' : '🏷️'}</button></div>`).join('')}</div></section>`).join('')
-        : '<p class="empty">' + (t || libCat || libMarksOnly ? 'Nothing matches. Clear a filter or search.' : 'Nothing here yet. Start the first page!') + '</p>';
+        : (t || libCat || libMarksOnly ? '<p class="empty">Nothing matches. Clear a filter or search.</p>' : '<div class="lib-start"><h2>Start Amara’s shelves</h2><p class="muted">The Library holds the books, papers and references she has gathered: things she has read, copied out or written herself. Nothing has been added yet. Choose a shelf to put the first page on.</p><div class="lib-shelves">' + cats.map((c) => '<a class="lib-shelf" href="#/library/new?cat=' + encodeURIComponent(c) + '"><span aria-hidden="true">' + (LIB_ICON[c] || '📚') + '</span><b>' + esc(c) + '</b><small>＋ First page</small></a>').join('') + '</div></div>');
     };
     const libChips = [['', 'All shelves']].concat(cats.map((c) => [c, (LIB_ICON[c] || '📚') + ' ' + c]));
     return { html: `
@@ -1445,7 +1445,7 @@
   }
 
   async function viewEntryForm(id) {
-    let e = { category: '', title: '', body: '', images: [], shared: false };
+    let e = { category: decodeURIComponent((location.hash.split('?cat=')[1] || '').split('&')[0] || ''), title: '', body: '', images: [], shared: false };
     if (id) {
       e = await q(sb.from('library').select('*').eq('id', id).single());
       if (!canEditEntry(e)) return { html: '<div class="paper narrow"><h1>Not your page</h1><p>Only the author can edit this one, unless it is marked as shared.</p><p><a href="#/library/' + id + '">Back</a></p></div>' };
@@ -1775,8 +1775,11 @@
     if (!people.some((p) => p.is_self)) {
       try { const self = await q(sb.from('bond_people').insert({ name: OWNER_NAME, description: 'That is me.', is_self: true }).select().single()); people = [Object.assign({ name: OWNER_NAME, description: 'That is me.', is_self: true }, self)].concat(people); } catch (e) { /* ignore */ }
     }
-    const allLinks = await q(sb.from('bond_links').select('*').eq('owner_id', me.id).order('created_at'));
+    const [allLinks, diaryAll, lessonsAll] = await Promise.all([q(sb.from('bond_links').select('*').eq('owner_id', me.id).order('created_at')), q(sb.from('diary_entries').select('id,title,body,entry_date,entry_no')).catch(() => []), q(sb.from('apprentice_lessons').select('id,code,title,body,student_body')).catch(() => [])]);
     const byId = {}; people.forEach((c) => { byId[c.id] = c; });
+    const mentionRe = (n) => new RegExp('(^|[^\\w])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w])');
+    const mentions = people.filter((p) => !p.is_self && p.name && p.name.length > 2).map((p) => { const re = mentionRe(p.name); return [p, diaryAll.filter((d) => re.test((d.title || '') + ' ' + (d.body || ''))), lessonsAll.filter((l) => re.test((l.title || '') + ' ' + (l.body || '') + ' ' + (l.student_body || '')))]; }).filter((m) => m[1].length || m[2].length);
+    const mentionHtml = mentions.length ? '<section class="paper bond-ment"><h2>Where they appear</h2><p class="muted">Diary entries and apprenticeship lessons that mention each person by name.</p><dl>' + mentions.map((m) => '<dt>' + esc(m[0].name) + '</dt><dd>' + m[1].map((d) => '<a class="pill" href="#/diary/' + d.id + '">📔 ' + esc((d.entry_no ? String(d.entry_no).padStart(3, '0') + ' · ' : '') + (d.title || 'Untitled')) + '</a>').join(' ') + ' ' + m[2].map((l) => '<a class="pill gold" href="#/apprentices/' + l.id + '">⚗ ' + esc(l.code) + '</a>').join(' ') + '</dd>').join('') + '</dl></section>' : '';
     const list = allLinks.filter((b) => byId[b.a] && byId[b.b] && (!bondFilter || b.kind === bondFilter));
     /* ---- family-tree layout: generations in rows, partners side by side, children under their parents ---- */
     const S = Math.max(1, (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16);
@@ -1881,13 +1884,13 @@
       return '<button type="button" class="ft-card bond-node' + (n.is_self ? ' me' : '') + (role[n.id] === 'Parent' ? ' is-parent' : '') + '" data-action="edit-person" data-id="' + n.id + '" style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + CW + 'px;height:' + p.h + 'px"><span class="ft-av">' + esc((n.name || '?').charAt(0).toUpperCase()) + '</span><b class="ft-name">' + esc(n.name) + '</b>' + (role[n.id] && role[n.id] !== 'You' ? '<span class="ft-role r-' + role[n.id].replace(/[^a-z]/gi, '').toLowerCase() + '">' + esc(role[n.id] === 'Parent' ? 'Amara’s parent' : role[n.id]) + '</span>' : '') + (n.description ? '<small class="ft-desc">' + esc(n.description) + '</small>' : '') + '</button>'; }).join('');
     const looseLabel = people.some((p) => !inTree.has(p.id)) && inTree.size ? '<text x="' + M + '" y="' + (rowY[maxGen + 1] - 14) + '" class="ft-row-lab">Everyone else</text>' : '';
     return { html: `
-      <header class="page-head row"><div><h1>🕸️ Bonds</h1><p class="muted">A family tree and web of everyone in Amara’s life. Tap a person to edit them.</p></div>
+      <header class="page-head row"><div><h1>🕸️ Bonds</h1><p class="muted">A family tree and web of everyone in Amara’s life. Tap a person to edit them.${mentions.length ? ' <a href="#bondMent">Where they appear in the diary and lessons ↓</a>' : ''}</p></div>
         <span class="head-btns"><button class="btn ghost" data-action="add-person">＋ Add a person</button> <button class="btn" data-action="add-bond">＋ Add a bond</button></span></header>
       <div class="filter-panel"><div class="chip-row"><button type="button" class="chip-f${bondFilter ? '' : ' on'}" data-action="bond-filter" data-kind="">All bonds</button>${Object.keys(BOND_KINDS).map((k) => '<button type="button" class="chip-f' + (bondFilter === k ? ' on' : '') + '" data-action="bond-filter" data-kind="' + k + '"><i class="kdot" style="--k:' + BOND_KINDS[k] + '"></i>' + k + '</button>').join('')}</div>
         <p class="muted small">Tip: use <b>Parent</b> (first person is the parent of the second) and <b>Partner</b> to build the tree. Other kinds are drawn as dashed lines.</p></div>
       <div class="ft-wrap">${people.length > 1 ? '<div class="ft-canvas" style="width:' + Math.max(canvasW, 640) + 'px;height:' + canvasH + 'px"><svg class="ft-svg bond-svg" width="' + Math.max(canvasW, 640) + '" height="' + canvasH + '" role="img" aria-label="Family tree and relationship chart">' + looseLabel + under + over + '</svg>' + cards + '</div>' : '<p class="empty">Add a person, then a bond, to start the tree.</p>'}</div>
       <section class="cc-card"><h2>People</h2><ul class="bond-list people-list">${people.length ? people.map((p) => '<li><b>' + esc(p.name) + '</b>' + (p.is_self ? ' <span class="pill gold">you</span>' : '') + (p.description ? ' <span class="muted">· ' + esc(p.description) + '</span>' : '') + ' <button class="btn tiny ghost" data-action="edit-person" data-id="' + p.id + '">Edit</button>' + (p.is_self ? '' : ' <button class="btn tiny danger" data-action="del-person" data-id="' + p.id + '">Remove</button>') + '</li>').join('') : '<li class="muted">No one yet.</li>'}</ul></section>
-      <section class="cc-card"><h2>Bonds</h2><ul class="bond-list">${list.length ? list.map((e) => '<li><b>' + esc(byId[e.a].name) + '</b> <span class="kpill" style="--k:' + col(e.kind) + '">' + esc(e.kind === 'Parent' ? 'parent of' : e.kind) + '</span> <b>' + esc(byId[e.b].name) + '</b>' + (e.note ? ' <span class="muted">· ' + esc(e.note) + '</span>' : '') + ' <button class="btn tiny danger" data-action="del-bond" data-id="' + e.id + '">Remove</button></li>').join('') : '<li class="muted">No bonds yet. Add one above.</li>'}</ul></section>`,
+      <section class="cc-card"><h2>Bonds</h2><ul class="bond-list">${list.length ? list.map((e) => '<li><b>' + esc(byId[e.a].name) + '</b> <span class="kpill" style="--k:' + col(e.kind) + '">' + esc(e.kind === 'Parent' ? 'parent of' : e.kind) + '</span> <b>' + esc(byId[e.b].name) + '</b>' + (e.note ? ' <span class="muted">· ' + esc(e.note) + '</span>' : '') + ' <button class="btn tiny danger" data-action="del-bond" data-id="' + e.id + '">Remove</button></li>').join('') : '<li class="muted">No bonds yet. Add one above.</li>'}</ul></section>${mentionHtml.replace('<section class="paper bond-ment">', '<section class="cc-card bond-ment" id="bondMent">')}`,
       ctx: { people, links: allLinks } };
   }
 
@@ -1948,6 +1951,7 @@
       <section class="hub hub-grim"><div class="hub-art" aria-hidden="true"><span>📖</span><span>✨</span><span>🪄</span><span>🔮</span></div>
         <p class="eyebrow">✦ Hogwarts · 1890</p><h1>The Grimoire</h1>
         <p class="hub-sub">Every spell of the castle, with the words, the wand work and the year you may learn it. Spells here can be canon or entirely our own.</p>
+        ${(() => { const sp = spells.filter((x) => x.kind !== 'Potion'); const lv = sp.map((x) => bestMastery(mastery, x.id)); return sp.length ? '<p class="g-mastery" aria-label="Amara’s mastery">' + MASTERY.map((m, i) => '<span class="pill">' + MASTERY_ICON[m] + ' ' + lv.filter((v) => v === i).length + ' ' + m.toLowerCase() + '</span>').join(' ') + ' <span class="pill">' + lv.filter((v) => v < 0).length + ' not started</span></p><div class="g-mbar" role="img" aria-label="' + lv.filter((v) => v === 3).length + ' of ' + sp.length + ' mastered">' + MASTERY.map((m, i) => '<i class="m' + i + '" style="width:' + (lv.filter((v) => v === i).length / sp.length * 100) + '%"></i>').join('') + '</div>' : ''; })()}
         <p><button class="btn" data-action="add-gspell">＋ Write a spell</button></p></section>
       <div class="filter-panel" id="gFilters">
         <input id="gSearch" class="search-box" type="search" placeholder="🔍 Search spells, words or effects…" aria-label="Search the Grimoire" value="${esc(gf.q)}">
@@ -2065,9 +2069,9 @@
   const fmtN = (n) => String(Math.round(n * 100) / 100);
 
   function apoTabs(active) {
-    let t = [['', '🧪 Potions'], ['ingredients', '🌿 Ingredients'], ['journal', '📓 Research journal']];
+    let t = [['', '🧪 Potions'], ['ingredients', '🌿 Ingredients'], ['@rnotes', '📓 Research notebook'], ['@potions', '▦ Table view']];
     if (isViewer()) t = t.slice(0, 2);
-    return '<nav class="apo-tabs" aria-label="Apothecary sections">' + t.map((x) => '<a href="#/apothecary' + (x[0] ? '/' + x[0] : '') + '"' + (x[0] === active ? ' class="on" aria-current="page"' : '') + '>' + x[1] + '</a>').join('') + '</nav>';
+    return '<nav class="apo-tabs" aria-label="Apothecary sections">' + t.map((x) => '<a href="' + (x[0].charAt(0) === '@' ? '#/apprentices/manage/' + x[0].slice(1) : '#/apothecary' + (x[0] ? '/' + x[0] : '')) + '"' + (x[0] === active ? ' class="on" aria-current="page"' : '') + '>' + x[1] + '</a>').join('') + '</nav>';
   }
   function apoHero(sub, btn) {
     if (isViewer()) { sub = 'A read-only look at the potions and the ingredients that go in them.'; btn = ''; }
@@ -2081,7 +2085,7 @@
     if (sec === 'potion' && id) return viewPotion(id);
     if (sec === 'ingredients') return viewIngredients();
     if (sec === 'ingredient' && id) return viewIngredient(id);
-    if (sec === 'journal' && !isViewer()) return viewJournal();
+    if (sec === 'journal' && !isViewer()) { location.replace('#/apprentices/manage/rnotes'); return { html: '' }; } // the one research notebook (old entries were copied there)
     return viewPotions();
   }
 
@@ -2547,11 +2551,11 @@
   const RP_SECTIONS = [
     ['character', '🪪', 'Amara’s Dossier', 'Her character page: portrait, magic, family, timeline and more.'],
     ['diaries', '📔', 'Diary', 'Write entries and choose which ones go on the public page.'],
-    ['lessons', '🎓', 'Lessons', 'Her lesson notes, homework and house points.'],
-    ['apprentices', '⚗️', 'Apprentices', 'The Potions apprenticeship: curriculum, 54 lessons and a progress record.'],
+    ['lessons', '🎓', 'Hogwarts Teaching Plans', 'Her plans for classes at Hogwarts: notes, homework and house points. (Not the apprenticeship.)'],
+    ['apprentices', '⚗️', 'The Apprenticeship', 'Her one-to-one Potions apprenticeship: curriculum, lessons, marking and The Master’s Office.'],
     ['library', '📚', 'Library', 'Books and references she has collected.'],
     ['grimoire', '📖', 'Grimoire', 'Every spell: words, effects, year and her mastery.'],
-    ['apothecary', '🧪', 'Apothecary', 'Potions, ingredients and research journal.'],
+    ['apothecary', '🧪', 'Apothecary', 'Potions and ingredients, with the research notebook and a table view.'],
     ['relations', '🕸️', 'Bonds', 'Who is connected to whom, and how.']
   ];
   /* ---------- Command Centre home ---------- */
@@ -2662,10 +2666,28 @@
         });
       } };
   }
-  function viewRp() {
+  async function viewRp() {
+    const safe = (p) => q(p).catch(() => []);
+    const [D, L, AL, Lb, S, B, P] = await Promise.all([
+      safe(sb.from('diary_entries').select('published,created_at,published_at')), safe(sb.from('lessons').select('updated_at,created_at')),
+      safe(sb.from('apprentice_lessons').select('lesson_status,updated_at')), safe(sb.from('library').select('updated_at,created_at')),
+      safe(sb.from('spells').select('kind,updated_at')), safe(sb.from('bond_people').select('created_at')), safe(sb.from('personal_items').select('updated_at').eq('kind', 'rp_event'))
+    ]);
+    const latest = (rows, ...ks) => rows.reduce((m, r) => { ks.forEach((k) => { if (r[k] && r[k] > m) m = r[k]; }); return m; }, '');
+    const when = (t) => t ? 'Last change ' + fmtDate(t) : '';
+    const sp = S.filter((x) => x.kind !== 'Potion'), po = S.filter((x) => x.kind === 'Potion');
+    const info = {
+      character: ['', ''], diaries: [D.filter((x) => x.published).length + ' published · ' + D.filter((x) => !x.published).length + ' drafts', when(latest(D, 'created_at', 'published_at'))],
+      lessons: [plural(L.length, 'teaching plan'), when(latest(L, 'updated_at', 'created_at'))],
+      apprentices: [AL.filter((x) => x.lesson_status === 'released').length + ' released · ' + AL.filter((x) => x.lesson_status === 'ready').length + ' ready to release', when(latest(AL, 'updated_at'))],
+      library: [Lb.length ? plural(Lb.length, 'book') : 'Empty: start the shelves', when(latest(Lb, 'updated_at', 'created_at'))],
+      grimoire: [plural(sp.length, 'spell'), when(latest(sp, 'updated_at'))], apothecary: [plural(po.length, 'potion'), when(latest(po, 'updated_at'))],
+      relations: [plural(B.length, 'person', 'people'), when(latest(B, 'created_at'))], timeline: [plural(P.length, 'event') + ' + diary dates', when(latest(P, 'updated_at'))]
+    };
+    const secs = RP_SECTIONS.concat([['timeline', '🕰️', 'Timeline 1890–91', 'Amara’s year in order: diary entries by in-story date, events and linked experiments.']]);
     return { html: `
       <section class="hub hub-cc"><p class="eyebrow">✦ Section</p><h1>🎀 Hogwarts RP</h1><p class="hub-sub">Amara’s world, all of it private to you.</p></section>
-      <div class="g-grid cc-grid">${RP_SECTIONS.filter((x) => x[0] !== 'apprentices' || (me && me.is_owner)).map((x) => '<a class="gcard" href="#/' + x[0] + '"><span class="g-name">' + x[1] + ' ' + esc(x[2]) + '</span><span class="g-effect">' + esc(x[3]) + '</span></a>').join('')}</div>` };
+      <div class="g-grid cc-grid">${secs.filter((x) => x[0] !== 'apprentices' || (me && me.is_owner)).map((x) => { const i = info[x[0]] || ['', '']; return '<a class="gcard" href="#/' + x[0] + '"><span class="g-name">' + x[1] + ' ' + esc(x[2]) + '</span><span class="g-effect">' + esc(x[3]) + '</span>' + (i[0] ? '<span class="g-tags"><span class="pill">' + esc(i[0]) + '</span></span>' : '') + (i[1] ? '<span class="g-when">' + esc(i[1]) + '</span>' : '') + '</a>'; }).join('')}</div>` };
   }
   const PASTELS = ['#fff3c4', '#ffd9e6', '#d6efe0', '#d9e6ff', '#ead9ff', '#ffe2cc', '#d3f0f0', '#f1fbc9'];
   const pastelOf = (id) => PASTELS[Number(id) % PASTELS.length];
@@ -3154,6 +3176,28 @@
       ctx: { diary: es, comments, paused, nums: numMap },
       after() { const r = $('#diaBook'); if (r) bookify(r, 'priv'); } };
   }
+  /* Diary auto-links: the first mention of a person from Bonds, a spell or a potion becomes a link (owner view only) */
+  let autoLinkCache = null;
+  async function autoLink(html) {
+    if (!autoLinkCache) {
+      const [B, S] = await Promise.all([q(sb.from('bond_people').select('id,name,is_self')).catch(() => []), q(sb.from('spells').select('id,kind,name')).catch(() => [])]);
+      autoLinkCache = [].concat(B.filter((b) => !b.is_self && b.name && b.name.length > 2).map((b) => [b.name, '#/relations', 'Bonds: ' + b.name, 'al-bond']),
+        S.filter((x) => x.name && x.name.length > 3).map((x) => [x.name, x.kind === 'Potion' ? '#/apothecary/potion/' + x.id : '#/grimoire/' + x.id, (x.kind === 'Potion' ? 'Apothecary: ' : 'Grimoire: ') + x.name, x.kind === 'Potion' ? 'al-pot' : 'al-spell']))
+        .sort((a, b) => b[0].length - a[0].length);
+      setTimeout(() => { autoLinkCache = null; }, 60000);
+    }
+    const done = new Set(); let inA = 0;
+    return html.split(/(<[^>]+>)/).map((part) => {
+      if (part.charAt(0) === '<') { if (/^<a[\s>]/i.test(part)) inA++; else if (/^<\/a>/i.test(part)) inA = Math.max(0, inA - 1); return part; }
+      if (inA || !part.trim()) return part;
+      autoLinkCache.forEach((t) => {
+        if (done.has(t[0])) return;
+        const re = new RegExp('(^|[^\\w\u00C0-\u024F])(' + esc(t[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\w\u00C0-\u024F])');
+        if (re.test(part)) { done.add(t[0]); part = part.replace(re, (m, pre, w) => pre + '\u0001' + t[1] + '\u0002' + t[2] + '\u0002' + t[3] + '\u0003' + w + '\u0004'); }
+      });
+      return part.replace(/\u0001([^\u0002]*)\u0002([^\u0002]*)\u0002([^\u0003]*)\u0003([^\u0004]*)\u0004/g, (m, h, ti, c, w) => '<a class="autolink ' + c + '" href="' + h + '" title="' + esc(ti) + '">' + w + '</a>');
+    }).join('');
+  }
   async function viewDiary(id) {
     const e = await q(sb.from('diary_entries').select('*, owner:profiles!owner_id(id,display_name,avatar_url,house)').eq('id', id).single());
     const all = await q(sb.from('diary_entries').select('id,title,created_at').eq('owner_id', e.owner_id).order('created_at', { ascending: false }));
@@ -3164,7 +3208,8 @@
     try { hearts = await q(sb.from('diary_hearts').select('user_id,who:profiles!user_id(display_name)').eq('entry_id', e.id)); } catch (er) { hearts = null; }
     const hearted = !!(hearts && hearts.some((h) => h.user_id === me.id));
     const heartNames = hearts ? hearts.map((h) => (h.who && h.who.display_name) || 'Someone').join(', ') : '';
-    const usedPics = new Set(), bodyHtml = md(e.body, e.images, usedPics);
+    const usedPics = new Set(); let bodyHtml = md(e.body, e.images, usedPics);
+    if (me.is_owner) { try { bodyHtml = await autoLink(bodyHtml); } catch (er) { /* links are a nicety */ } }
     const pics = (e.images || []).filter((u, k) => !usedPics.has(k + 1)).map((u, k) => '<a class="polaroid" style="--r:' + ((((k * 5 + Number(e.id)) % 5) - 2) * 1.4) + 'deg" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(u) + '" alt="" loading="lazy"></a>').join('');
     const who = e.owner ? e.owner.display_name : 'someone';
     return { html: `
@@ -3514,7 +3559,7 @@
     let view;
     try {
       if (r === 'home') view = await viewHome();
-      else if (r === 'rp') view = viewRp();
+      else if (r === 'rp') view = await viewRp();
       else if (r === 'public') view = await viewPublicDiary();
       else if (r === 'apprentice') view = await viewApprenticePublic();
       else if (r === 'notebook') { if (isApprentice()) view = await viewNotebook(parts); else { location.hash = me.is_owner ? '#/apprentices/notebook' : '#/home'; return; } }
