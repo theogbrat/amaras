@@ -347,9 +347,10 @@
     if (isViewer()) return [{ r: 'apothecary', i: '🧪', l: 'Apothecary' }];
     return [
       { r: 'home', i: '🏠', l: 'Command Centre' },
+      { r: 'me', i: '🌸', l: 'My space', kids: [{ r: 'todos', i: '✅', l: 'To-dos' }, { r: 'calendar', i: '📅', l: 'Calendar' }, { r: 'journal', i: '📓', l: 'Journal' }, { r: 'notes', i: '🗒️', l: 'Notes & ideas' }, { r: 'goals', i: '🎯', l: 'Goals & habits' }, { r: 'lists', i: '📋', l: 'Lists' }, { r: 'links', i: '🔗', l: 'Saved links' }, { r: 'board', i: '🖼️', l: 'Mood board' }] },
       { r: 'rp', i: '🎀', l: 'Hogwarts RP', kids: [
         { r: 'character', i: '🪪', l: 'Amara’s Dossier' }, { r: 'diaries', i: '📔', l: 'Diary' }, { r: 'lessons', i: '🎓', l: 'Lessons' }, ME_APPR && { r: 'apprentices', i: '⚗️', l: 'Apprentices' }, { r: 'library', i: '📚', l: 'Library' },
-        { r: 'grimoire', i: '📖', l: 'Grimoire' }, { r: 'apothecary', i: '🧪', l: 'Apothecary' }, { r: 'relations', i: '🕸️', l: 'Bonds' }].filter(Boolean) },
+        { r: 'grimoire', i: '📖', l: 'Grimoire' }, { r: 'apothecary', i: '🧪', l: 'Apothecary' }, { r: 'relations', i: '🕸️', l: 'Bonds' }, { r: 'timeline', i: '🕰️', l: 'Timeline 1890–91' }].filter(Boolean) },
       { r: 'public', i: '🌐', l: 'Public diary page' }
     ];
   }
@@ -365,14 +366,14 @@
   function renderHeader() {
     showChrome(true);
     $('#nav').innerHTML = navHtml();
+    if (!$('#navBtn')) { $('#nav').insertAdjacentHTML('beforebegin', '<button type="button" id="navBtn" class="nav-btn" aria-controls="nav" aria-expanded="false">☰ Menu</button>'); $('#navBtn').addEventListener('click', () => { const o = document.body.classList.toggle('nav-open'); $('#navBtn').setAttribute('aria-expanded', String(o)); }); }
     $('#userMenu').innerHTML = `
       <details class="menu">
         <summary>${avatar(me, 'sm')}<span class="menu-name">${esc(me.display_name)}</span> ▾</summary>
         <div class="menu-pop">
           <div class="menu-head">${esc(me.display_name)}</div>
-          ${(isViewer() || isApprentice()) ? '' : '<a href="#/profile">Profile &amp; settings</a><a href="#/profile/password">Change password</a>'}
-          <button class="linklike" data-action="toggle-sound">${Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off'}</button>
-          <button class="linklike" data-action="toggle-loadfx">${loadFxOn() ? '✨ Loading magic: on' : '✨ Loading magic: off'}</button>
+          ${(me && me.is_owner) ? '<a href="#/settings">⚙️ Settings</a><a href="#/search">🔎 Search everything <kbd>/</kbd></a><button class="linklike" data-action="quick-capture">✎ Quick capture <kbd>N</kbd></button>' : (isViewer() || isApprentice()) ? '' : '<a href="#/profile">Profile &amp; settings</a><a href="#/profile/password">Change password</a>'}
+          ${(me && me.is_owner) ? '' : '<button class="linklike" data-action="toggle-sound">' + (Sound.isOn() ? '🔊 Paper sounds: on' : '🔇 Paper sounds: off') + '</button><button class="linklike" data-action="toggle-loadfx">' + (loadFxOn() ? '✨ Loading magic: on' : '✨ Loading magic: off') + '</button>'}
           <button class="linklike" data-action="sign-out">Sign out</button>
         </div>
       </details>`;
@@ -430,6 +431,7 @@
   }
 
   function setNav(route) {
+    document.body.classList.remove('nav-open'); { const nb = $('#navBtn'); if (nb) nb.setAttribute('aria-expanded', 'false'); }
     document.querySelectorAll('#nav a').forEach((a) => {
       const on = a.getAttribute('data-route') === route;
       a.classList.toggle('active', on);
@@ -546,6 +548,7 @@
 
   async function viewMyCharacters() {
     const mine = await q(sb.from('characters').select('*').eq('owner_id', me.id).order('created_at'));
+    if (mine.length === 1 && !/[?&]all=1/.test(location.hash)) return viewDossier(mine[0].id); // Amara's dossier is the page
     const cards = mine.map((c) => { const hs = chHouse(c); return `
       <article class="ds-mini" style="--ha:${hs.a};--hb:${hs.b}">
         <div class="ds-mini-pic">${c.image_url ? '<img src="' + esc(c.image_url) + '" alt="" loading="lazy">' : '<span>' + esc((c.name || '?').charAt(0).toUpperCase()) + '</span>'}</div>
@@ -554,10 +557,10 @@
           <div class="editbar"><a class="btn small" href="#/character/${c.id}">Open dossier</a><a class="btn small ghost" href="#/character/${c.id}/edit">Edit</a></div></div></article>`; }).join('');
     return { html: `
       <section class="hub hub-char"><div class="hub-art" aria-hidden="true"><span>🪪</span><span>🪶</span><span>📜</span><span>🔮</span></div>
-        <p class="eyebrow">✦ In character · 1890</p><h1>My Character Dashboard</h1>
-        <p class="hub-sub">Your characters' dossiers, diaries and archives. Account settings and your picture live in your <a href="#/profile">Member Passport</a>.</p></section>
-      <div class="ds-hubrow">${cards || '<p class="empty">You have no characters yet. Create your first one to start your dossier.</p>'}</div>
-      <p class="ds-newrow"><button class="btn" data-action="new-char">＋ Create a character</button></p>` };
+        <p class="eyebrow">✦ In character · 1890</p><h1>Characters</h1>
+        <p class="hub-sub">Dossiers, diaries and archives. Your account and picture are in <a href="#/settings">Settings</a>.</p></section>
+      <div class="ds-hubrow">${cards || '<p class="empty">No dossier yet. Start Amara’s to begin.</p>'}</div>
+      <p class="ds-newrow"><button class="btn ghost" data-action="new-char">＋ Add another character</button></p>` };
   }
 
   async function viewDossier(id) {
@@ -672,7 +675,7 @@
           <div class="form-row">${OV_FIELDS.map((f) => inp('m_' + f[0], f[1], ov[f[0]])).join('')}</div>${OV_LONG.map((f) => inp('m_' + f[0], f[1], ov[f[0]], true)).join('')}
           <button class="btn" type="submit">Save overview</button></form></details>
         <details class="fold" data-k="magic"${open('magic')}><summary>🪄 Magical identity</summary><form class="fold-body" data-f="magic">
-          <p class="muted small">Left blank, your first character shows what is in your Member Passport.</p>
+          <p class="muted small">Fill in what you know; anything left blank is simply not shown.</p>
           <div class="form-row">${MG_FIELDS.map((f) => inp('m_' + f[0], f[1], mg[f[0]])).join('')}</div>${MG_LONG.map((f) => inp('m_' + f[0], f[1], mg[f[0]], true)).join('')}
           <button class="btn" type="submit">Save magical identity</button></form></details>
         ${['timeline', 'family', 'academic', 'exams', 'achievements', 'letters', 'research', 'gallery'].map(archBlock).join('')}
@@ -2564,39 +2567,42 @@
   const dayLine = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
   const clockStr = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   async function viewHome() {
-    const [diary, todosRaw, quotesRaw, photoRow] = await Promise.all([
+    const [diary, todosRaw, quotesRaw, photoRow, ps] = await Promise.all([
       q(sb.from('diary_entries').select('id,published').eq('owner_id', me.id)).catch(() => []),
       q(sb.from('todos').select('*').eq('owner_id', me.id).order('created_at')).catch(() => []),
       q(sb.from('my_quotes').select('*').eq('owner_id', me.id).order('created_at')).catch(() => []),
-      q(sb.from('owner_settings').select('value').eq('key', 'home_photos')).catch(() => [])
+      q(sb.from('owner_settings').select('value').eq('key', 'home_photos')).catch(() => []),
+      window.PrivateSpace ? PrivateSpace.home(psCtx()).catch(() => null) : null
     ]);
     const pub = diary.filter((x) => x.published).length, draft = diary.length - pub;
     let todos = todosRaw.slice(), mine = quotesRaw.slice();
     let photos = (photoRow[0] && photoRow[0].value && Array.isArray(photoRow[0].value.urls)) ? photoRow[0].value.urls.slice(0, 5) : [];
     const now = new Date(), dow = (now.getDay() + 6) % 7, monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow);
-    const week = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i); return '<div class="wk-day' + (i === dow ? ' today' : '') + '"><small>' + d.toLocaleDateString('en-GB', { weekday: 'short' }) + '</small><b>' + d.getDate() + '</b></div>'; }).join('');
-    const photoHtml = () => photos.length ? photos.map((u, i) => '<span class="cc-pol" style="--r:' + ((i % 5) * 4 - 8) + 'deg"><img src="' + esc(u) + '" alt="" loading="lazy"></span>').join('') : '<span class="cc-pol empty-pol" aria-hidden="true">♡</span>';
+    const week = ps ? ps.weekHtml : [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i); return '<div class="wk-day' + (i === dow ? ' today' : '') + '"><small>' + d.toLocaleDateString('en-GB', { weekday: 'short' }) + '</small><b>' + d.getDate() + '</b></div>'; }).join('');
+    const photoHtml = () => photos.length ? photos.map((u, i) => '<span class="cc-pol" style="--r:' + ((i % 5) * 4 - 8) + 'deg"><img src="' + esc(u) + '" alt="" loading="lazy"></span>').join('') : '<button type="button" class="cc-pol empty-pol" id="ccPhotoAdd"><span aria-hidden="true">＋</span><small>Add up to 5 photos</small></button>';
     return { html: `
       <section class="cc-hero">
         <div class="cc-hero-text">
           <p class="cc-date">${esc(dayLine())} · <time id="ccClock">${esc(clockStr())}</time></p>
           <h1 class="cc-greet">${greetWord()}<span class="cc-name">${esc(OWNER_NAME)}</span></h1>
           <p class="cc-line">What are we doing today?</p>
-          <p class="cc-actions"><a class="btn" href="#/diaries">Write a diary entry</a> <a class="btn ghost" href="#/rp">Open Hogwarts RP</a></p>
+          <p class="cc-actions"><a class="btn" href="#/diaries">Write a diary entry</a> <a class="btn ghost" href="#/rp">Open Hogwarts RP</a> <button type="button" class="btn ghost" data-action="quick-capture" title="Shortcut: N">✎ Quick capture</button></p>
         </div>
         <div class="cc-photos" id="ccPhotos">${photoHtml()}</div>
         <button type="button" class="cc-photo-btn" id="ccPhotoBtn" title="Change photos">📷 Photos</button>
       </section>
+      ${ps ? ps.needsHtml : ''}
       <div class="cc-cols">
-        <section class="cc-card cc-todo"><h2>Today’s list</h2>
+        <section class="cc-card cc-todo"><h2>Today’s list <a class="ps-more" href="#/todos">All to-dos →</a></h2>
           <form id="todoForm" class="todo-add" autocomplete="off"><input id="todoText" maxlength="300" placeholder="Add something to do…" aria-label="New to-do"><button class="btn" type="submit">Add</button></form>
           <ul class="todo-list" id="todoList"></ul><p class="todo-foot"><span id="todoCount"></span> <button type="button" class="linklike" id="todoClear">Clear ticked</button></p></section>
         <section class="cc-card cc-quote"><p class="cc-qtext" id="qText"></p><p class="cc-qby" id="qBy"></p>
           <p class="cc-qbtns"><button type="button" class="btn small" id="qNext">Another one</button> <button type="button" class="btn small ghost" id="qAdd">＋ Add my own</button> <button type="button" class="btn small ghost" id="qDel" hidden>Remove this quote</button></p></section>
       </div>
-      <section class="cc-card cc-week"><h2>This week</h2><div class="wk-row">${week}</div></section>
+      <section class="cc-card cc-week"><h2>This week <a class="ps-more" href="#/calendar">Calendar →</a></h2><div class="wk-row">${week}</div></section>
       <h2 class="cc-sections-h">Sections</h2>
       <div class="g-grid cc-grid">
+        <a class="gcard" href="#/me"><span class="g-name">🌸 My space</span><span class="g-effect">Your to-dos, calendar, journal, notes, goals and habits, lists, links and mood board. Nothing to do with Hogwarts.</span></a>
         <a class="gcard" href="#/rp"><span class="g-name">🎀 Hogwarts RP</span><span class="g-effect">Amara’s dossier, diary, lessons, library, grimoire, apothecary and bonds.</span><span class="g-tags"><span class="pill">${RP_SECTIONS.length} sections</span></span></a>
         <a class="gcard" href="#/public"><span class="g-name">🌐 Public diary page</span><span class="g-effect">The one page anyone can see: published diary entries, with likes and comments.</span><span class="g-tags"><span class="pill mastery">${pub} published</span><span class="pill gold">${plural(draft, 'draft')}</span></span></a>
       </div>`,
@@ -2604,6 +2610,7 @@
         const clock = $('#ccClock');
         const tick = setInterval(() => { if (!document.body.contains(clock)) { clearInterval(tick); return; } clock.textContent = clockStr(); }, 1000);
         // photos
+        document.addEventListener('click', function addP(e) { if (!document.body.contains(clock)) { document.removeEventListener('click', addP); return; } if (e.target.closest('#ccPhotoAdd')) $('#ccPhotoBtn').click(); });
         $('#ccPhotoBtn').addEventListener('click', () => openEditor({ title: 'Home photos', fields: [{ k: 'images', l: 'Up to 5 pictures for the corner of the greeting', t: 'images', bucket: 'profile-images', max: 5 }], values: { images: photos }, onSave: async (v) => {
           const urls = (v.images || []).slice(0, 5);
           await q(sb.from('owner_settings').upsert({ owner_id: me.id, key: 'home_photos', value: { urls } }, { onConflict: 'owner_id,key' }));
@@ -2612,8 +2619,9 @@
         // to-do list
         const list = $('#todoList');
         const drawTodos = () => {
-          const sorted = todos.slice().sort((a, b) => Number(a.done) - Number(b.done));
-          list.innerHTML = sorted.length ? sorted.map((t) => '<li class="todo' + (t.done ? ' done' : '') + '"><label><input type="checkbox" data-t="' + t.id + '"' + (t.done ? ' checked' : '') + '><span>' + esc(t.text) + '</span></label><span class="todo-btns"><button type="button" class="ico-btn" data-te="' + t.id + '" aria-label="Edit">✎</button><button type="button" class="ico-btn" data-td="' + t.id + '" aria-label="Delete">✕</button></span></li>').join('') : '<li class="todo-empty">Nothing on the list. Add something above.</li>';
+          const td0 = new Date(); const tdS = td0.getFullYear() + '-' + String(td0.getMonth() + 1).padStart(2, '0') + '-' + String(td0.getDate()).padStart(2, '0');
+          const sorted = todos.filter((t) => !t.due_on || t.due_on <= tdS).sort((a, b) => Number(a.done) - Number(b.done) || String(a.due_on || '9').localeCompare(String(b.due_on || '9')));
+          list.innerHTML = sorted.length ? sorted.map((t) => '<li class="todo' + (t.done ? ' done' : '') + '"><label><input type="checkbox" data-t="' + t.id + '"' + (t.done ? ' checked' : '') + '><span>' + esc(t.text) + (t.due_on && !t.done && t.due_on < tdS ? ' <small class="ps-pill bad">overdue</small>' : '') + (t.repeat ? ' <small title="Repeats">↻</small>' : '') + '</span></label><span class="todo-btns"><button type="button" class="ico-btn" data-te="' + t.id + '" aria-label="Edit">✎</button><button type="button" class="ico-btn" data-td="' + t.id + '" aria-label="Delete">✕</button></span></li>').join('') : '<li class="todo-empty">Nothing on the list. Add something above.</li>';
           const left = todos.filter((t) => !t.done).length;
           $('#todoCount').textContent = todos.length ? left + ' to go' : '';
           $('#todoClear').hidden = !todos.some((t) => t.done);
@@ -2627,7 +2635,7 @@
         list.addEventListener('change', async (e) => {
           const c = e.target.closest('input[data-t]'); if (!c) return;
           const t = todos.find((x) => String(x.id) === c.getAttribute('data-t')); if (!t) return;
-          try { await q(sb.from('todos').update({ done: c.checked }).eq('id', t.id)); t.done = c.checked; drawTodos(); } catch (err) { c.checked = !c.checked; toast(errMsg(err)); }
+          try { const nx = window.PrivateSpace ? await PrivateSpace.tickTodo(t, c.checked) : (await q(sb.from('todos').update({ done: c.checked }).eq('id', t.id)), null); t.done = c.checked; if (nx) { todos.push(nx); toast('Done ✓ It comes back on ' + nx.due_on + '.'); } drawTodos(); } catch (err) { c.checked = !c.checked; toast(errMsg(err)); }
         });
         list.addEventListener('click', async (e) => {
           const ed = e.target.closest('[data-te]'), del = e.target.closest('[data-td]');
@@ -3327,6 +3335,15 @@
     };
   }
 
+  /* context handed to the private-space module */
+  function psCtx() {
+    return { sb, get me() { return me; }, q, esc, md, toast, errMsg, avatar, route, renderHeader, openCropper, uploadAvatar,
+      prefs: {
+        sound: { get: () => Sound.isOn(), set: (v) => Sound.setOn(!!v) },
+        loadfx: { get: () => loadFxOn(), set: (v) => { try { localStorage.setItem('loadfx', v ? 'on' : 'off'); } catch (e) { /* ignore */ } } },
+        season: { options: SEASONS, get: () => getSeasonPref(), set: (v) => { try { localStorage.setItem('season', v); } catch (e) { /* ignore */ } applySeason(); } }
+      } };
+  }
   async function uploadAvatar(blob) {
     const path = me.id + '/' + Date.now() + '.jpg';
     const up = await sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' });
@@ -3485,12 +3502,12 @@
     if (!me) { anonRoute(); return; }
     const tok = ++routeTok;
     const parts = location.hash.replace(/^#\/?/, '').split('/');
-    let r = parts[0] || firstPage();
+    let r = (parts[0] || '').split('?')[0] || firstPage();
     if (isApprentice()) { location.replace('apothecary/#/study'); return; }
     if (isViewer() && !isApprentice() && r !== 'apothecary') { location.hash = '#/apothecary'; return; }
     document.body.classList.toggle('pubview', r === 'public');
     if (['common', 'commonroom', 'map', 'members', 'member', 'serpents', 'register', 'quests', 'faculty', 'admin'].indexOf(r) >= 0) { location.hash = r === 'faculty' ? '#/rp' : '#/home'; return; }
-    setNav(r === 'profile' ? '' : r === 'diary' ? 'diaries' : r === 'spellbook' ? 'grimoire' : r);
+    setNav(r === 'profile' ? 'settings' : r === 'diary' ? 'diaries' : r === 'spellbook' ? 'grimoire' : r);
     document.body.classList.toggle('serpent', r === 'serpents' && can('serpents'));
     document.body.classList.remove('w-rain', 'w-thunder', 'w-mist'); { const wb = document.querySelector('.weather'); if (wb) wb.innerHTML = ''; }
     $('#app').innerHTML = loadingHtml(r);
@@ -3501,7 +3518,9 @@
       else if (r === 'public') view = await viewPublicDiary();
       else if (r === 'apprentice') view = await viewApprenticePublic();
       else if (r === 'notebook') { if (isApprentice()) view = await viewNotebook(parts); else { location.hash = me.is_owner ? '#/apprentices/notebook' : '#/home'; return; } }
+      else if (r === 'profile' && me.is_owner) { location.replace(parts[1] === 'password' ? '#/settings/account' : '#/settings'); return; }
       else if (r === 'profile') view = await viewProfile(parts[1]);
+      else if (window.PrivateSpace && PrivateSpace.ROUTES.indexOf(r) >= 0) view = me.is_owner ? await PrivateSpace.view(r, parts, psCtx()) : { html: '<div class="paper narrow"><h1>Not for you, sorry ✦</h1><p>This part is private to the owner.</p></div>' };
       else if (r === 'member' && (can('members') || parts[1] === me.id)) view = await viewMember(parts[1]);
       else if (r === 'diary') view = await viewDiary(parts[1]);
       else if (r === 'admin') view = await viewAdmin();
@@ -3573,6 +3592,7 @@
         }
         case 'auth-mode': authMode = d.mode; renderAuth(); break;
         case 'sign-out': await sb.auth.signOut(); break;
+        case 'quick-capture': { const det = el.closest('details'); if (det) det.open = false; if (window.PrivateSpace) { PrivateSpace.setCtx(psCtx()); PrivateSpace.quickCapture(); } break; }
 
         case 'star': {
           const mine = el.classList.contains('on');
@@ -4076,6 +4096,7 @@
     document.body.classList.remove('night', 'serpent', 'tn', 'pub'); document.body.classList.add('cc');
     document.title = 'Command Centre';
     renderHeader();
+    if (me && me.is_owner && window.PrivateSpace) PrivateSpace.startAutoLock(psCtx());
     if (!location.hash || location.hash === '#' || location.hash === '#/' || location.hash === '#/login') location.hash = '#/' + firstPage();
     else route();
   }

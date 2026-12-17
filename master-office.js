@@ -495,7 +495,7 @@
         after() {
           if (lets.some((l) => !l.from_owner && !l.read_at)) { badgeCache = null; q(sb.from('letters').update({ read_at: new Date().toISOString() }).eq('apprentice_id', a.id).eq('from_owner', false).is('read_at', null)).catch(() => {}); }
           $$('[data-arch]').forEach((b) => b.addEventListener('click', async () => { try { await q(sb.from('letters').update({ archived: b.dataset.v === '1' }).eq('id', b.dataset.arch)); route(); } catch (e) { toast(errMsg(e)); } }));
-          $('#letF').addEventListener('submit', async (ev) => { ev.preventDefault(); const fd = new FormData(ev.target); const body = String(fd.get('body') || '').trim(); if (!body) return; try { await q(sb.from('letters').insert({ apprentice_id: a.id, from_owner: true, subject: String(fd.get('subject') || '').trim(), body, lesson_id: fd.get('lesson_id') || null })); toast('Sent ✓'); route(); } catch (e) { toast(errMsg(e)); } });
+          $('#letF').addEventListener('submit', async (ev) => { ev.preventDefault(); const fd = new FormData(ev.target); const body = String(fd.get('body') || '').trim(); if (!body) return; try { await q(sb.from('letters').insert({ apprentice_id: a.id, from_owner: true, subject: String(fd.get('subject') || '').trim(), body, lesson_id: fd.get('lesson_id') || null })); toast('🦉 Owl dispatched ✓ They will see a banner the next time they open the portal.'); route(); } catch (e) { toast(errMsg(e)); } });
         }
       };
     }
