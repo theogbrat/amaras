@@ -299,10 +299,10 @@
   async function badges() {
     try {
       const [l, w] = await Promise.all([
-        q(sb.from('letters').select('id', { count: 'exact', head: false }).eq('apprentice_id', tid()).eq('from_owner', true).is('read_at', null)),
+        q(sb.from('letters').select('id,subject,created_at').eq('apprentice_id', tid()).eq('from_owner', true).is('read_at', null).order('created_at', { ascending: false })),
         q(sb.from('assignment_work').select('id,status').eq('apprentice_id', tid()).in('status', ['not_started', 'in_progress', 'revision_required']))
       ]);
-      return { letters: l.length, assignments: w.length };
+      return { letters: l.length, assignments: w.length, owl: l[0] || null, owls: l.length };
     } catch (e) { return {}; }
   }
   function shell(active, inner, b) {
@@ -319,7 +319,29 @@
       '<div class="side-me"><div class="who"><span class="initials">' + (s.avatar_url ? '<img src="' + esc(s.avatar_url) + '" alt="">' : esc(initials(s))) + '</span><div><div class="nm">' + esc(nameOf(s)) + '</div><div class="st">' + esc(s.appr_level || 'Apprentice') + ' · ' + esc((STATUS_WORD[s.appr_status] || '').replace('Apprentice in good standing', 'In good standing')) + '</div></div></div>' +
       '<div class="acts"><a href="#/settings">Settings</a><button type="button" id="logout">Log Out</button></div></div></aside>' +
       '<div class="body"><div class="mob-bar"><button type="button" id="navToggle" aria-controls="shell">☰ Menu</button><strong>The Bellamy Apothecary</strong><span></span></div>' + pv +
-      '<main class="main" id="main"><div class="main-in">' + inner + '</div></main></div></div>';
+      '<main class="main" id="main"><div class="main-in">' + (b ? owlBanner(b, active) : '') + inner + '</div></main></div></div>';
+  }
+  /* "An owl has arrived": a banner for every unread letter from the Mistress, until it is read or put aside */
+  function owlBanner(b, active) {
+    const L = b.owl; if (!L || active === 'letters') return '';
+    let shut = ''; try { shut = sessionStorage.getItem('owlShut') || ''; } catch (e) { /* ignore */ }
+    if (shut === L.id) return '';
+    return '<div class="owl-banner" id="owlBanner" role="status" aria-live="polite" data-id="' + esc(L.id) + '"><span class="owl-fly" aria-hidden="true">🦉</span><div class="owl-txt"><b>An owl has arrived</b><span>' + (b.owls > 1 ? b.owls + ' unread letters from Mistress Bellamy. The latest: ' : 'A letter from Mistress Bellamy: ') + '<i>' + esc(L.subject || 'Untitled') + '</i></span></div><a class="owl-read" href="#/letters">Read it</a><button type="button" class="owl-x" id="owlX" aria-label="Put the letter aside for now">✕</button></div>';
+  }
+  let owlPoll = null;
+  function wireOwl() {
+    const x = $('#owlX'); if (x) x.addEventListener('click', () => { const bn = $('#owlBanner'); try { sessionStorage.setItem('owlShut', bn.dataset.id); } catch (e) { /* ignore */ } bn.remove(); });
+    clearInterval(owlPoll);
+    if (mode !== 'appr') return;
+    owlPoll = setInterval(async () => {
+      if (document.hidden || /^#\/letters/.test(location.hash)) return;
+      const b = await badges(); if (!b.owl) return;
+      const cur = $('#owlBanner'); if (cur && cur.dataset.id === b.owl.id) return;
+      const mi = $('.main-in'); if (!mi) return;
+      if (cur) cur.remove();
+      mi.insertAdjacentHTML('afterbegin', owlBanner(b, '')); wireOwl();
+      const a = $('.side-nav a[href="#/letters"]'); if (a) { let bd = $('.badge', a); if (!bd) { a.insertAdjacentHTML('beforeend', '<span class="badge"></span>'); bd = $('.badge', a); } bd.textContent = b.letters; }
+    }, 60000);
   }
   function wireShell() {
     $$('.side-group > button').forEach((b) => b.addEventListener('click', () => {
@@ -377,7 +399,7 @@
       '<div class="fact"><div class="k">Current unit</div><div class="v">' + (latest ? 'Unit ' + ROMAN[latest.unit] + ' · ' + esc(UNITS[latest.unit]) : '—') + '</div></div>' +
       '<div class="fact"><div class="k">Current lesson</div><div class="v">' + (latest ? esc(latest.code) + ' · ' + esc(latest.title) : '—') + '</div></div>' +
       '<div class="fact"><div class="k">Latest released</div><div class="v">' + (latest ? esc(latest.code) + (latest.revealed_at ? ' <span class="muted small">' + esc(fmtDate(latest.revealed_at)) + '</span>' : '') : '—') + '</div></div>' +
-      '<div class="fact"><div class="k">Most recent completed</div><div class="v">' + (completed.length ? esc(completed[completed.length - 1].code) + ' · ' + esc(completed[completed.length - 1].title) : last ? esc(last.code) + ' <span class="muted small">(taught)</span>' : '—') + '</div></div>' +
+      '<div class="fact"><div class="k">Most recent completed</div><div class="v">' + (completed.length ? esc(completed[completed.length - 1].code) + ' · ' + esc(completed[completed.length - 1].title) : 'None yet <span class="muted small">(the Mistress marks a lesson complete once she has assessed it)</span>') + '</div></div>' +
       '</div><div class="meter" aria-hidden="true"><i style="width:' + pct + '%"></i></div><p class="muted small">' + taught.length + ' of ' + TOTAL_LESSONS + ' lessons taught · ' + pct + '% of the programme</p></section>' +
 
       '<div class="grid2"><section class="paper"><h2><span class="orn">❧</span>Before Your Next Lesson</h2>' +
@@ -906,7 +928,7 @@
     const b = await badges();
     if (my !== tok) return;
     root.innerHTML = shell(active, html, b);
-    wireShell();
+    wireShell(); wireOwl();
     if (after) after();
     const m = $('#main'); if (m) m.scrollTop = 0;
     window.scrollTo(0, 0);
