@@ -44,7 +44,7 @@
 
   /* ------------------------------ navigation ------------------------------ */
   const NAV = [
-    ['Overview', [['dashboard', 'Dashboard', '☉'], ['reviews', 'Pending Reviews', '✎'], ['activity', 'Recent Activity', '⧗']]],
+    ['Overview', [['dashboard', 'Dashboard', '☉'], ['reviews', 'Pending Reviews', '✎'], ['activity', 'Recent Activity', '⧗'], ['activity?who=*', 'Apprentice activity', '☽']]],
     ['Apprenticeship', [['apprentices', 'My Apprentices', '☽'], ['curriculum', 'Curriculum & Lessons', '☿'], ['release', 'Release Manager', '⚷'], ['assessments', 'Assignments & Assessments', '♄'], ['progress', 'Academic Progress', '♂'], ['letters', 'Correspondence', '✉']]],
     ['The Apothecary', [['potions', 'Potion table', '⚗'], ['potion/new', 'Create Potion', '+'], ['history', 'Historical Review Desk', '◷'], ['ingredients', 'Ingredient Knowledge', '❦'], ['lexicon', 'Classifications & Lexicon', '♃'], ['publication', 'Publication & Access', '⚑']]],
     ['The Research Laboratory', [['lab', 'Research Projects', '⚛'], ['rnotes', 'Research Notebook', '✎'], ['formulas', 'Experimental Formulations', '♀'], ['experiments', 'Brewing Observations', '◉'], ['archive', 'Research Archive', '❖']]],
@@ -195,7 +195,7 @@
 
     async function activity(limit) {
       const lim = limit || 60;
-      const [A, au, sh, lets, pots, projs, vers, exps, res, led, gh] = await Promise.all([
+      const [A, au, sh, lets, pots, projs, vers, exps, res, led, gh, nb, seen] = await Promise.all([
         apprentices(),
         q(sb.from('audit_log').select('*').order('created_at', { ascending: false }).limit(lim)),
         q(sb.from('submission_history').select('apprentice_id,kind,event,ref_id,created_at').order('created_at', { ascending: false }).limit(lim)),
@@ -206,21 +206,25 @@
         q(sb.from('lab_experiments').select('id,title,updated_at').order('updated_at', { ascending: false }).limit(lim)),
         q(sb.from('research_entries').select('id,apprentice_id,title,status,updated_at').neq('status', 'draft').order('updated_at', { ascending: false }).limit(lim)),
         q(sb.from('brew_ledger').select('id,apprentice_id,potion,status,updated_at').neq('status', 'draft').order('updated_at', { ascending: false }).limit(lim)),
-        q(sb.from('grade_history').select('*').order('created_at', { ascending: false }).limit(lim))
+        q(sb.from('grade_history').select('*').order('created_at', { ascending: false }).limit(lim)),
+        q(sb.from('apprentice_notebook').select('id,apprentice_id,kind,title,lesson_id,updated_at').eq('kind', 'note').order('updated_at', { ascending: false }).limit(lim)).catch(() => []),
+        q(sb.from('profiles').select('id,portal_seen_at').not('portal_seen_at', 'is', null)).catch(() => [])
       ]);
       const by = {}; A.forEach((a) => { by[a.id] = a; });
       // potions whose last edit was the bulk set-up of this system are not "activity"
       const setup = pots.length > 5 && pots.slice(0, 6).every((p) => String(p.updated_at).slice(0, 16) === String(pots[0].updated_at).slice(0, 16));
       const rows = [].concat(
         au.map((x) => [x.created_at, 'Administration', auditText(x, by), x.apprentice_id ? BASE + '/a/' + x.apprentice_id + '/account' : x.target_type === 'potion' ? BASE + '/potion/' + x.target_id : '']),
-        sh.map((x) => [x.created_at, x.kind === 'assignment' ? 'Assignment' : 'Homework', nameOf(by[x.apprentice_id]) + (x.event === 'submitted' ? ' submitted work' : ' — work reviewed'), BASE + '/' + (x.kind === 'assignment' ? 'work/' : 'homework/') + x.ref_id]),
-        lets.map((x) => [x.created_at, 'Correspondence', (x.from_owner ? 'You wrote to ' : 'Letter from ') + nameOf(by[x.apprentice_id]) + (x.subject ? ': ' + x.subject : ''), BASE + '/letters/' + x.apprentice_id]),
+        sh.map((x) => [x.created_at, x.kind === 'assignment' ? 'Assignment' : 'Homework', nameOf(by[x.apprentice_id]) + (x.event === 'submitted' ? ' submitted work' : ' — work reviewed'), BASE + '/' + (x.kind === 'assignment' ? 'work/' : 'homework/') + x.ref_id, x.event === 'submitted' ? x.apprentice_id : null]),
+        lets.map((x) => [x.created_at, 'Correspondence', (x.from_owner ? 'You wrote to ' : 'Letter from ') + nameOf(by[x.apprentice_id]) + (x.subject ? ': ' + x.subject : ''), BASE + '/letters/' + x.apprentice_id, x.from_owner ? null : x.apprentice_id]),
+        nb.filter((x) => by[x.apprentice_id]).map((x) => [x.updated_at, 'Notebook', nameOf(by[x.apprentice_id]) + ' wrote in their notebook: ' + (x.title || 'Untitled note'), '#/apprentices/notebook/' + x.id, x.apprentice_id]),
+        seen.filter((x) => by[x.id]).map((x) => [x.portal_seen_at, 'Portal', nameOf(by[x.id]) + ' last opened their Study', BASE + '/a/' + x.id, x.id]),
         (setup ? [] : pots).map((p) => [p.updated_at, 'Apothecary', 'Entry updated: ' + p.name, BASE + '/potion/' + p.id]),
         projs.map((p) => [p.updated_at, 'Research', 'Project updated: ' + (p.title || 'Untitled'), BASE + '/project/' + p.id]),
         vers.map((p) => [p.updated_at, 'Formulation', p.potion_name + ' ' + p.version + ' updated', BASE + '/formula/' + p.id]),
         exps.map((p) => [p.updated_at, 'Experiment', 'Experiment recorded: ' + (p.title || 'Untitled'), BASE + '/experiment/' + p.id]),
-        res.map((p) => [p.updated_at, 'Apprentice research', nameOf(by[p.apprentice_id]) + ': ' + (p.title || 'Untitled') + ' (' + label(RSTAT, p.status) + ')', BASE + '/research/' + p.id]),
-        led.map((p) => [p.updated_at, 'Brewing Ledger', nameOf(by[p.apprentice_id]) + ': ' + (p.potion || 'A brew') + ' (' + label(BSTAT, p.status) + ')', BASE + '/ledger/' + p.id]),
+        res.map((p) => [p.updated_at, 'Apprentice research', nameOf(by[p.apprentice_id]) + ': ' + (p.title || 'Untitled') + ' (' + label(RSTAT, p.status) + ')', BASE + '/research/' + p.id, p.apprentice_id]),
+        led.map((p) => [p.updated_at, 'Brewing Ledger', nameOf(by[p.apprentice_id]) + ': ' + (p.potion || 'A brew') + ' (' + label(BSTAT, p.status) + ')', BASE + '/ledger/' + p.id, p.apprentice_id]),
         gh.map((g) => [g.created_at, 'Grade', nameOf(by[g.apprentice_id]) + ' — ' + (g.label || g.kind) + ': ' + (g.previous_grade ? g.previous_grade + ' → ' : '') + (g.grade || 'cleared'), BASE + '/a/' + g.apprentice_id + '/record']))
         .filter((r) => r[0]).sort((x, y) => (x[0] < y[0] ? 1 : -1)).slice(0, lim);
       return rows;
@@ -237,12 +241,13 @@
       if (x.action === 'formula.promoted') return 'Copied ' + (d.from || 'a formulation') + ' into a private draft Apothecary entry';
       return x.action.replace('.', ' ') + (who ? ' — ' + who : '');
     }
-    const actList = (rows) => rows.length ? '<ul class="mo-act">' + rows.map((r) => '<li><time>' + esc(fmtDT(r[0])) + '</time>' + pill(r[1]) + (r[3] ? '<a href="' + r[3] + '">' + esc(r[2]) + '</a>' : '<span>' + esc(r[2]) + '</span>') + '</li>').join('') + '</ul>' : empty('No activity recorded yet.');
+    const actList = (rows) => rows.length ? '<ul class="mo-act">' + rows.map((r) => '<li' + (r[4] ? ' data-a="' + r[4] + '"' : '') + '><time>' + esc(fmtDT(r[0])) + '</time>' + pill(r[1]) + (r[3] ? '<a href="' + r[3] + '">' + esc(r[2]) + '</a>' : '<span>' + esc(r[2]) + '</span>') + '</li>').join('') + '</ul>' : empty('No activity recorded yet.');
     async function activityPage() {
-      const rows = await activity(80);
+      const [rows, A] = await Promise.all([activity(100), apprentices()]);
       const types = Array.from(new Set(rows.map((r) => r[1])));
-      return page({ title: 'Recent Activity', sub: 'Drawn from actual records only.', crumbs: [['Recent Activity']], body: panel('', '<div class="mo-tools"><select id="actT" aria-label="Type"><option value="">All types</option>' + types.map((t) => '<option>' + esc(t) + '</option>').join('') + '</select></div>' + actList(rows)) },
-        () => { $('#actT').addEventListener('change', (e) => { const v = e.target.value; $$('.mo-act li').forEach((li) => { li.hidden = !!v && $('.mo-pill', li).textContent !== v; }); }); });
+      const who0 = new URLSearchParams(location.hash.split('?')[1] || '').get('who') || '';
+      return page({ title: 'Recent Activity', sub: 'Drawn from actual records only. Choose “Apprentices only” to see what they have been doing.', crumbs: [['Recent Activity']], body: panel('', '<div class="mo-tools"><select id="actW" aria-label="Whose activity"><option value="">Everything</option><option value="*"' + (who0 === '*' ? ' selected' : '') + '>Apprentices only</option>' + A.map((a) => '<option value="' + a.id + '"' + (who0 === a.id ? ' selected' : '') + '>' + esc(nameOf(a)) + ' only</option>').join('') + '</select><select id="actT" aria-label="Type"><option value="">All types</option>' + types.map((t) => '<option>' + esc(t) + '</option>').join('') + '</select></div>' + actList(rows) + '<p class="mo-small" id="actNone" hidden>Nothing matches.</p>') },
+        () => { const f = () => { const v = $('#actT').value, w = $('#actW').value; let n = 0; $$('.mo-act li').forEach((li) => { const a = li.dataset.a || ''; li.hidden = !!((v && $('.mo-pill', li).textContent !== v) || (w === '*' && !a) || (w && w !== '*' && a !== w)); if (!li.hidden) n++; }); $('#actNone').hidden = n > 0; }; $('#actT').addEventListener('change', f); $('#actW').addEventListener('change', f); f(); });
     }
 
     async function reviews() {
@@ -411,12 +416,15 @@
     async function pRecord(a) {
       const [d, gh, cdefs, comps, sdefs, seals] = await Promise.all([lessonsFor(a.id), q(sb.from('grade_history').select('*').eq('apprentice_id', a.id).order('created_at', { ascending: false })), q(sb.from('comp_defs').select('*').order('sort')), q(sb.from('apprentice_competency').select('*').eq('apprentice_id', a.id)), q(sb.from('seal_defs').select('*').order('sort')), q(sb.from('apprentice_seals').select('*').eq('apprentice_id', a.id))]);
       const cBy = {}; comps.forEach((x) => { cBy[x.comp_key] = x; }); const sBy = {}; seals.forEach((x) => { sBy[x.seal_key] = x; });
+      const chist = await q(sb.from('competency_history').select('comp_key,level,previous_level,changed_at,baseline').eq('apprentice_id', a.id).eq('baseline', false).order('changed_at', { ascending: false }).limit(20)).catch(() => []);
+      const cName = {}; cdefs.forEach((c) => { cName[c.key] = c.name; });
+      const chistHtml = panel('Competency changes', chist.length ? '<ul class="mo-act">' + chist.map((h) => '<li><time>' + esc(fmtDT(h.changed_at)) + '</time><span>' + esc(cName[h.comp_key] || h.comp_key) + ': ' + esc((h.previous_level || 'not assessed').replace('_', ' ')) + ' → ' + esc((h.level || 'not assessed').replace('_', ' ')) + '</span></li>').join('') + '</ul>' : '<p class="mo-small">No changes since the record began. Each level you save is logged here and shown to them as growth on their Progress page.</p>');
       const hist = d.L.filter((l) => d.rvBy[l.id]);
       const gOpts = GRADES.map((g) => [g[0], g[0] + ' · ' + g[1]]);
       return {
         body: panel('Lesson history', hist.length ? '<div class="mo-table"><table><thead><tr><th>Lesson</th><th>Released</th><th>Standing</th><th>Grade</th><th>Feedback</th><th></th></tr></thead><tbody>' + hist.map((l) => { const p = d.pBy[l.id], h = d.hBy[l.id]; return '<tr><td><b>' + esc(l.code) + '</b> ' + esc(l.title) + '</td><td>' + esc(fmtD(d.rvBy[l.id].created_at)) + '</td><td>' + relPill(relOf(true, p, h && h.status)) + '</td><td>' + gpill(p && p.grade) + '</td><td class="mo-small">' + esc(p && p.feedback ? p.feedback.slice(0, 120) : '') + '</td><td><a href="#/apprentices/' + l.id + '" data-sel="' + a.id + '">Teaching view</a></td></tr>'; }).join('') + '</tbody></table></div>' : empty('No lessons released yet.')) +
           panel('Assessment history', gh.length ? '<div class="mo-table"><table><thead><tr><th>Date</th><th>Assessment</th><th>Grade</th><th>Previous</th><th>Explanation</th></tr></thead><tbody>' + gh.map((g) => '<tr><td>' + esc(fmtDT(g.created_at)) + '</td><td>' + esc(g.kind) + ': ' + esc(g.label) + '</td><td>' + (g.grade ? gpill(g.grade) : 'cleared') + '</td><td>' + esc(g.previous_grade || '—') + '</td><td class="mo-small">' + esc(g.explanation) + '</td></tr>').join('') + '</tbody></table></div><p class="mo-small">Every grade change is recorded automatically, with the time and instructor.</p>' : empty('No grades recorded yet.')) +
-          panel('Competencies', '<p class="mo-small">Only you approve mastery. Nothing is awarded because a lesson was opened.</p><form id="compF"><div class="mo-table"><table><thead><tr><th>Competency</th><th>Level</th><th>Grade</th><th>Note (they see this)</th></tr></thead><tbody>' + cdefs.map((dd) => { const x = cBy[dd.key] || {}; return '<tr data-c="' + dd.key + '"><td><b>' + esc(dd.name) + '</b></td><td><select data-k="level" aria-label="Level">' + opt(LEVELS, x.level || 'not_assessed') + '</select></td><td><select data-k="grade" aria-label="Grade">' + opt(gOpts, x.grade, '—') + '</select></td><td><input data-k="note" value="' + esc(x.note || '') + '" maxlength="300" aria-label="Note"></td></tr>'; }).join('') + '</tbody></table></div><div class="mo-bar"><button class="btn" type="submit">Save competencies</button></div></form>') +
+          chistHtml + panel('Competencies', '<p class="mo-small">Only you approve mastery. Nothing is awarded because a lesson was opened.</p><form id="compF"><div class="mo-table"><table><thead><tr><th>Competency</th><th>Level</th><th>Grade</th><th>Note (they see this)</th></tr></thead><tbody>' + cdefs.map((dd) => { const x = cBy[dd.key] || {}; return '<tr data-c="' + dd.key + '"><td><b>' + esc(dd.name) + '</b></td><td><select data-k="level" aria-label="Level">' + opt(LEVELS, x.level || 'not_assessed') + '</select></td><td><select data-k="grade" aria-label="Grade">' + opt(gOpts, x.grade, '—') + '</select></td><td><input data-k="note" value="' + esc(x.note || '') + '" maxlength="300" aria-label="Note"></td></tr>'; }).join('') + '</tbody></table></div><div class="mo-bar"><button class="btn" type="submit">Save competencies</button></div></form>') +
           panel('Seals', '<form id="sealF"><div class="mo-table"><table><thead><tr><th>Seal</th><th>Awarded</th><th>Note</th></tr></thead><tbody>' + sdefs.map((dd) => { const x = sBy[dd.key]; return '<tr data-s="' + dd.key + '"><td><b>' + esc(dd.name) + '</b><br><span class="mo-small">' + esc(dd.description) + '</span></td><td><input type="checkbox" data-k="on"' + (x ? ' checked' : '') + ' aria-label="Awarded"> ' + (x ? '<span class="mo-small">' + esc(fmtD(x.awarded_at)) + '</span>' : '') + '</td><td><input data-k="note" value="' + esc(x ? x.note : '') + '" maxlength="200" aria-label="Note"></td></tr>'; }).join('') + '</tbody></table></div><div class="mo-bar"><button class="btn" type="submit">Save seals</button></div></form>'),
         after() {
           wireSel();

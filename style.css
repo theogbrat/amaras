@@ -2719,3 +2719,10 @@ html body .cc-pol.empty-pol { cursor: pointer; display: grid; place-items: cente
 .mo-f[hidden] { display: none !important; }
 .g-mastery { display:flex; flex-wrap:wrap; gap:.35rem; justify-content:center; margin:.6rem 0 .4rem; } .g-mbar { display:flex; height:.45rem; border-radius:999px; overflow:hidden; background:#33202c; max-width:28rem; margin:0 auto .8rem; } .g-mbar i { display:block; height:100%; } .g-mbar .m0{background:#6e4a5c} .g-mbar .m1{background:#b07a95} .g-mbar .m2{background:#e3a7c2} .g-mbar .m3{background:#fbd9e6}
 .bond-ment dl { display:grid; grid-template-columns:minmax(8rem,max-content) 1fr; gap:.5rem 1rem; } .bond-ment dt { font-weight:700; } .bond-ment dd { margin:0; display:flex; flex-wrap:wrap; gap:.3rem; } .bond-ment a.pill { text-decoration:none; }
+
+/* ---------- v33 one family of details across the Command Centre, the Office and the portal ---------- */
+body.cc :focus-visible { outline: 2px solid #f4bfd1; outline-offset: 2px; }
+body.cc .mo :focus-visible { outline-color: #e2c582; }
+body.cc .btn, body.cc .mo .btn { border-radius: 999px; }
+body.cc .mo .btn { border-radius: 6px; }
+.ps-kick, .mo-crumbs, .eyebrow { letter-spacing: .14em; }
