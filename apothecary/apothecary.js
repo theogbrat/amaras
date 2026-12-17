@@ -863,7 +863,10 @@
      My Progress
   ------------------------------------------------------------------ */
   async function pageProgress() {
-    const [rows, d, comps, seals] = await Promise.all([syl(), defs(), q(sb.from('apprentice_competency').select('*').eq('apprentice_id', tid())), q(sb.from('apprentice_seals').select('*').eq('apprentice_id', tid()))]);
+    const [rows, d, comps, seals, hist] = await Promise.all([syl(), defs(), q(sb.from('apprentice_competency').select('*').eq('apprentice_id', tid())), q(sb.from('apprentice_seals').select('*').eq('apprentice_id', tid())), q(sb.from('competency_history').select('comp_key,level,previous_level,changed_at,baseline').eq('apprentice_id', tid()).order('changed_at')).catch(() => [])]);
+    /* Growth: each competency's recorded levels in order, as set by the Mistress. Nothing is inferred. */
+    const hBy = {}; hist.forEach((h) => { (hBy[h.comp_key] = hBy[h.comp_key] || []).push(h); });
+    const growth = d.comps.map((c) => { const hs = (hBy[c.key] || []).filter((h, k, a) => k === 0 || h.level !== a[k - 1].level); if (hs.length < 2) return ''; return '<li><b>' + esc(c.name) + '</b><ol class="grow">' + hs.map((h) => { const lv = LEVELS[h.level] || LEVELS.not_assessed; return '<li><span class="small">' + esc(lv[0]) + '</span><time class="small muted">' + (h.baseline ? 'recorded by ' : '') + esc(fmtDate(h.changed_at)) + '</time></li>'; }).join('') + '</ol></li>'; }).filter(Boolean);
     const cBy = {}; comps.forEach((c) => { cBy[c.comp_key] = c; });
     const sBy = {}; seals.forEach((x) => { sBy[x.seal_key] = x; });
     const taught = rows.filter((r) => r.status !== 'not_taught');
@@ -876,6 +879,7 @@
 '<p class="muted small">Outstanding · Exceeds Expectations · Acceptable · Poor · Dreadful · Troll</p></section>' +
       '<section class="paper"><h2><span class="orn">♂</span>Competencies</h2><div class="table-wrap"><table class="tbl"><thead><tr><th>Competency</th><th>Level</th><th>Grade</th><th>Note</th></tr></thead><tbody>' +
       d.comps.map((c) => { const x = cBy[c.key] || { level: 'not_assessed' }; const lv = LEVELS[x.level] || LEVELS.not_assessed; return '<tr><td><b>' + esc(c.name) + '</b><br><span class="small muted">' + esc(c.description) + '</span></td><td><span class="lvl" aria-hidden="true">' + [1, 2, 3, 4].map((i) => '<i class="' + (i <= lv[1] ? 'f' : '') + '"></i>').join('') + '</span> <span class="small">' + esc(lv[0]) + '</span></td><td>' + gradePill(x.grade) + '</td><td class="small">' + esc(x.note || '') + '</td></tr>'; }).join('') + '</tbody></table></div></section>' +
+      '<section class="paper"><h2><span class="orn">↗</span>How your competencies have grown</h2>' + (growth.length ? '<ul class="grow-list">' + growth.join('') + '</ul>' : '<p class="muted">Each time Mistress Bellamy records a new level for a competency, the change appears here with its date. Nothing has changed since the record began' + (hist.length ? ' on ' + esc(fmtDate(hist[0].changed_at)) : '') + '.</p>') + '</section>' +
       '<section class="paper"><h2><span class="orn">✦</span>Seals of the Apothecary</h2><div class="seals">' + d.seals.map((x) => '<div class="seal' + (sBy[x.key] ? '' : ' off') + '">' + sealSvg(x.key) + '<b>' + esc(x.name) + '</b><small>' + (sBy[x.key] ? 'Awarded ' + esc(fmtDate(sBy[x.key].awarded_at)) : esc(x.description)) + '</small>' + (sBy[x.key] && sBy[x.key].note ? '<small><em>' + esc(sBy[x.key].note) + '</em></small>' : '') + '</div>').join('') + '</div></section>';
   }
 
