@@ -2736,3 +2736,6 @@ html body .mo-navg[open] > summary::after { transform: rotate(90deg); }
 html body .mo-navg > summary:hover { color: #f0d9a8; }
 html body .mo-navg a { line-height: 1.3; }
 html body .mo-back { font-size: .72rem; letter-spacing: .08em; }
+/* v33c: group headings never split a word */
+html body .mo-navg > summary { overflow-wrap: normal; word-break: normal; hyphens: none; text-transform: none; font-size: .82rem; letter-spacing: .03em; font-weight: 700; }
+html body .mo-navg > summary > * , html body .mo-navg > summary { min-width: 0; }
