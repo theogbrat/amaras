@@ -477,7 +477,7 @@
   async function pageSyllabus() {
     const [rows, hwN] = await Promise.all([syl(), q(sb.from('apprentice_notebook').select('lesson_id,status').eq('apprentice_id', tid()).eq('kind', 'homework')).catch(() => [])]);
     const hwBy = {}; hwN.forEach((n) => { hwBy[n.lesson_id] = n; });
-    const HWS = { draft: 'Homework: draft', handed_in: 'Homework handed in', under_review: 'Homework being marked', returned: 'Homework returned', revision_required: 'Homework: revise' };
+    const HWS = { draft: 'Homework: draft', handed_in: 'Homework handed in', under_review: 'Homework being marked', returned: 'Homework returned', marked: 'Homework marked', revision_required: 'Homework: revise' };
     const hwPill = (r) => { const n = hwBy[r.id], dueD = r.as && r.as.homework_due; const due = dueD ? ' · due ' + fmtDate(dueD) : ''; if (n && HWS[n.status]) return '<span class="pill hw">' + esc(HWS[n.status] + (n.status === 'draft' ? due : '')) + '</span>'; if (dueD && r.homework) { const late = dueD < new Date().toISOString().slice(0, 10); return '<span class="pill hw' + (late ? ' late' : '') + '">' + esc('Homework' + due) + '</span>'; } return ''; };
     const by = {}; rows.forEach((r) => { (by[r.unit] = by[r.unit] || []).push(r); });
     let html = head('The Bellamy Potions Apprenticeship', 'My Syllabus', 'Eight units. Each lesson opens to you when Mistress Bellamy releases it.');
@@ -658,6 +658,19 @@
   }
   function wireHomework(lessonId) {
     const f = $('#hwForm'); if (!f || ro()) return;
+    /* A safety copy in this browser: if saving fails or the page is closed, the writing is not lost. */
+    const SAFE = 'hw-safe-' + me.id + '-' + lessonId;
+    const ta = f.elements.body || { value: '', addEventListener() {} };
+    let safe = null; try { safe = JSON.parse(localStorage.getItem(SAFE) || 'null'); } catch (e) { safe = null; }
+    if (f.elements.body && safe && safe.body && safe.body.trim() && safe.body !== ta.value) {
+      const msg = document.createElement('div'); msg.className = 'hw-safe';
+      msg.innerHTML = '<p><b>Unsaved writing found.</b> This browser kept a copy of homework you wrote on ' + esc(fmtDate(safe.at)) + ' that was never saved. <button type="button" class="btn small" id="hwRestore">Put it back</button> <button type="button" class="linkish" id="hwDiscard">Discard it</button></p>';
+      f.insertBefore(msg, f.firstChild);
+      $('#hwRestore').addEventListener('click', () => { ta.value = safe.body; msg.remove(); ta.focus(); });
+      $('#hwDiscard').addEventListener('click', () => { try { localStorage.removeItem(SAFE); } catch (e) { /* ignore */ } msg.remove(); });
+    }
+    let tmr = null;
+    ta.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { try { localStorage.setItem(SAFE, JSON.stringify({ body: ta.value, at: new Date().toISOString() })); } catch (e) { /* ignore */ } }, 600); });
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); const act = (e.submitter && e.submitter.dataset.a) || 'draft';
       const body = String(new FormData(f).get('body') || '');
@@ -667,8 +680,9 @@
         const n = await q(sb.from('apprentice_notebook').select('id,status').eq('apprentice_id', me.id).eq('kind', 'homework').eq('lesson_id', lessonId).maybeSingle());
         if (n) await q(sb.from('apprentice_notebook').update({ body, status: n.status === 'revision_required' && act !== 'hand' ? n.status : status }).eq('id', n.id));
         else await q(sb.from('apprentice_notebook').insert({ apprentice_id: me.id, kind: 'homework', lesson_id: lessonId, title: 'Homework', body, status }));
+        try { localStorage.removeItem(SAFE); } catch (e) { /* ignore */ }
         toast(act === 'hand' ? 'Handed in to Mistress Bellamy.' : 'Draft saved.'); route();
-      } catch (er) { $('#hwMsg').textContent = errMsg(er); }
+      } catch (er) { try { localStorage.setItem(SAFE, JSON.stringify({ body, at: new Date().toISOString() })); } catch (e) { /* ignore */ } $('#hwMsg').textContent = 'It could not be saved just now (' + errMsg(er) + '). Your writing is still here and a copy is kept in this browser, so nothing is lost. Try again in a moment.'; }
     });
   }
 

@@ -663,3 +663,4 @@ html body .next-step .ns-go:hover, html body .next-step .ns-go:focus-visible { f
 .next-step.quiet { background: linear-gradient(120deg, #3a1c14, #2a1018); }
 @media (max-width: 600px) { .next-step { grid-template-columns: 1fr; padding: 1.2rem; } .next-step .ic { display: none; } html body .next-step .ns-go { display: block; text-align: center; } }
 .main-in:has(.next-step[data-letter]) .owl-banner { display: none; }
+.hw-safe { margin: 0 0 1rem; padding: .8rem 1rem; border: 1px solid #c9a45c; border-left: 4px solid #6b1f33; border-radius: 6px; background: #fbf1dc; } .hw-safe p { margin: 0; }
